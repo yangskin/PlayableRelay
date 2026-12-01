@@ -53,7 +53,7 @@ function Test-RelayPackage {
         'offline/toolchain-git.lock.json', 'offline/toolchain-ue5.8-win64.v1.json',
         'offline/prepare-tool-python.ps1', 'offline/agent-setup.ps1', 'offline/agent-setup.py',
         'offline/uv.lock.json', 'offline/gitea.lock.json',
-        'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py')
+        'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py', 'tools/ue_find_object.py')
     foreach ($group in (Get-RelayCapabilityMap).Values) { $sources += $group }
     $seedList = Join-Path $PackageRoot 'seed-files.txt'
     if (![IO.File]::Exists($seedList)) { throw 'Missing offline file: seed-files.txt. Extract the complete release ZIP.' }

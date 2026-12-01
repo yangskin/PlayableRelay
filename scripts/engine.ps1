@@ -353,6 +353,39 @@ function Invoke-RelayPlay {
     Write-Output "PLAY_REQUESTED pid=$($process.Id) project=$($descriptor.FullName)"
 }
 
+function Invoke-RelayObjectLookup {
+    param($Engine, [string]$Project, [string]$Name, [string]$Map, [string]$ReportDir)
+    if ([string]::IsNullOrWhiteSpace($Name)) { throw 'Pass -Name with a project alias, Outliner label, or instance path.' }
+    $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
+    if (!$ReportDir) { $ReportDir = Join-Path $descriptor.DirectoryName 'Saved/PlayableRelay/ObjectLookup' }
+    $reports = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportDir)
+    $run = [IO.Directory]::CreateDirectory((Join-Path $reports ([guid]::NewGuid().ToString('N')))).FullName
+    $request = Join-Path $run 'query.json'
+    $report = Join-Path $run 'result.json'
+    $log = Join-Path $run 'editor.log'
+    [IO.File]::WriteAllText($request,(@{name=$Name;map=$Map} | ConvertTo-Json))
+    $scriptFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools/ue_find_object.py'
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Engine.CmdEditor
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.EnvironmentVariables['PLAYABLERELAY_OBJECT_QUERY'] = $request
+    $start.Arguments = @('"' + $descriptor.FullName + '"'
+        ('-ExecutePythonScript="' + $scriptFile.Replace('\','/') + '"')
+        ('-abslog="' + $log + '"')
+        '-EnablePlugins=PythonScriptPlugin -nowrite -unattended -nosplash -nullrhi -nosound -NoLiveCoding -NoAnalytics') -join ' '
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        if (!$process.WaitForExit(300000)) { $process.Kill(); throw "Object lookup timed out. Inspect $log" }
+        if ($process.ExitCode -ne 0 -or ![IO.File]::Exists($report)) { throw "Object lookup failed (exit $($process.ExitCode)). Inspect $log" }
+    } finally { $process.Dispose() }
+    $result = [IO.File]::ReadAllText($report) | ConvertFrom-Json
+    Write-Output "OBJECT_LOOKUP status=$($result.status) map=$($result.map) count=$($result.matches.Count) report=$report"
+    foreach ($match in $result.matches) {
+        Write-Output "OBJECT label=$($match.label) level=$($match.level) instance=$($match.instance) type=$($match.type) cm=$($match.positionCm -join ',')"
+    }
+}
+
 function Invoke-RelayAutomation {
     param($Engine, [string] $Project, [string] $ReportDir)
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop

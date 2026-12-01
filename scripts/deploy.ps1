@@ -2,7 +2,7 @@
 param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
-                 'test','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
+                 'test','find-object','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
     [string] $Action = 'doctor',
     [string] $Destination,
     [string] $Project,
@@ -161,6 +161,7 @@ try {
         Write-Output 'relay.cmd verify | create -PrepareOnly -Destination DIR'
         Write-Output 'relay.cmd check | create -Destination DIR | build | play | test -Project FILE (requires UE)'
         Write-Output 'relay.cmd inspect | attach -Project FILE'
+        Write-Output 'relay.cmd find-object -Project FILE -Name NAME [-Map /Game/Maps/Level] [-ReportDir DIR]'
         Write-Output 'relay.cmd history | save | restore | plan-update | update | rollback -Project FILE'
         Write-Output 'See README.md for arguments and the deployment Skill for the onboarding sequence.'
         exit 0
@@ -319,6 +320,7 @@ try {
             $argsUE = @{ Engine = $engine; Project = $descriptor }
             switch ($Action) {
                 'build' { if ($Target) { $argsUE.Target = $Target }; Invoke-RelayBuild @argsUE }
+                'find-object' { Invoke-RelayObjectLookup @argsUE -Name $Name -Map $Map -ReportDir $ReportDir }
                 'play' { if ($Map) { $argsUE.Map = $Map }; Invoke-RelayPlay @argsUE }
                 'test' { if ($ReportDir) { $argsUE.ReportDir = $ReportDir }; Invoke-RelayAutomation @argsUE }
             }

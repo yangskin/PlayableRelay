@@ -5,6 +5,8 @@ description: 在 Windows 上用 PlayableRelay 新建或接入 Unreal 工程，�
 
 从对应版本发布包根运行 `relay.cmd`。操作工程文件时，传入创作者选定的路径。若本 Skill 位于工程的 `.playablerelay` 内，命令入口在原解压包。可用 `relay.cmd help` 查看动作。
 
+用户用中文点名关卡对象时，先读工程自己的规则和命名表，在已构建编辑器目标的工程执行 `relay.cmd find-object -Project "<工程>" -Name "<称呼>"`。可用 `-Map` 指向已保存的关卡。从结果读出实际实例、位置、网格和材质，重名时列出候选供辨认。新种子的 `Design/Names.md` 给出 World Outliner 搜索方法。
+
 首次装机使用独立的 `playablerelay-init` Skill。已有发布包时，Agent 可直接执行 `agent-setup -PlanOnly` 和 `agent-setup`。从这两个入口都能在没有系统 Python 或 uv 的机器上起步。核对本机 Gitea 状态和 Win64 编译、链接、运行结果；遇到 `RESTART_REQUIRED` 在主机重启后续跑同一命令。UE 本体由用户维护。
 
 1. **建工程。** 引擎尚在安装或用户只验基础工具时，先用 `relay.cmd verify` 校验包，执行 `relay.cmd create -PrepareOnly -Destination "<新目录>"` 生成工程并保存起点。需要马上编译试玩时，用 `relay.cmd check` 检测引擎，再执行 `relay.cmd create -Destination "<新目录>"`。读出 `CREATED project=` 后以该描述文件为后续 `-Project`。若创建后因缺 Git/LFS 暂停，补齐后对同一工程执行 `attach` 继续。

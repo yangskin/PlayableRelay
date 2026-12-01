@@ -4,5 +4,5 @@ requires-python = ">=3.11"
 
 [[package]]
 name = "playablerelay"
-version = "0.1.0.dev5"
+version = "0.2.0.dev1"
 source = { virtual = "." }
