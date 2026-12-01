@@ -1,2 +1,88 @@
 # PlayableRelay
-Windows deployment tools and a reproducible Unreal Engine 5.8 project seed for creators.
+
+首次装机只需 Windows x64 和能执行本机命令的 Agent 客户端。把 `playablerelay-init-0.1.0.dev5.zip` 交给 Agent，说 **“请加载这个 Skill，帮我初始化 Unreal 开发环境和本地 Git 服务”**。Agent 可用 Windows 自带的解压功能打开包并读取顶层 `playablerelay-init/SKILL.md`，也可将整个 Skill 目录导入客户端。机器上可以没有 Python、uv、Git、Visual Studio 或 UE。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+
+初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools 与 Windows SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
+
+## 自动搭建开发环境
+
+在解压目录运行。环境准备可以在安装 Unreal Engine 之前或期间完成，也可用于尚未创建工程的机器。
+
+```powershell
+.\relay.cmd verify
+.\relay.cmd agent-setup -PlanOnly
+.\relay.cmd agent-setup
+.\relay.cmd doctor
+```
+
+`agent-setup` 是初始化 Skill 使用的完整入口。`setup` 也可独立补齐 Git/LFS 和原生编译环境。重启后重跑原命令可以复用已安装组件；`relay.cmd probe` 可单独复验 C++。离线部署可传 `-Offline -InstallerDirectory "<材料目录>"`。[Git 安装材料](docs/git-tools.md) · [C++ 工具链](docs/engine.md)
+
+需要独立的工具 Python 时执行 `.\relay.cmd tool-python`。它按锁文件取得并验证官方 Windows x64 嵌入式 CPython，输出专用解释器路径。已有 Win64 CPython 3.11 也可直接运行 `offline/check_runtime.py`。离线场景将锁文件指定的 ZIP 放入材料目录后使用 `tool-python -Offline -InstallerDirectory "<目录>"`。
+
+在联网机运行 `.\relay.cmd prepare-offline -InstallerDirectory "D:\RelayInstallers"`，可一次备齐并验证 Git、LFS、Gitea、uv 和工具 Python 的官方安装文件。还需离线安装 C++ 的机器，请按工具链说明把微软官方 layout 放入同一目录下的 `vs-layout`。
+
+## 没有引擎时先准备工程
+
+在解压包中运行以下命令即可从空目录生成工程并用本地 Git/LFS 保存第一版。可以在引擎安装期间使用。包校验、已有工程的 `inspect/attach`、存档、恢复及能力更新均可独立运行。
+
+```powershell
+.\relay.cmd verify
+.\relay.cmd create -PrepareOnly -Destination "..\MyFirstGame"
+.\relay.cmd history -Project "..\MyFirstGame\RelaySeed.uproject"
+```
+
+种子标记的引擎版本是 5.8。准备好对应引擎后，从下节的 `doctor` 继续。
+
+## 可选的引擎联调
+
+已有 UE 5.8 时可以运行附带的 C++ 种子，默认关卡含方块、地面和玩家出生点。以下示例用于新目录；已通过 `-PrepareOnly` 建好工程时直接从 `doctor` 开始。
+
+```powershell
+.\relay.cmd verify
+.\relay.cmd check
+.\relay.cmd create -Destination "..\MyFirstGame"
+$project = "..\MyFirstGame\RelaySeed.uproject"
+.\relay.cmd doctor -Project $project
+.\relay.cmd build -Project $project
+.\relay.cmd play -Project $project
+```
+
+首次编译需要兼容的 MSVC 和 Windows SDK。若 `doctor` 报缺项，可运行 `.\relay.cmd install-toolchain -Project $project` 静默补齐缺少的组件。自定义引擎安装可传 `-EngineRoot "D:\Epic\UE_5.8"`。Git 和 Git LFS 用于首次存档，若 `create` 已写出工程，补齐它们后对同一路径运行 `attach` 续接。
+
+## 接入自己的工程
+
+```powershell
+$project = "D:\Games\MyDemo\MyDemo.uproject"
+.\relay.cmd inspect -Project $project
+.\relay.cmd attach -Project $project
+```
+
+`inspect` 列出工程描述、已有规则、插件、资产数量、版本库归属和补入计划。首次接入先保存基线，再安装工程专属的 `.playablerelay` 能力。已有的 `AGENTS.md`、关卡与插件配置沿用原样。上层 Git 仓库继续管理该工程。SVN、Perforce 工程按原工作流核对恢复点。
+
+## 存档与恢复
+
+```powershell
+.\relay.cmd save -Project $project -Files "Content/Maps/RelayStart.umap" -Message "摆好方块"
+.\relay.cmd history -Project $project
+$revision = Read-Host "要恢复的提交号"
+.\relay.cmd restore -Project $project -Revision $revision -Files "Content/Maps/RelayStart.umap"
+```
+
+多个文件可用 `-PathsFile` 传入存有相对路径数组的 UTF-8 JSON 文件。恢复前核对范围，需要找回同一资产里的单项参数时，用独立副本读取旧值再应用到当前工程。整版恢复使用 `-WholeProject`。编辑器开着时先 Save All，再传 `-EditorSaved`。
+
+## 更新与离线
+
+在新包里运行 `plan-update -Project $project` 查看逐文件计划。`update -Project $project` 更新可用能力；加 `-Capability offline-tools` 可只更新离线脚本。重跑原命令可以续接中断的更新。`rollback -Project $project` 恢复上一套能力。下载校验、离线运行和官方组件来源见 [离线说明](docs/offline.md)。
+
+## 构建与验收
+
+源码维护者运行以下命令构建 ZIP 并验证第一阶段。环境验收从无引擎和工程路径的命令开始，验证工具链并恢复真实 Git/LFS 资产。有引擎的开发机还可单独运行联调脚本。证据由各验收脚本写入其输出目录。
+
+```powershell
+git lfs pull
+uv run --locked python tools/package.py
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.1.0.dev5.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.1.0.dev5.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.8"
+```
+
+一次真实试玩可单独运行 `.\relay.cmd test -Project $project`。成功时输出本次 Automation JSON 报告和 PIE 截图路径。种子地图的生成脚本为 `tools/create_map.py`，可在单独的空白工程中通过 UE 的 `-ExecutePythonScript` 和 `-EnablePlugins=PythonScriptPlugin` 运行。发布包内的 `tools/verify_map.py` 可检查默认地图、方块引用和出生点。

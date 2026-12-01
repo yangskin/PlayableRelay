@@ -1,0 +1,330 @@
+[CmdletBinding()]
+param(
+    [Parameter(Position=0)]
+    [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
+                 'test','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
+    [string] $Action = 'doctor',
+    [string] $Destination,
+    [string] $Project,
+    [string] $EngineRoot = $env:UE_5_8_ROOT,
+    [string] $Target,
+    [string] $Map,
+    [string] $ReportDir,
+    [string[]] $Files,
+    [string] $PathsFile,
+    [string] $Message,
+    [string] $Revision,
+    [ValidateSet('deploy-skill','offline-tools')]
+    [string[]] $Capability,
+    [switch] $WholeProject,
+    [switch] $PrepareOnly,
+    [switch] $PlanOnly,
+    [switch] $Offline,
+    [string] $InstallerDirectory,
+    [switch] $WithLocalService,
+    [ValidateSet('setup','status','stop','repository','backup','restore')][string] $ServiceAction = 'status',
+    [string] $Name,
+    [ValidateRange(1,65535)][int] $Port,
+    [string] $BackupDirectory,
+    [switch] $EditorSaved,
+    [switch] $Playtested
+)
+
+$ErrorActionPreference = 'Stop'
+# A desktop agent can launch Windows PowerShell with a PowerShell 7 module path.
+# Put this process's bundled modules first before loading commands such as Get-FileHash.
+$nativeModules = [IO.Path]::Combine($PSHOME,'Modules')
+if (($env:PSModulePath -split ';')[0] -ine $nativeModules) {
+    $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
+}
+$packageRoot = Split-Path -Parent $PSScriptRoot
+
+function Resolve-RelayProject([string] $Path) {
+    if (!$Path) { throw 'Pass -Project with a .uproject file or its directory.' }
+    $item = Get-Item -LiteralPath $Path
+    if ($item.PSIsContainer) {
+        $projects = @(Get-ChildItem -LiteralPath $item.FullName -Filter *.uproject -File)
+        if ($projects.Count -ne 1) { throw "Found $($projects.Count) project descriptors in $Path. Specify one .uproject file." }
+        $item = $projects[0]
+    }
+    if ($item.Extension -ne '.uproject') { throw "Expected a .uproject file: $Path" }
+    return $item.FullName
+}
+
+function Write-RelayInventory([string] $Descriptor) {
+    $descriptorData = Get-Content -Encoding UTF8 -Raw -LiteralPath $Descriptor | ConvertFrom-Json
+    $root = Split-Path -Parent $Descriptor
+    $vcs = Get-RelayVcs -Project $Descriptor
+    $rules = @(Get-ChildItem -LiteralPath $root -Force -File | Where-Object Name -in 'AGENTS.md','CLAUDE.md','.cursorrules')
+    $assets = @(Get-ChildItem -LiteralPath (Join-Path $root 'Content') -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object Extension -in '.uasset','.umap')
+    $plugins = @(Get-ChildItem -LiteralPath (Join-Path $root 'Plugins') -Filter *.uplugin -Recurse -File -ErrorAction SilentlyContinue)
+    Write-Output "PROJECT path=$Descriptor engine=$($descriptorData.EngineAssociation)"
+    Write-Output "VCS kind=$($vcs.Kind) root=$($vcs.Root)"
+    Write-Output "EXISTING rules=$($rules.Name -join ',') plugins=$($plugins.BaseName -join ',') descriptorPlugins=$($descriptorData.Plugins.Name -join ',') assets=$($assets.Count)"
+}
+
+function New-RelaySeed([string] $Path, [hashtable] $Selection) {
+    if (!$Path) { throw 'Pass -Destination with a new project directory.' }
+    $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    if (Test-Path -LiteralPath $output) { throw "Destination already exists: $output. Use inspect and attach for an existing project." }
+    $parent = [IO.Directory]::GetParent($output).FullName
+    [IO.Directory]::CreateDirectory($parent) | Out-Null
+    $stage = Join-Path $parent ('.playablerelay-' + [guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($stage) | Out-Null
+    try {
+        $seed = Join-Path $packageRoot 'seed'
+        $names = @(Get-Content -Encoding UTF8 -LiteralPath (Join-Path $packageRoot 'seed-files.txt')) + 'AGENTS.md'
+        foreach ($name in ($names | Select-Object -Unique)) {
+            $file = Join-Path $stage $name
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file)) | Out-Null
+            [IO.File]::Copy((Join-Path $seed $name), $file)
+        }
+        Install-RelayCapabilities -PackageRoot $packageRoot -ProjectRoot $stage @Selection | Out-Host
+        [IO.Directory]::Move($stage, $output)
+    } finally {
+        if ([IO.Directory]::Exists($stage) -and [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($stage)) -eq $parent) {
+            [IO.Directory]::Delete($stage, $true)
+        }
+    }
+    $descriptor = Join-Path $output 'RelaySeed.uproject'
+    Write-Output "CREATED project=$descriptor"
+    try {
+        Initialize-RelayHistory -Project $descriptor
+    } catch {
+        throw "Project files are ready at $descriptor. $($_.Exception.Message) To finish the first save, run attach -Project with this path."
+    }
+}
+
+function Get-RelaySelectedFiles {
+    if ($PathsFile -and $Files) { throw 'Choose -Files or -PathsFile for the selection.' }
+    if ($PathsFile) {
+        $list = Get-Content -Encoding UTF8 -Raw -LiteralPath $PathsFile | ConvertFrom-Json
+        foreach ($entry in $list) {
+            if ($entry -isnot [string] -or !$entry.Trim()) { throw 'Expected a JSON list of relative file paths in -PathsFile.' }
+            $entry
+        }
+    } else { $Files }
+}
+
+function Write-RelayGitStatus($State) {
+    if ($State.GitVersion) { Write-Output "GIT $($State.GitVersion)" } else { Write-Output 'GIT missing' }
+    if ($State.LfsVersion) { Write-Output "LFS $($State.LfsVersion)" } else { Write-Output 'LFS missing' }
+}
+
+function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
+    $gitTools = Get-RelayGitTools
+    Write-RelayGitStatus $gitTools
+    $native = @{ Engine = $Engine; Project = $Descriptor }
+    $installOptions = @{}
+    if ($Offline) { $installOptions.Offline = $true }
+    if ($InstallerDirectory) { $installOptions.InstallerDirectory = $InstallerDirectory }
+    if ($Action -eq 'doctor') {
+        $issues = @()
+        if (!$gitTools.Ready) { $issues += 'Git for Windows / Git LFS' }
+        try { Write-RelayDoctor @native } catch { $issues += $_.Exception.Message }
+        if ($issues.Count) { throw ("Environment incomplete. Run setup -PlanOnly, then setup. " + ($issues -join ' | ')) }
+        Write-Output 'ENVIRONMENT_READY Git, LFS, MSVC and Windows SDK detected. Run probe to compile a native test.'
+        return
+    }
+    if ($Action -eq 'probe') { Invoke-RelayToolchainProbe -Engine $Engine; return }
+    if ($Action -eq 'install-toolchain') { Install-RelayToolchain @native @installOptions -PlanOnly:$PlanOnly; return }
+    if ($PlanOnly) {
+        foreach ($step in $gitTools.Plan) { Write-Output "GIT_PLAN $step" }
+        if ($WithLocalService) { Invoke-RelayGitea -Action setup -PlanOnly @installOptions }
+        Install-RelayToolchain @native @installOptions -PlanOnly
+        Write-Output 'PLAN_ONLY Installers were not started.'
+        return
+    }
+    if (!$gitTools.Ready) {
+        $gitTools = Install-RelayGitTools @installOptions
+        if ($gitTools.RestartRequired) { Write-Output 'RESTART_REQUIRED Rerun setup after restarting Windows.'; return }
+        if (!$gitTools.Ready) { throw 'Git or Git LFS is still unavailable. Review the installer output and rerun setup.' }
+        Write-RelayGitStatus $gitTools
+    } else { Write-Output 'GIT_REUSED' }
+    if ($WithLocalService) { Invoke-RelayGitea -Action setup @installOptions }
+    $messages = @(Install-RelayToolchain @native @installOptions)
+    $messages | Write-Output
+    if ($messages -match '^RESTART_REQUIRED') { return }
+    Invoke-RelayToolchainProbe -Engine $Engine
+    Write-Output 'SETUP_READY Git/LFS and native Windows C++ toolchain ready.'
+}
+
+try {
+    if ($Action -eq 'help') {
+        Write-Output 'relay.cmd doctor | setup [-PlanOnly] | probe | install-toolchain [-PlanOnly]'
+        Write-Output 'relay.cmd agent-setup [-PlanOnly] [-Offline] [-InstallerDirectory DIR]'
+        Write-Output 'relay.cmd git-service -ServiceAction setup|status|stop|repository [-Name REPO] [-Port PORT]'
+        Write-Output 'relay.cmd git-service -ServiceAction backup|restore -BackupDirectory DIR'
+        Write-Output 'relay.cmd tool-python [-Offline] [-InstallerDirectory DIR] [-Destination DIR]'
+        Write-Output 'relay.cmd prepare-offline -InstallerDirectory DIR'
+        Write-Output 'relay.cmd verify | create -PrepareOnly -Destination DIR'
+        Write-Output 'relay.cmd check | create -Destination DIR | build | play | test -Project FILE (requires UE)'
+        Write-Output 'relay.cmd inspect | attach -Project FILE'
+        Write-Output 'relay.cmd history | save | restore | plan-update | update | rollback -Project FILE'
+        Write-Output 'See README.md for arguments and the deployment Skill for the onboarding sequence.'
+        exit 0
+    }
+    if ($PrepareOnly -and $Action -ne 'create') { throw '-PrepareOnly applies to create. Use verify to check the package without an engine.' }
+    if ($PlanOnly -and $Action -notin 'setup','install-toolchain','agent-setup','git-service') { throw '-PlanOnly applies only to environment provisioning.' }
+    if ($InstallerDirectory -and $Action -notin 'setup','install-toolchain','tool-python','prepare-offline','agent-setup','git-service') { throw 'Installer directory applies only to environment provisioning.' }
+    if ($Offline -and $Action -notin 'setup','install-toolchain','tool-python','agent-setup','git-service') { throw '-Offline applies only to environment provisioning.' }
+    if ($WithLocalService -and $Action -ne 'setup') { throw '-WithLocalService applies to setup.' }
+    . (Join-Path $PSScriptRoot 'package.ps1')
+    . (Join-Path $PSScriptRoot 'history.ps1')
+    . (Join-Path $PSScriptRoot 'engine.ps1')
+    . (Join-Path $PSScriptRoot 'git-tools.ps1')
+    . (Join-Path $PSScriptRoot 'gitea.ps1')
+    if ($Action -in 'agent-setup','git-service') {
+        $null = Test-RelayPackage -PackageRoot $packageRoot
+        $options = @{ Offline=$Offline; PlanOnly=$PlanOnly }
+        if ($InstallerDirectory) { $options.InstallerDirectory = $InstallerDirectory }
+        if ($Action -eq 'agent-setup') {
+            if ($Project) { $options.Project = $Project }
+            if ($PSBoundParameters.ContainsKey('EngineRoot')) { $options.EngineRoot = $EngineRoot }
+            & (Join-Path $packageRoot 'offline/agent-setup.ps1') @options
+            exit $LASTEXITCODE
+        }
+        Enable-RelayGitPath
+        if ($ServiceAction -in 'backup','restore') {
+            if (!$BackupDirectory) { throw 'Pass -BackupDirectory with the snapshot directory.' }
+            . (Join-Path $PSScriptRoot 'gitea-backup.ps1')
+            Invoke-RelayGiteaSnapshot -Action $ServiceAction -Directory $BackupDirectory -PlanOnly:$PlanOnly
+            exit 0
+        }
+        if ($Name) { $options.Name = $Name }
+        if ($PSBoundParameters.ContainsKey('Port')) { $options.Port = $Port }
+        Invoke-RelayGitea -Action $ServiceAction @options
+        exit 0
+    }
+    Enable-RelayGitPath
+    $selection = @{}
+    if ($Capability) { $selection.Capability = $Capability }
+    $engineArgs = @{}
+    if ($EngineRoot) { $engineArgs.EngineRoot = $EngineRoot }
+    $environmentActions = @('doctor','setup','probe','install-toolchain')
+    if (($Action -notin $environmentActions -and $Action -notin 'check','create','verify','tool-python','prepare-offline') -or $Project) {
+        $descriptor = Resolve-RelayProject $Project
+        $root = Split-Path -Parent $descriptor
+        $engineArgs.Project = $descriptor
+    }
+    if ($Action -in 'check','create','verify','attach','plan-update','update','setup','install-toolchain','tool-python','prepare-offline') {
+        $null = Test-RelayPackage -PackageRoot $packageRoot
+    }
+    if ($Action -in $environmentActions) {
+        # A standalone bootstrap uses the shipped profile, even if UE_5_8_ROOT is set.
+        $engine = $null
+        if ($PSBoundParameters.ContainsKey('EngineRoot')) {
+            $engine = Get-RelayEngine @engineArgs
+        } elseif ($Project) {
+            try { $engine = Get-RelayEngine @engineArgs }
+            catch { Write-Output "PROFILE_FALLBACK Using packaged Windows toolchain requirements. $($_.Exception.Message)" }
+        }
+        Invoke-RelayEnvironment $engine $descriptor
+        exit 0
+    }
+    switch ($Action) {
+        'verify' { Write-Output 'VERIFIED package files and seed'; break }
+        'prepare-offline' {
+            if (!$InstallerDirectory) { throw 'Pass -InstallerDirectory with the directory to hold the offline files.' }
+            & (Join-Path $packageRoot 'offline/prepare-installers.ps1') -InstallerDirectory $InstallerDirectory
+            break
+        }
+        'tool-python' {
+            & (Join-Path $packageRoot 'offline/prepare-tool-python.ps1') -Destination $Destination -InstallerDirectory $InstallerDirectory -Offline:$Offline
+            break
+        }
+        { $_ -in 'check','create' } {
+            if ($PrepareOnly) {
+                Write-Output 'PREPARE_ONLY creating project files and their first save. Run doctor when ready to compile.'
+            } else {
+                $engine = Get-RelayEngine @engineArgs
+                Write-Output "READY editor=$($engine.Editor)"
+            }
+            if ($Action -eq 'create') { New-RelaySeed $Destination $selection }
+            break
+        }
+        { $_ -in 'inspect','attach','plan-update','update' } {
+            Write-RelayInventory $descriptor
+            $changes = @(Get-RelayUpdatePlan -PackageRoot $packageRoot -ProjectRoot $root @selection)
+            foreach ($change in $changes) { Write-Output "PLAN $($change.Status) $($change.Capability) $($change.Path)" }
+            $rulesPath = Join-Path $root 'AGENTS.md'
+            $needRules = !(Test-Path -LiteralPath $rulesPath)
+            if ($Action -in 'inspect','attach') {
+                if ($needRules) { Write-Output 'PLAN add AGENTS.md' } else { Write-Output 'PRESERVE AGENTS.md' }
+            }
+            if ($Action -in 'inspect','plan-update') { break }
+            $pending = Test-Path -LiteralPath (Join-Path $root '.playablerelay/state/pending.json')
+            $installed = Test-Path -LiteralPath (Join-Path $root '.playablerelay/state/installed.json')
+            if (!$pending -and @($changes | Where-Object Status -eq 'conflict').Count) {
+                throw 'Selected capabilities have local changes. Review PLAN and choose an unaffected -Capability or reconcile the edited file.'
+            }
+            if ($Action -eq 'update' -and !$installed -and !$pending) { throw 'Use attach for initial setup so the existing project is saved first.' }
+            $owner = Get-RelayVcs -Project $descriptor
+            $newBaseline = !$installed -and !$pending
+            if ($owner.Kind -eq 'None') { $newBaseline = $true }
+            if ($owner.Kind -eq 'Git') {
+                $descriptorSaved = Invoke-RelayGit $root @('ls-files','--error-unmatch','--',[IO.Path]::GetFileName($descriptor)) -AllowFailure
+                if ($descriptorSaved.Code -or (Test-Path -LiteralPath (Join-Path $root '.git/playablerelay-bootstrap'))) { $newBaseline = $true }
+            }
+            if ($newBaseline) {
+                Initialize-RelayHistory -Project $descriptor -EditorSaved:$EditorSaved
+            }
+            Install-RelayCapabilities -PackageRoot $packageRoot -ProjectRoot $root @selection
+            if ($Action -eq 'attach' -and $needRules) {
+                [IO.File]::Copy((Join-Path $packageRoot 'seed/AGENTS.md'), $rulesPath)
+            }
+            if ($newBaseline) { $owner = Get-RelayVcs -Project $descriptor }
+            if ($owner.Kind -eq 'Git') {
+                # A previous attempt may have installed all files but failed to commit.
+                # The plan contains only the chosen capabilities; preserve edits to others.
+                $saveFiles = @($changes.Path) + @('.playablerelay/state/installed.json','.playablerelay/state/blobs')
+                if ($Action -eq 'attach' -and (Test-Path -LiteralPath $rulesPath -PathType Leaf) -and
+                    (Get-RelayFileDigest $rulesPath) -eq (Get-RelayFileDigest (Join-Path $packageRoot 'seed/AGENTS.md'))) {
+                    $knownRule = Invoke-RelayGit $root @('ls-files','--error-unmatch','--','AGENTS.md') -AllowFailure
+                    if ($needRules -or $knownRule.Code) { $saveFiles += 'AGENTS.md' }
+                }
+                $status = Invoke-RelayGit $root (@('status','--porcelain','--') + $saveFiles)
+                if ($status.Lines.Count) {
+                    Save-RelayHistory -Project $descriptor -Files $saveFiles -Message 'Prepare PlayableRelay capabilities' -EditorSaved:$EditorSaved
+                }
+            } elseif ($newBaseline -or $pending -or ($needRules -and $Action -eq 'attach') -or @($changes | Where-Object Status -ne 'current').Count) {
+                Write-Output "SAVE_PENDING use the existing $($owner.Kind) workflow for the managed files."
+            }
+            Write-Output "READY project=$descriptor"
+            break
+        }
+        'rollback' {
+            if (!(Test-Path -LiteralPath (Join-Path $root '.playablerelay/state') -PathType Container)) { throw 'No installed capabilities to roll back.' }
+            Undo-RelayUpdate -ProjectRoot $root
+            break
+        }
+        'history' { Show-RelayHistory -Project $descriptor; break }
+        'save' {
+            $paths = @(Get-RelaySelectedFiles)
+            if (!$paths.Count -or !$Message) { throw 'Save needs -Message and -Files (or -PathsFile).' }
+            Save-RelayHistory -Project $descriptor -Files $paths -Message $Message -EditorSaved:$EditorSaved -Playtested:$Playtested
+            break
+        }
+        'restore' {
+            $paths = @(Get-RelaySelectedFiles)
+            if (!$Revision -or ((!$paths.Count) -eq (!$WholeProject))) { throw 'Restore needs -Revision and exactly one of -Files/-PathsFile or -WholeProject.' }
+            $scope = @{}
+            if ($WholeProject) { $scope.WholeProject = $true } else { $scope.Files = $paths }
+            Restore-RelayHistory -Project $descriptor -Revision $Revision -EditorSaved:$EditorSaved @scope
+            break
+        }
+        default {
+            $engine = Get-RelayEngine @engineArgs
+            $argsUE = @{ Engine = $engine; Project = $descriptor }
+            switch ($Action) {
+                'build' { if ($Target) { $argsUE.Target = $Target }; Invoke-RelayBuild @argsUE }
+                'play' { if ($Map) { $argsUE.Map = $Map }; Invoke-RelayPlay @argsUE }
+                'test' { if ($ReportDir) { $argsUE.ReportDir = $ReportDir }; Invoke-RelayAutomation @argsUE }
+            }
+        }
+    }
+} catch {
+    [Console]::Error.WriteLine('ERROR ' + $_.Exception.Message)
+    exit 1
+}

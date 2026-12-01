@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Category": "Games",
+  "Description": "PlayableRelay starter project",
+  "Modules": [
+    { "Name": "RelaySeed", "Type": "Runtime", "LoadingPhase": "Default" }
+  ]
+}

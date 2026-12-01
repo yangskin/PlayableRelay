@@ -1,0 +1,10 @@
+# PlayableRelay 开发指南
+
+这个仓库交付可解压运行的 Windows 部署包。第一阶段验收本地 Git/LFS 和引擎之外的开发环境，核心入口能在没有 UE 的机器上运行。创作者工程里的协作规则来自 `seed/AGENTS.md`。第一次接手时先读 [使用说明](README.md) 和 [阶段一验收记录](docs/phase-one.md)。
+
+- `relay.cmd` 调用 Windows PowerShell 5.1。保持解压入口在尚未安装 Git、Python、uv 的机器上也能报告缺项。通过参数和工程关联解析引擎。
+- `scripts/deploy.ps1` 管理动作顺序。引擎接入、版本管理、包校验和更新逻辑分别在 `engine.ps1`、`history.ps1`、`package.ps1`。发布入口和 Skill 中的命令应一起更新。
+- 调整种子内容时更新 `seed-files.txt`。地图由 Git LFS 管理，打包前取回本体。保持用户工程的规则、资产、插件和版本控制归属；在临时目录构造验收样例。
+- 使用 `uv run --locked python tools/package.py` 构建发布包。环境改动用待发布 ZIP 运行 `tests/environment.ps1`，独立验证本地存档与 C++ 探针。部署或版本管理改动运行 `tests/history.ps1` 与包回归。引擎联调使用 `tests/acceptance.ps1`。以实际运行的报告、提交和截图记录结果。
+- 新人安装、编辑器编译、实际进入 PIE、材质画面各有独立证据。发布版本以包中清单为准。用户机器、私有工程路径和专用服务配置留在本地。
+- 首次装机的交付物是 `dist/skills/playablerelay-init-<版本>.zip`。测试已解压的独立 Skill 时，将工作目录放到仓库之外，覆盖无系统 uv/Python 的启动、缺项静默安装、Gitea 本机私有仓库的 Git/LFS 推送与重新克隆。系统级组件沿用 Windows 标准授权。

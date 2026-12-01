@@ -1,0 +1,3 @@
+# Preserve the exact bytes used by PlayableRelay's manifest and rollback store.
+* -text
+**/* -text

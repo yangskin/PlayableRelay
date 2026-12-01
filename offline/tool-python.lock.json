@@ -1,0 +1,15 @@
+{
+  "platform": "win-amd64",
+  "runtime": "CPython",
+  "python_minor": "3.11",
+  "verified_python": "3.11.8",
+  "packages": [],
+  "standalone_archive": {
+    "version": "3.11.9",
+    "filename": "python-3.11.9-embed-amd64.zip",
+    "url": "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip",
+    "sha256": "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b",
+    "executable_sha256": "5f7b89a612c9b8af1d6456cdfcd1dbe5ca630849e79aebced9bee9a6694952ec"
+  },
+  "provider": "UE 5.8 Engine/Binaries/ThirdParty/Python3/Win64/python.exe, or a separate Win64 CPython 3.11 installation"
+}

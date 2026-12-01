@@ -1,0 +1,9 @@
+{
+  "platform": "win-amd64",
+  "runtime": "Unreal Engine PythonScriptPlugin",
+  "python_minor": "3.11",
+  "verified_python": "3.11.8",
+  "engine_minor": "5.8",
+  "packages": [],
+  "provider": "Official UE 5.8 installation with the PythonScriptPlugin"
+}

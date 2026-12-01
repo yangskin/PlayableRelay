@@ -1,0 +1,7 @@
+{
+  "version": "28.4.0",
+  "platform": "windows-amd64",
+  "file": "gitea-28.4.0-windows-amd64.exe",
+  "url": "https://dl.gitea.com/gitea/28.4.0/gitea-28.4.0-windows-amd64.exe",
+  "sha256": "f67cfc9179dbcf43d730622df5006ee2fa64f626422c734cea89af50f7ad7cc3"
+}

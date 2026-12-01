@@ -1,0 +1,62 @@
+"""Check both deliverables from outside the checkout, using only the Python stdlib."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import tomllib
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = "playablerelay-init/"
+RUNTIME = SKILL + "assets/runtime/"
+
+
+def check_release(directory):
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    release = directory / f"PlayableRelay-{version}.zip"
+    skill = directory / "skills" / f"playablerelay-init-{version}.zip"
+    digests = []
+    for path in (release, skill):
+        digest = sha256(path.read_bytes()).hexdigest()
+        assert Path(str(path) + ".sha256").read_text("ascii").split() == [digest, path.name]
+        digests.append(digest)
+
+    with ZipFile(release) as bundle, ZipFile(skill) as installed:
+        manifest = json.loads(bundle.read("release-manifest.json"))
+        assert manifest["version"] == version and manifest["platform"] == "win-amd64"
+        members = [*manifest["files"], "release-manifest.json"]
+        assert sorted(bundle.namelist()) == sorted(members)
+        entries = [SKILL + "SKILL.md", SKILL + "scripts/initialize.ps1"]
+        assert sorted(installed.namelist()) == sorted(entries + [RUNTIME + n for n in members])
+        for name in entries:
+            assert installed.read(name) == (ROOT / "skills" / name).read_bytes(), name
+        for name in members:
+            data = bundle.read(name)
+            assert installed.read(RUNTIME + name) == data, name
+            if name in manifest["files"]:
+                assert sha256(data).hexdigest() == manifest["files"][name], name
+                assert (ROOT / name).read_bytes() == data, name
+        for name in (ROOT / "seed-files.txt").read_text("utf-8-sig").splitlines():
+            assert "seed/" + name in manifest["files"], name
+        map_data = bundle.read("seed/Content/Maps/RelayStart.umap")
+        assert map_data[:4] == bytes.fromhex("c1 83 2a 9e"), "LFS map payload missing"
+        assert b"\r\n" in bundle.read("relay.cmd")
+    return digests
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="Relay package ") as tmp:
+        working = Path(tmp)
+        results = []
+        for name in ("first build", "second build"):
+            subprocess.run(
+                [sys.executable, ROOT / "tools/package.py", "--output-dir", name],
+                cwd=working, check=True,
+            )
+            results.append(check_release(working / name))
+        assert results[0] == results[1], "Independent builds differ"
+        print(f"RELEASE_BUNDLE_OK release={results[0][0]} skill={results[0][1]}")

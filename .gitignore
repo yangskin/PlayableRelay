@@ -1,0 +1,8 @@
+**/Binaries/
+**/DerivedDataCache/
+**/Intermediate/
+**/Saved/
+**/.vs/
+.venv/
+__pycache__/
+dist/

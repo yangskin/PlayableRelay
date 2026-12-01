@@ -1,0 +1,100 @@
+"""Build a reproducible, offline Windows distribution from the checked-out seed."""
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path, PurePosixPath
+from tempfile import NamedTemporaryFile
+import tomllib
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def release_files(root):
+    seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
+    for path in map(PurePosixPath, seed):
+        if path.is_absolute() or ".." in path.parts or ":" in str(path):
+            raise ValueError(f"Unexpected path in seed-files.txt: {path}")
+    files = {
+        "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes",
+        "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
+        *(f"seed/{name}" for name in seed),
+    }
+    for pattern in ("scripts/*.ps1", "docs/*.md", "offline/*.py", "offline/*.json",
+                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1"):
+        files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
+    # This maintainer report cites the final ZIP digest.
+    files.discard("docs/phase-one.md")
+    return sorted(files)
+
+
+def checked_data(root, name):
+    data = (root / name).read_bytes()
+    if name.endswith((".umap", ".uasset")) and data[:4] != bytes.fromhex("c1 83 2a 9e"):
+        raise ValueError(f"Missing UE package data in {name}. Run git lfs pull.")
+    return data
+
+
+def add_member(bundle, name, data):
+    # Fixed timestamps and permissions keep the archive independent of checkout time.
+    info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
+    info.create_system = 3
+    info.external_attr = 0o100644 << 16
+    bundle.writestr(info, data, compress_type=ZIP_DEFLATED)
+
+
+def build(root, destination):
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    version = project["project"]["version"]
+    destination.mkdir(parents=True, exist_ok=True)
+    archive = destination / f"PlayableRelay-{version}.zip"
+    with NamedTemporaryFile(dir=destination, suffix=".partial", delete=False) as temp:
+        partial = Path(temp.name)
+    try:
+        manifest = {"schema": 1, "version": version, "platform": "win-amd64", "files": {}}
+        with ZipFile(partial, "w") as bundle:
+            for name in release_files(root):
+                data = checked_data(root, name)
+                manifest["files"][name] = sha256(data).hexdigest()
+                add_member(bundle, name, data)
+            add_member(bundle, "release-manifest.json",
+                       (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode())
+        digest = sha256(partial.read_bytes()).hexdigest()
+        partial.replace(archive)
+        archive.with_suffix(".zip.sha256").write_text(
+            f"{digest}  {archive.name}\n", encoding="ascii"
+        )
+    finally:
+        partial.unlink(missing_ok=True)
+    return archive
+
+
+def build_init_skill(root, release):
+    """Include the checked release inside a skill installable without a checkout."""
+    skill = root / "skills" / "playablerelay-init"
+    destination = release.parent / "skills"
+    destination.mkdir(parents=True, exist_ok=True)
+    archive = destination / release.name.replace("PlayableRelay-", "playablerelay-init-", 1)
+    with NamedTemporaryFile(dir=destination, suffix=".partial", delete=False) as temp:
+        partial = Path(temp.name)
+    try:
+        with ZipFile(partial, "w") as bundle, ZipFile(release) as runtime:
+            for name in ("SKILL.md", "scripts/initialize.ps1"):
+                add_member(bundle, f"{skill.name}/{name}", (skill / name).read_bytes())
+            for name in runtime.namelist():
+                add_member(bundle, f"{skill.name}/assets/runtime/{name}", runtime.read(name))
+        digest = sha256(partial.read_bytes()).hexdigest()
+        partial.replace(archive)
+        archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+    finally:
+        partial.unlink(missing_ok=True)
+    return archive
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
+    release = build(ROOT, parser.parse_args().output_dir)
+    print(release)
+    print(build_init_skill(ROOT, release))
