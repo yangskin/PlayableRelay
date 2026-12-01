@@ -7,6 +7,8 @@ param(
     [string] $EvidenceDirectory
 )
 $ErrorActionPreference = 'Stop'
+# The runner may set a BOM-emitting UTF-8 encoding. Git requires the first stdin field to start with protocol=.
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
 $zip = (Get-Item -LiteralPath $Archive).FullName
 $installerDir = (Get-Item -LiteralPath $InstallerDirectory).FullName
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
