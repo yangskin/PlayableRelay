@@ -7,8 +7,6 @@ param(
     [string] $EvidenceDirectory
 )
 $ErrorActionPreference = 'Stop'
-# The runner may set a BOM-emitting UTF-8 encoding. Git requires the first stdin field to start with protocol=.
-$OutputEncoding = [Text.UTF8Encoding]::new($false)
 $zip = (Get-Item -LiteralPath $Archive).FullName
 $installerDir = (Get-Item -LiteralPath $InstallerDirectory).FullName
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
@@ -119,17 +117,16 @@ try {
         $anonymous = Request-RepoApi $api
         if ($anonymous.Code -notin 401,403,404) { throw "Anonymous repository API returned $($anonymous.Code)." }
         $report.anonymousHttpStatus = $anonymous.Code
-        $credentialArgs = @(Get-RelayGiteaGitArguments)
-        $inputFields = "protocol=http`nhost=127.0.0.1:$port`npath=$repoPath`n`n"
-        $credential = @($inputFields | & git.exe @credentialArgs credential fill)
-        $secret = $credential | Where-Object { $_ -like 'password=*' } | Select-Object -First 1
-        if ($LASTEXITCODE -or !$secret) { throw 'The repository-specific credential helper did not return a credential.' }
+        # The HTTP API uses a token. The push and independent clone below exercise
+        # Git's native helper protocol with Git itself producing the request.
+        $owner = Get-RelayGiteaOwner $repoName
+        $secret = Read-RelayGiteaToken (Join-Path $instanceRoot "credentials/$owner.dpapi")
         try {
-            $authenticated = Request-RepoApi $api ('token ' + $secret.Substring(9))
+            $authenticated = Request-RepoApi $api ('token ' + $secret)
             if ($authenticated.Code -ne 200 -or ($authenticated.Text | ConvertFrom-Json).private -ne $true) {
                 throw "Authenticated repository API did not confirm a private repository (HTTP $($authenticated.Code))."
             }
-        } finally { $credential=$null; $secret=$null }
+        } finally { $secret=$null }
     }
     $mapRel = 'Content/Maps/RelayStart.umap'
     $seed = Get-Item -LiteralPath (Join-Path $bundle ("seed/" + $mapRel))
