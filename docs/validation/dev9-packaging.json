@@ -1,0 +1,37 @@
+{
+  "version": "0.2.0.dev9",
+  "runtime_sha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+  "init_sha256": "cdcde15210a62edb7264ac2e82ba712b2cf8bdfbcacd42eb57325016a018f6b0",
+  "operations_sha256": "796b40b6bbbf9f0a93b12520f930c5cc300862bb6ae2aa9353d8befd6374ad5f",
+  "upstream_editor_revision": "2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+  "upstream_editor_archive_sha256": "d3fcd819631f510cf05b11ae3a8a8d28d84645d795d964be318d31b97cca6bab",
+  "checks": {
+    "release_bundle": "passed",
+    "package_updates": "passed",
+    "media_tools_offline_install_repair": "passed",
+    "long_path_configure_memory_containment": "passed",
+    "long_runtime_tamper_collision_traversal_guards": "passed",
+    "workflow_controls_file_optional": "passed",
+    "legacy_plugin_upgrade_preserve_customizations": "passed",
+    "known_private_path_scan": "passed",
+    "environment": "passed",
+    "history": "passed",
+    "independent_rebuild_comparison": "passed_all_three_archives",
+    "long_path_cli_schema_memory_workflow_negative": "passed_visual_dispatch_simulated",
+    "short_path_powershell_missing_engine": "passed"
+  },
+  "long_project_path_characters": 235,
+  "notes": [
+    "Known path scan covers this machine and P111 absolute paths, in UTF-8 and UTF-16LE; it is not a proof that no other private data exists.",
+    "UE/editor end-to-end and independent new-machine validation are tracked separately.",
+    "Long-path editor capture dispatch was simulated; no long-path UE rendering claim is made.",
+    "Validated project directory length 235; longer project descriptor paths and actual long-path UE rendering are not covered.",
+    "Runtime archive differs from prior 2f5a candidate only in tools/ue_mcp_capture.py and its release manifest. FFmpeg short/long path encoding and nine-frame replay were separately verified by the capture owner."
+  ],
+  "pre_final_regression": {
+    "observed": "PowerShell 5.1 long project path failed in Git rules temporary write and then staged runtime copying",
+    "resolution": "PS5.1 receives standard paths; long runtime is staged and verified in a short temporary directory. Final archive long-path validation passed.",
+    "status": "fixed"
+  },
+  "status": "passed"
+}

@@ -1,97 +1,168 @@
 {
-  "schema": 1,
-  "packageSha256": "2f5a5bb909bcc05f87fe8699c3a987e89e842de2c40f99a1ebc2313d78915377",
-  "status": "partial",
-  "scope": "New independent UE 5.9 project; asset actions passed but Node live video failed.",
-  "editorPids": [
-    500568,
-    376940
-  ],
-  "assets": [
-    {
-      "action": "set-asset-thumbnail",
+  "schema": 2,
+  "status": "passed",
+  "packageSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+  "editorPluginRevision": "2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+  "updatedRuntime": {
+    "packageSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+    "status": "passed",
+    "scope": "Verified release runtime installed in the already built isolated project from the 2f5a5b run; no fresh build under this release.",
+    "editorPid": 495588,
+    "node": {
       "status": "passed",
-      "error": null,
-      "runId": "078e8e28be8749998e7b361b48db5fb8",
-      "startedUtc": "2026-12-02T18:59:58.944022+08:00",
-      "imageSha256": null,
-      "logSha256": "0f63e5cb79e093341354691e628045959612a68a2947f0c91cd42b9f6947cb8c",
-      "triangles": null
+      "client": "Node stdio JSON-RPC",
+      "protocol": "2025-11-25",
+      "tools": 7,
+      "schemas": [
+        "project.capture_gameplay",
+        "project.capture_editor_viewport",
+        "editor.get_project_identity",
+        "editor.import_static_mesh",
+        "editor.set_asset_thumbnail",
+        "editor.export_asset_thumbnail",
+        "capture.editor_frame"
+      ],
+      "live": true,
+      "engine": "5.9.0-60738873+++UE5+Release-5.9",
+      "map": "/Game/Maps/RelayStart",
+      "pid": 495588,
+      "width": 887,
+      "height": 585,
+      "imageSha256": "6cc0c732288e6e645ec90bf235b9e7f079070841a3801af92e59a73d6cefad56",
+      "shortClip": {
+        "runId": "dfbb3c7feeca476bb9e8000c0faa4327",
+        "frames": 9,
+        "width": 960,
+        "height": 514,
+        "sha256": "8c3b86de2734fd153c6730041c7905b4b5a75fb503e3bec01db6d47ed925803d",
+        "timelineSha256": "f363bcbafd02b0a2b8ae74a1052100ebe22912e6bd955470b6b75df08417fd2f"
+      }
     },
-    {
-      "action": "export-asset-thumbnail",
+    "assetReadback": {
       "status": "passed",
-      "error": null,
-      "runId": "1584bc89076647ee8e8218c43b300f1e",
-      "startedUtc": "2026-12-02T19:01:21.982556+08:00",
+      "runId": "52b8b4894fc74318a6df543300f79a02",
+      "startedUtc": "2026-12-02T19:12:55.412317+08:00",
       "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
-      "logSha256": "a8d200da7ac488a5dff59bc51ef5cc295062bf31a41fdc8429dce38960fc01c4",
-      "triangles": null
+      "logSha256": "69c6b162616311e98119e33b75f9a7fdefdeac717cda0247faebd06c2484dacf"
     },
-    {
-      "action": "import-mesh",
-      "status": "failed",
-      "error": "asset_exists",
-      "runId": "4075eed2f6394713a1174d3a2430be93",
-      "startedUtc": "2026-12-02T18:59:43.168668+08:00",
-      "imageSha256": null,
-      "logSha256": "ed10d677bb2b957662aebb2224ea991170cfac24a9e06cf6397ad244c5c0eafc",
-      "triangles": null
-    },
-    {
-      "action": "import-mesh",
+    "viewport": {
       "status": "passed",
-      "error": null,
-      "runId": "50673eeb093d441d91f4c30ca5edec90",
-      "startedUtc": "2026-12-02T18:59:36.972093+08:00",
-      "imageSha256": null,
-      "logSha256": "533f236ee1788c96c1ece0f9f7172c5dbf5a4c2e1b0603ee0782189cc05ef580",
-      "triangles": 240
+      "runId": "f867396261e0485ea30b60c545f91a2a",
+      "startedUtc": "2026-12-02T19:15:37.458662+08:00",
+      "endedUtc": "2026-12-02T19:15:39.837803+08:00",
+      "imageSha256": "bc8fb3425ca2e0801baf05e281b72491e57a5a40dc0b35e58de75492a4e5c6f9",
+      "width": 887,
+      "height": 585
     },
-    {
-      "action": "render-asset-preview",
+    "gameplay": {
       "status": "passed",
-      "error": null,
-      "runId": "517ae5c1368746918ed591b9395ebb70",
-      "startedUtc": "2026-12-02T18:59:49.328982+08:00",
-      "imageSha256": "a04bb7281d05b1202669cbf335c569124250db0d83371d59e9074fbd613373e6",
-      "logSha256": "22be4195c4911301d544284e9df17b3bdd2e6df09cb4bf32afe68bcff2df3132",
-      "triangles": null
-    },
-    {
-      "action": "export-asset-thumbnail",
-      "status": "failed",
-      "error": "asset_not_found",
-      "runId": "a259b7fa449640eeb5bd527a048af5ec",
-      "startedUtc": "2026-12-02T19:01:27.353522+08:00",
-      "imageSha256": null,
-      "logSha256": "b06f89b4f46352b65b104adb7fe7cae9c7a54b12cfd95fa4ed9d6649f55053b4",
-      "triangles": null
-    },
-    {
-      "action": "export-asset-thumbnail",
-      "status": "passed",
-      "error": null,
-      "runId": "d2fd7e99f0674e62a6231559e5316e3a",
-      "startedUtc": "2026-12-02T19:00:03.314877+08:00",
-      "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
-      "logSha256": "39dbbd5b49db165a9fc779c0046d0bf9f3637522becb1e2682b02d008f7784a8",
-      "triangles": null
+      "runId": "6d910d536bd14d3badab53369c91e3fe",
+      "startedUtc": "2026-12-02T19:16:22.749734+08:00",
+      "endedUtc": "2026-12-02T19:16:31.498566+08:00",
+      "sampleCount": 10,
+      "frameSequenceSha256": "cfa1ab208b221d2fe6f3684621ff21764c80a5970f8d5b30bc5f43cf16a88a64",
+      "videoSha256": "7a97f4834f03dedfa545166756104dbf69dfcd36a0f01ea74fc3ad1938efd02d",
+      "durationSeconds": 1.923,
+      "scenePixelChangesObserved": false
     }
-  ],
-  "node": {
-    "status": "failed",
-    "error": "media_decode_failed",
-    "captureRunId": "b9d829de076d40e28f5e3ecb6a96aed4",
-    "detail": "FFmpeg could not resolve relative frames from extended-path concat file."
   },
-  "candidate": {
-    "packageSha256": "6333ff7cbd0392d664acc561b9fa42c371371084000cdffaadb515f278c7f354",
-    "nodeStatus": "passed",
-    "nodePid": 492844,
-    "nodeImageSha256": "e6cee04ae017685fdcc8afcb2074906843e90bda4b43c0bff48d364543b928e3",
-    "viewportImageSha256": "d15b9d790b5e31bd83e3b538b714e1bea72e6c8c4a2d8e9aa055a655c8a325b2",
-    "gameplayVideoSha256": "c180f235b871c4280f287c6934775b085d6def8a03c2e76c02258b3d6c9224c0",
-    "gameplayHadInput": false
-  }
+  "previousCandidates": [
+    {
+      "schema": 1,
+      "packageSha256": "2f5a5bb909bcc05f87fe8699c3a987e89e842de2c40f99a1ebc2313d78915377",
+      "status": "partial",
+      "scope": "New independent UE 5.9 project; asset actions passed but Node live video failed.",
+      "editorPids": [
+        500568,
+        376940
+      ],
+      "assets": [
+        {
+          "action": "set-asset-thumbnail",
+          "status": "passed",
+          "error": null,
+          "runId": "078e8e28be8749998e7b361b48db5fb8",
+          "startedUtc": "2026-12-02T18:59:58.944022+08:00",
+          "imageSha256": null,
+          "logSha256": "0f63e5cb79e093341354691e628045959612a68a2947f0c91cd42b9f6947cb8c",
+          "triangles": null
+        },
+        {
+          "action": "export-asset-thumbnail",
+          "status": "passed",
+          "error": null,
+          "runId": "1584bc89076647ee8e8218c43b300f1e",
+          "startedUtc": "2026-12-02T19:01:21.982556+08:00",
+          "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+          "logSha256": "a8d200da7ac488a5dff59bc51ef5cc295062bf31a41fdc8429dce38960fc01c4",
+          "triangles": null
+        },
+        {
+          "action": "import-mesh",
+          "status": "failed",
+          "error": "asset_exists",
+          "runId": "4075eed2f6394713a1174d3a2430be93",
+          "startedUtc": "2026-12-02T18:59:43.168668+08:00",
+          "imageSha256": null,
+          "logSha256": "ed10d677bb2b957662aebb2224ea991170cfac24a9e06cf6397ad244c5c0eafc",
+          "triangles": null
+        },
+        {
+          "action": "import-mesh",
+          "status": "passed",
+          "error": null,
+          "runId": "50673eeb093d441d91f4c30ca5edec90",
+          "startedUtc": "2026-12-02T18:59:36.972093+08:00",
+          "imageSha256": null,
+          "logSha256": "533f236ee1788c96c1ece0f9f7172c5dbf5a4c2e1b0603ee0782189cc05ef580",
+          "triangles": 240
+        },
+        {
+          "action": "render-asset-preview",
+          "status": "passed",
+          "error": null,
+          "runId": "517ae5c1368746918ed591b9395ebb70",
+          "startedUtc": "2026-12-02T18:59:49.328982+08:00",
+          "imageSha256": "a04bb7281d05b1202669cbf335c569124250db0d83371d59e9074fbd613373e6",
+          "logSha256": "22be4195c4911301d544284e9df17b3bdd2e6df09cb4bf32afe68bcff2df3132",
+          "triangles": null
+        },
+        {
+          "action": "export-asset-thumbnail",
+          "status": "failed",
+          "error": "asset_not_found",
+          "runId": "a259b7fa449640eeb5bd527a048af5ec",
+          "startedUtc": "2026-12-02T19:01:27.353522+08:00",
+          "imageSha256": null,
+          "logSha256": "b06f89b4f46352b65b104adb7fe7cae9c7a54b12cfd95fa4ed9d6649f55053b4",
+          "triangles": null
+        },
+        {
+          "action": "export-asset-thumbnail",
+          "status": "passed",
+          "error": null,
+          "runId": "d2fd7e99f0674e62a6231559e5316e3a",
+          "startedUtc": "2026-12-02T19:00:03.314877+08:00",
+          "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+          "logSha256": "39dbbd5b49db165a9fc779c0046d0bf9f3637522becb1e2682b02d008f7784a8",
+          "triangles": null
+        }
+      ],
+      "node": {
+        "status": "failed",
+        "error": "media_decode_failed",
+        "captureRunId": "b9d829de076d40e28f5e3ecb6a96aed4",
+        "detail": "FFmpeg could not resolve relative frames from extended-path concat file."
+      }
+    },
+    {
+      "packageSha256": "6333ff7cbd0392d664acc561b9fa42c371371084000cdffaadb515f278c7f354",
+      "nodeStatus": "passed",
+      "nodePid": 492844,
+      "nodeImageSha256": "e6cee04ae017685fdcc8afcb2074906843e90bda4b43c0bff48d364543b928e3",
+      "viewportImageSha256": "d15b9d790b5e31bd83e3b538b714e1bea72e6c8c4a2d8e9aa055a655c8a325b2",
+      "gameplayVideoSha256": "c180f235b871c4280f287c6934775b085d6def8a03c2e76c02258b3d6c9224c0",
+      "gameplayHadInput": false
+    }
+  ]
 }

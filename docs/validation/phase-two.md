@@ -11,14 +11,14 @@
 | B05 可见状态与逻辑 | 同一次 PIE 用相同输入先走过不可见但仍有碰撞的桥，再走过恢复可见的桥。脚下射线命中桥面。独立包另发现木、铁材质缺少骨骼网格使用标志，已保存修正并重新烘焙。开桥与到岸两张画面分别检查木色区域和玩法断言。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [独立包实测](drawbridge/standalone-v2/README.md) | 修正后的同一 ZIP 首次运行两张图的桥面仍近黑，随后默认设置下多次呈现木色。首次差异的原因尚未确定。 |
 | B06 三种素材入口 | 占位、已有素材、中文描述和本地参考图均有实测。UE 5.9 在 RelayStart 原有灯光和固定相机下，原位重导同一组件的网格，三角形从 240 变为 288。两版 FBX 的导入槽顺序变化，已按来源槽名保住木桥面和铁边框的手调材质、位置与碰撞。未知槽名在赋值前返回恢复提示。两张截图来自同一场景。[槽名与截图](drawbridge/reimport-slots/README.md) · [新工程重开](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 此项编辑器自动化成功 1 项、错误 0 项，带 5 条警告。玩法 PIE 和独立游戏画面另列 B05、B07、B08。 |
 | B07 可编辑动作 | 在同一个骨架和网格上仅重导动作，采样姿态改变。UE 5.9 真实 PIE 验证了骨骼桥面的抬起和开启，碰撞跟随桥面转动，实际 Pawn 通过及 R 重试均成功。[导入报告](../../examples/drawbridge/Art/ue-validation.json) · [玩法证据](drawbridge/skeletal-play.json) | 独立包复放结果列入 B08。 |
-| B08 独立试玩与 Agent 视觉验收 | 已保留 v1 和 v2，可按下表校验。两版都在开发机解压并启动过。v2 通过 R/E/D 输入复放，脚下射线命中桥面，角色到达右岸。无编辑器云端 Windows 用 D3D11 软件渲染启动 v1，场景清晰可见并以 0 退出。[v2 试玩](drawbridge/standalone-v2/README.md) · [v1 云端画面](drawbridge/standalone-v1/clean-windows-d3d11.png) | 同一云端环境使用 D3D12 软件渲染时仅显示 HUD。本机 PIE 另通过 UEEditorMCP 取得 41 帧审阅视频、同轮 4 条玩法日志，以及关卡视口截图。资产实测覆盖 FBX 导入、真实预览和重启后自定义缩略图。[视频与日志](agent-capture/README.md) · [资产证据](asset-visual-mcp/README.md)。本轮远端新包视觉联调另行记录。 |
+| B08 独立试玩与 Agent 视觉验收 | 已通过。保留了 v1、v2 两版独立游戏，v2 实测角色走过桥面到达右岸。另在 PIE 中取得 41 帧带输入的录像和同轮 4 条日志。两个独立客户端各自通过同一 UEEditorMCP 取得截图和录像，FBX 实测覆盖导入、渲染和重开后自定义缩略图读回。[v2 试玩](drawbridge/standalone-v2/README.md) · [视频与日志](agent-capture/README.md) · [资产证据](asset-visual-mcp/README.md) · [跨客户端](dev9-independent-stdio.json) | 无编辑器云端 Windows 的 v1 在 D3D11 软件渲染时显示完整场景，在 D3D12 软件渲染时仅显示 HUD。远端 WorkBuddy 的新版接续另列 B02。[v1 云端画面](drawbridge/standalone-v1/clean-windows-d3d11.png) |
 | B09 能力提取 | 材质覆盖恢复按导入槽名匹配，已随 dev8 提供给新工程。独立空白工程重开后读回碰撞及材质槽。dev5 和 dev6 分别向 dev8 更新、回滚并重新应用，工程地图及自定义 Skill 文件的摘要保持一致。[第二工程复查](../../examples/drawbridge/Art/ue-snapshot-second-project.json) · [槽位方法](drawbridge/reimport-slots/README.md) | dev8 为私有验收候选包。 |
 
 ## 本轮候选包和试玩版本
 
 ### UEEditorMCP 5.9 专用分支
 
-在一个新工程里，第二个客户端用 Node.js 经标准 stdio JSON-RPC 初始化服务，发现全部 7 个 MCP 工具，读取 7 项视觉动作的 schema，核对当前编辑器 PID，并从 `capture.poll` 的 MCP 图片块取得 887 × 585 的真实 PNG。该客户端只读取工程导出的通用配置。两种客户端接入的实际范围与被测包摘要见记录。[跨客户端实测](dev9-independent-stdio.json)
+已编译的独立工程用校验后的 `7405881f` 运行时重新配置 MCP。Node.js 客户端读取工程导出的 stdio 配置，发现 7 个工具、读取 7 项动作 schema，在相同 PID 的 UE 5.9 编辑器取得 887 × 585 原生 PNG、9 帧短片及对应日志。另一客户端取得关卡视口图和 10 帧短片。两段短片没有输入；带按键和过桥事件的玩法证据来自吊桥的独立运行。[跨客户端实测](dev9-independent-stdio.json) · [吊桥对照](agent-capture/README.md)
 
 上游主线、P111 的项目分支和已安装的 UE 5.9 接口分别做了核对。公开支持分支从上游源码派生，插件按 5.9 的 JSON API 编译，并在同一 stdio 服务提供工程身份、资产导入、缩略图和采集动作。P111 的项目资产与业务模块保留在原工程。源码归档 SHA-256 为 `d3fcd819631f510cf05b11ae3a8a8d28d84645d795d964be318d31b97cca6bab`。[固定提交](https://github.com/yangskin/UEEditorMCP/commit/2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57) · [部署锁](../../offline/dev-mcp.lock.json)
 
@@ -44,6 +44,8 @@ C++ Skill 通过同一服务的 `project.generate_cpp_database` 请求生成指�
 `2f5a5b` 候选在托管 Windows 与开发机分别构建，三份归档逐一同摘要。该候选通过环境、Git 历史与恢复、升级回滚、新工程 UE 5.9 Editor 编译和编译数据库验收。235 字符工程目录实测配置、Memory 跨进程读写、schema 及缺引擎错误；其视觉调用只测试了派发。[该候选包与环境记录](dev9-packaging-2f5a5b.json) · [云端归档对照](dev9-cloud-2f5a5b.json) · [Windows PR 回归](https://github.com/yangskin/PlayableRelay/actions/runs/46861962516)
 
 随后独立 Node 客户端实录 9 张原始引擎 PNG，FFmpeg 打开带 Windows 扩展路径的清单时丢失了相对帧目录，录像生成失败。`7405881f` 调整媒体进程使用的工作目录和帧路径。逐帧校验该失败现场并重新编码，得到 9 帧、960 × 516 的视频，最大时间误差为零。另在短路径和超过 275 字符的目录验证了实际编码、解码和时间戳。两个 runtime 逐文件比较，只有 `tools/ue_mcp_capture.py` 和它的清单摘要发生变化。
+
+最终 dev9 的环境、历史、升级、媒体和长路径回归均通过。恢复克隆通过该版本的 `project.test`，得到 1280 × 688 实际 PIE 截图。云端 Windows 与本机的三份归档逐个校验一致。[包与环境](dev9-packaging.json) · [编译和恢复克隆](dev9-editor-recovery.json) · [云端构建对照](dev9-cloud-archives.json) · [独立客户端](dev9-independent-stdio.json)
 
 ### dev8 历史基线
 

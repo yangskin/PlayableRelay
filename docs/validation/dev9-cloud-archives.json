@@ -1,0 +1,10 @@
+{
+  "status": "byte-identical",
+  "sourceRevision": "d37456eecfba70abaf33f4c6d2c89d7087a2e4f8",
+  "run": "https://github.com/yangskin/PlayableRelay/actions/runs/46868517168",
+  "archives": {
+    "PlayableRelay-0.2.0.dev9.zip": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+    "skills/playablerelay-init-0.2.0.dev9.zip": "cdcde15210a62edb7264ac2e82ba712b2cf8bdfbcacd42eb57325016a018f6b0",
+    "operations/playablerelay-remote-deploy-0.2.0.dev9.zip": "796b40b6bbbf9f0a93b12520f930c5cc300862bb6ae2aa9353d8befd6374ad5f"
+  }
+}
