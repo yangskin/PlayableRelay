@@ -12,3 +12,5 @@ description: 在 Windows 远端机器通过对话部署并验收 PlayableRelay U
 先识别并处理报告中的具体阻断，再按相同工程、SDD 和包续跑；Windows 授权、重启或登录由用户完成。构建、真实 PIE、Git/LFS、Memory MCP 与 Editor MCP 分别核验，缺少任何必需证据不得声称部署完成。GitHub 或云端托管仅在用户明确要求时启用，不是本机私有 Git 的前置条件。遇到故障时可参考 [实测故障台账](references/remote-incidents.md)，只应用与当前现象和版本相符的结论。
 
 遇到失败时，运行 `scripts/Get-RelayDeploymentIncident.ps1` 核对本次报告和对应的日志。需要通过聊天回传证据 ZIP 时，用 `scripts/Transfer-RelayEvidence.ps1` 描述、分片、重组并核对原始文件。
+
+WorkBuddy 的项目级 Skill 放置入口及发现验证边界见手册的 WorkBuddy 章节；本地安装成功不等于客户端已发现。

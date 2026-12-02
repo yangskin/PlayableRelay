@@ -21,11 +21,14 @@ $known = @{}
 foreach ($asset in $release.assets) {
     if ($asset.state -eq 'uploaded' -and $asset.name -like 'ue59-part-*') { $known[$asset.digest] = $asset }
 }
-$unit = 16MB
+$unit = [long][Math]::Max(4, [Math]::Ceiling($file.Length / 128 / 1MB)) * 1MB
 $count = [int][Math]::Ceiling($file.Length / $unit)
 if ($count -lt 1 -or $count -gt 128) { throw 'Expected a ZIP of up to 128 parts.' }
-$parts = 0..($count-1) | ForEach-Object -ThrottleLimit 5 -Parallel {
+$stop = [Threading.CancellationTokenSource]::new()
+$parts = 0..($count-1) | ForEach-Object -ThrottleLimit 4 -Parallel {
     $ErrorActionPreference = 'Stop'
+    $stopSignal = $using:stop
+    if ($stopSignal.IsCancellationRequested) { return }
     $i = $_
     $entry = $using:file
     $offset = [long]$i * $using:unit
@@ -36,10 +39,20 @@ $parts = 0..($count-1) | ForEach-Object -ThrottleLimit 5 -Parallel {
     $digest = 'sha256:'+$sha
     $existing = $using:known
     $remote = $existing[$digest]
-    if (!$remote) {
+    for ($attempt=1; !$remote -and $attempt -le 2; $attempt++) {
         $name = "ue59-part-$sha-" + [guid]::NewGuid().ToString('N').Substring(0,8)
         $url = "https://uploads.github.com/repos/$using:Repository/releases/$using:DraftReleaseId/assets?name=$name"
-        $remote = Invoke-RestMethod -Uri $url -Headers $using:headers -Method Post -ContentType 'application/octet-stream' -Body $bytes -TimeoutSec 1200
+        try {
+            $remote = Invoke-RestMethod -Uri $url -Headers $using:headers -Method Post -ContentType 'application/octet-stream' -Body $bytes -TimeoutSec 300
+        } catch {
+            $code = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            if ($attempt -eq 2 -or ($code -ne 0 -and $code -notin 408,429,500,502,503,504)) {
+                $stopSignal.Cancel()
+                Write-Warning "Part $i was not verified (HTTP $code). Rerun to reuse accepted parts."
+                return
+            }
+            Start-Sleep -Seconds 2
+        }
     }
     if ($remote.state -ne 'uploaded' -or $remote.size -ne $bytes.Length -or $remote.digest -ne $digest) {
         throw "Private release part $i disagrees with the local bytes."

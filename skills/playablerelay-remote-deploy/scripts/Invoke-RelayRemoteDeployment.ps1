@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SkillArchive,
     [Parameter(Mandatory)][string]$ExpectedSha256,
@@ -23,34 +23,14 @@ $attempt=Join-Path $evidenceRoot ('attempt-'+[DateTime]::UtcNow.ToString('yyyyMM
 $summary=[ordered]@{schema=1;status='failed';stage='archive';nextAction='';exitCode=1;attemptDirectory=$attempt;provisionReport=$null;verifyReport=$null}
 $code=1
 try {
-    $zip=(Get-Item -LiteralPath $SkillArchive -ErrorAction Stop).FullName
-    if ($ExpectedSha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'ExpectedSha256 must be a SHA-256 hex digest.' }
-    $actualHash=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-    if ($actualHash -ine $ExpectedSha256) { throw 'Skill archive SHA-256 mismatch.' }
-    $summary.sha256=$actualHash
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    # Keep paths inside the verified ZIP independent of a potentially deep evidence directory.
+    . (Join-Path $PSScriptRoot 'Expand-RelayVerifiedInitSkill.ps1')
     $dest=Join-Path ([IO.Path]::GetTempPath()) ('RelayField-'+[guid]::NewGuid().ToString('N').Substring(0,12))
     $summary.extractedSkill=$dest
-    $prefix=[IO.Path]::GetFullPath($dest).TrimEnd('\')+'\'
-    $seen=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    $archive=[IO.Compression.ZipFile]::OpenRead($zip)
-    try {
-        foreach($member in $archive.Entries) {
-            $name=$member.FullName.Replace('/','\')
-            if (!$name -or $name.StartsWith('\') -or $name -match '(^|\\)\.\.?($|\\)' -or $name -match '[:*?"<>|]') { throw "Unsafe ZIP member: $name" }
-            $full=[IO.Path]::GetFullPath((Join-Path $dest $name))
-            if (!$full.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { throw "ZIP member escapes destination: $name" }
-            if (!$seen.Add($full)) { throw "Duplicate ZIP member: $name" }
-            $mode=($member.ExternalAttributes -shr 16) -band 0xF000
-            if ($mode -eq 0xA000) { throw "ZIP symbolic link is not allowed: $name" }
-        }
-    } finally { $archive.Dispose() }
-    Expand-Archive -LiteralPath $zip -DestinationPath $dest
-    $skill=Join-Path $dest 'playablerelay-init'
-    $entry=Join-Path $skill 'scripts/initialize.ps1'
-    $relay=Join-Path $skill 'assets/runtime/relay.cmd'
-    if (!(Test-Path -LiteralPath $entry -PathType Leaf) -or !(Test-Path -LiteralPath $relay -PathType Leaf)) { throw 'Skill ZIP is missing its initialization entry or runtime.' }
+    $verified=Expand-RelayVerifiedInitSkill -SkillArchive $SkillArchive -ExpectedSha256 $ExpectedSha256 -Destination $dest
+    $summary.sha256=$verified.Sha256
+    $skill=$verified.Skill
+    $entry=$verified.Entry
+    $relay=$verified.Relay
     $summary.stage='package'
     $ErrorActionPreference='Continue'
     $packageOutput=@(& $relay verify 2>&1 | ForEach-Object { "$_" })

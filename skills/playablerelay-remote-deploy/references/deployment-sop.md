@@ -62,3 +62,18 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 可直接传 ZIP 时核对导出器给出的文件长度和 SHA-256。目标机与接收机之间没有共享文件夹时，Agent 可用本 Skill 的 `scripts/Transfer-RelayEvidence.ps1`。先在目标机运行 `-Action Describe -Archive <证据.zip>`，记下字节数、摘要、总片数。随后对从 1 开始的每个序号单独运行 `-Action ReadChunk -Archive <证据.zip> -Index <序号>`。每次命令会返回一行；用支持独立保留每项输出的授权通道传送，各行在接收端专属目录内分别保存为文本文件。缺少某片只补该片。
 
 接收端运行 `-Action JoinChunks -ChunkDirectory <分片目录> -OutputArchive <目标.zip> -ExpectedSha256 <源摘要> -ExpectedBytes <源长度>`。返回成功后再解开摘要和截图。连接端展示的进度通知、截断片段或发送端声称“已发送”都不能作为已收到全包的凭据。
+
+## WorkBuddy 项目级入口
+
+用户选择工作区时，可用本 Skill 的 `scripts/Install-RelayWorkBuddyProjectSkill.ps1` 在该工作区放置独立初始化 Skill。先确认该工作区、目标机器可访问的初始化 ZIP 和可信 SHA-256；脚本需 Windows PowerShell 5.1，不要求系统 Git、Python 或 uv。示例：
+
+```powershell
+$ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+$install = Join-Path $skillDirectory 'scripts/Install-RelayWorkBuddyProjectSkill.ps1'
+& $ps -NoProfile -ExecutionPolicy Bypass -File $install `
+  -WorkspaceDirectory $confirmedWorkspace -SkillArchive $remoteArchive -ExpectedSha256 $expectedSha256
+```
+
+脚本只安装 `playablerelay-init`，先核验 ZIP 摘要、结构和内部发布包，再在同一工作区卷内原子放置。相同内容重跑返回 `reused`；已有不同文件或本地修改返回 `conflict`、退出码 2，保留原文件。错误返回 JSON 的 `errorCode` 和 `recovery`。腾讯文档定义项目 Skill 位于 [`.codebuddy/skills/`](https://cloud.tencent.com/document/product/1831/137016)，每项包含 `SKILL.md`。
+
+`installed` 或 `reused` 只证明本地文件已就位；输出的 `clientDiscovery=not-verified` 和 `playtest=not-verified` 表明不能据此声称 WorkBuddy 已发现 Skill 或游戏已完成。已有工程工作区也可安装，安装过程保留现有工程和用户文件；创建新游戏时仍按 `plan-project` 确认适合的新工程目录。打开目标工作区后，通过该客户端实际发现和调用 Skill，再以项目 API 和真实测试证据分别验收。尚无该客户端或远端证据时明确报告缺口。
