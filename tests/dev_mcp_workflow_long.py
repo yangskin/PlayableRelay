@@ -17,7 +17,8 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 for action in ('build', 'open-editor'):
     result = module.run_workflow(project, action, {'EngineRoot': str(project.parent / 'missing-engine')})
-    assert result.get('error') == 'project_workflow_failed', result
+    expected_errors = {'build': 'project_workflow_failed', 'open-editor': 'editor_open_failed'}
+    assert result.get('error') == expected_errors[action], result
     assert 'not recognized as the name of a script' not in result['stdout'], result
 seen = {}
 def simulated_run(command, **kwargs):

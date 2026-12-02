@@ -202,6 +202,12 @@ jobs:
           python tests/task_memory_integration.py --source $source --packages $packages --server-python $python
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/sop_integration.py --source $source --packages $packages
+      - name: Verify project-bound tools beyond the legacy Windows path length
+        run: |
+          $evidence = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json') | ConvertFrom-Json
+          $env:LOCALAPPDATA = Join-Path $evidence.fixture 'profile'
+          $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
+          .\tests\dev_mcp_long.ps1 -Archive $zip -InstallerDirectory dist\installers
       - name: Bootstrap uv and Python without system installs
         run: .\tests\agent_uv.ps1 -InstallerDirectory dist\installers
       - name: Push, back up, restore and clone a private Git LFS repository

@@ -10,6 +10,11 @@ $scripts = @(Get-ChildItem -LiteralPath $release -Filter dev-mcp.ps1 -Recurse | 
 if ($scripts.Count -ne 1) { throw 'Expected exactly one packaged dev-mcp.ps1.' }
 $package = Split-Path -Parent $scripts[0].Directory.FullName
 $projectDir = Join-Path $base 'Documents/Unreal Projects/Creative Workspaces/A Realistic Creator Project Folder/Long Path Regression Scenario/Nested Game Project/MCP Runtime Validation'
+while ($projectDir.Length -lt 235) {
+    $remaining = 235 - $projectDir.Length
+    $projectDir = Join-Path $projectDir ('p' * [Math]::Min(48, [Math]::Max(1, $remaining - 1)))
+}
+if ($projectDir.Length -gt 245) { throw 'The temporary root is too long for this 235-character project-directory regression.' }
 New-Item -ItemType Directory -Force -Path $projectDir | Out-Null
 $project = Join-Path $projectDir 'Fixture.uproject'
 [IO.File]::WriteAllText($project, '{"FileVersion":3}')

@@ -1,7 +1,8 @@
 # Exercise the public release entry points against a newly built UE 5.9 project.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $Archive, [Parameter(Mandatory)][string] $EngineRoot,
-      [Parameter(Mandatory)][string] $EvidenceDirectory, [string] $InstallerDirectory, [switch] $Offline)
+      [Parameter(Mandatory)][string] $EvidenceDirectory, [string] $InstallerDirectory, [switch] $Offline,
+      [string] $EditorGate)
 $ErrorActionPreference = 'Stop'
 $zip = (Get-Item -LiteralPath $Archive).FullName
 $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EvidenceDirectory)
@@ -64,6 +65,11 @@ $configured = Start-Process -FilePath $ps -ArgumentList $configArgs -WindowStyle
 Check ($configured.ExitCode -eq 0) 'MCP configuration failed; inspect config.log and config-stderr.log.'
 & $relay build -Project $project -EngineRoot $EngineRoot *> (Join-Path $out 'build.log')
 Check ($LASTEXITCODE -eq 0) 'Release Editor build failed; inspect build.log.'
+if ($EditorGate) {
+    $deadline = [DateTime]::UtcNow.AddMinutes(30)
+    while (!(Test-Path -LiteralPath $EditorGate -PathType Leaf) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Seconds 1 }
+    Check (Test-Path -LiteralPath $EditorGate -PathType Leaf) 'Editor gate timed out; another test may still own port 55558.'
+}
 $firstPid = Start-TestEditor
 $inputFbx = Join-Path $runtime 'examples/drawbridge/Art/Exports/deck-v1-static.fbx'
 $importRequest = @{input=$inputFbx;destination='/Game/VisualProof';name='SM_Deck'}

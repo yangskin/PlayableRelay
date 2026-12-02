@@ -40,22 +40,22 @@ child.on('exit', () => {
 function send(method, params, id) {
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
 }
-function request(method, params = {}) {
+function request(method, params = {}, timeout = 45000) {
     const id = ++sequence;
     return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error('Timed out: ' + method)); }, 45000);
+        const timer = setTimeout(() => { pending.delete(id); reject(new Error('Timed out: ' + method)); }, timeout);
         pending.set(id, { resolve, reject, timer });
         send(method, params, id);
     });
 }
-async function tool(name, args) {
-    const result = await request('tools/call', { name, arguments: args });
+async function tool(name, args, timeout) {
+    const result = await request('tools/call', { name, arguments: args }, timeout);
     assert(!result.isError, 'MCP tool protocol error');
     const body = JSON.parse(result.content.filter(block => block.type === 'text').map(b => b.text).join('\n'));
     assert(body.success, JSON.stringify(body).slice(0,500));
     return { body, images: result.content.filter(b => b.type === 'image') };
 }
-const run = (action_id, params = {}) => tool('ue_actions_run', { action_id, params });
+const run = (action_id, params = {}, timeout) => tool('ue_actions_run', { action_id, params }, timeout);
 try {
     const init = await request('initialize', { protocolVersion: '2025-11-25', capabilities: {},
         clientInfo: { name: 'relay-node-stdio-test', version: '1' } });
@@ -88,6 +88,19 @@ try {
         } finally {
             await run('capture.release', { jobId:job.jobId });
         }
+        const clip = await run('project.capture_gameplay', { duration:3, frameRate:3 }, 180000);
+        const receipt = clip.body.receipt;
+        assert.equal(receipt.status, 'passed');
+        assert.equal(receipt.editorPid, identity.pid);
+        assert(receipt.video.frames >= 3 && receipt.video.frames === receipt.frameSequence.sampleCount);
+        const artifacts = path.dirname(receipt.report);
+        const mp4 = await readFile(path.join(artifacts, receipt.video.file));
+        assert.equal(createHash('sha256').update(mp4).digest('hex'), receipt.video.sha256);
+        const log = await readFile(path.join(artifacts, receipt.timeline.file));
+        assert.equal(createHash('sha256').update(log).digest('hex'), receipt.timeline.sha256);
+        assert(JSON.parse(log).markers.some(row => row.message.includes(receipt.runId)));
+        summary.shortClip = { runId:receipt.runId, frames:receipt.video.frames, width:receipt.video.width,
+            height:receipt.video.height, sha256:receipt.video.sha256, timelineSha256:receipt.timeline.sha256 };
     }
     console.log(JSON.stringify(summary));
 } finally {

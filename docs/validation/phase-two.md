@@ -18,6 +18,8 @@
 
 ### UEEditorMCP 5.9 专用分支
 
+在一个新工程里，第二个客户端用 Node.js 经标准 stdio JSON-RPC 初始化服务，发现全部 7 个 MCP 工具，读取 7 项视觉动作的 schema，核对当前编辑器 PID，并从 `capture.poll` 的 MCP 图片块取得 887 × 585 的真实 PNG。该客户端只读取工程导出的通用配置。两种客户端接入的实际范围与被测包摘要见记录。[跨客户端实测](dev9-independent-stdio.json)
+
 上游主线、P111 的项目分支和已安装的 UE 5.9 接口分别做了核对。公开支持分支从上游源码派生，插件按 5.9 的 JSON API 编译，并在同一 stdio 服务提供工程身份、资产导入、缩略图和采集动作。P111 的项目资产与业务模块保留在原工程。源码归档 SHA-256 为 `d3fcd819631f510cf05b11ae3a8a8d28d84645d795d964be318d31b97cca6bab`。[固定提交](https://github.com/yangskin/UEEditorMCP/commit/2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57) · [部署锁](../../offline/dev-mcp.lock.json)
 
 | 本机 Windows 实测问题 | 处理及复核 |
