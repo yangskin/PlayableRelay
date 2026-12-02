@@ -190,7 +190,9 @@ function Invoke-RelayCheckpoint {
 function Add-RelayMcpGitRules([string] $ProjectDirectory) {
     Add-RelayRules (Join-Path $ProjectDirectory '.gitignore') @(
         '/.playablerelay/mcp/', '/.codex/config.toml', '/.ai-memory/', '/opencode.json',
-        '/memory-bank/activeContext/', '/memory-bank/archive/record-packs/journal/personal-*/'
+        '/memory-bank/activeContext/', '/memory-bank/archive/record-packs/journal/personal-*/',
+        '/MCP/Memory/local/', '/MCP/Memory/user_config.local.json',
+        '/MCP/Memory/shared_memory.local.json', '/MCP/Memory/llm_config.local.json'
     )
 }
 

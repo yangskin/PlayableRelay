@@ -90,7 +90,7 @@ def revision(project, recorded=None):
               "Resources", "Shaders", "Art", "Prototype", "Tools", "Editor", project.name)
     dirty = git("status", "--porcelain", "--untracked-files=normal", "--", *inputs)
     if dirty:
-        raise SopError("project_changes_unsaved", "Game source, design or assets have pending changes.",
+        raise SopError("project_changes_unsaved", "Pending game files:\n" + "\n".join(dirty.splitlines()[:20]),
                        "Inspect the changes, save the intended revision, then start its SOP.")
     head = git("rev-parse", "--verify", "HEAD")
     if recorded and recorded != head:

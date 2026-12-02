@@ -17,7 +17,9 @@ async with connect(project) as invoke:
     # 按上游 schema 使用返回的 context_token 写记录，再读取核对。
 ```
 
-`memory_task_sync` 是远端 Hub 权威接口。没有配置实际远端时会返回 `task_hub_required`；不得把本地记录当作 Hub 任务，也不得把排队的 report/submit 当作已确认。配置了用户授权的真实远端后，直接传递上游参数，并保留版本、assignment epoch、稳定 `command_id` 和原始状态。原生普通 record 不提供同样的幂等保证；重试前按操作标识读回，由调用方避免重复写入。失败或中断时保留原始错误及可恢复上下文，不无限重试。
+`memory_task_sync` 通过远端 Hub 读取任务板、创建及分派任务和同步结果。默认未启用 Hub 的 `project_shared` 同步时，这些请求返回 `task_hub_required`。`outbox` 和 `outbox_dismiss` 可在本机查看队列和处理失败项。配置真实 Hub 后，保留上游返回的版本、assignment epoch、稳定的 `command_id` 和原始状态，以服务端确认和读回结果验收远端任务。普通记忆记录重试前先按操作标识读回，避免重复写入。
+
+Hub 根据已注册设备的凭据确定操作者。新凭据位于工程的 `MCP/Memory/local/`。初始化会为该目录及旧版 `shared_memory.local.json`、`user_config.local.json`、`llm_config.local.json` 加入 Git 忽略规则。已有工程中已由 Git 跟踪的文件仍沿用原来的管理状态。
 
 默认用户身份在当前 Windows 用户的 `%LOCALAPPDATA%/PlayableRelay/memory-user-id.txt` 中生成随机匿名标识，同机新工程和客户端复用；不进入共享工程配置。明确设置 `MEMORY_MCP_USER` 或已有上游本地用户配置时沿用已有身份。新建 Memory 配置默认关闭 LLM 能力和自动整理的 LLM gate，并优先确定性渲染；已有项目配置不覆盖。需要远端或外部模型时由用户自行明确配置和授权。
 

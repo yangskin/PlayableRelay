@@ -59,8 +59,10 @@ try {
         $memoryHits=@(Get-ChildItem -LiteralPath (Join-Path $game 'memory-bank') -File -Recurse | Select-String -SimpleMatch $first.memoryRecordId)
         Assert-That ($memoryHits.Count -gt 0) 'Memory ID not found in saved records.'
         $personalJournal = 'memory-bank/archive/record-packs/journal/personal-fixture/week/record.md'
-        $ignored = @(Git @('check-ignore','--',$personalJournal,'memory-bank/activeContext/test-user.md') $game)
-        Assert-That ($ignored.Count -eq 2) 'Creator-specific Memory files should stay in this checkout.'
+        $localFiles = @($personalJournal,'memory-bank/activeContext/test-user.md','MCP/Memory/local/shared_memory.json',
+            'MCP/Memory/user_config.local.json','MCP/Memory/shared_memory.local.json','MCP/Memory/llm_config.local.json')
+        $ignored = @(Git (@('check-ignore','--')+$localFiles) $game)
+        Assert-That ($ignored.Count -eq $localFiles.Count) 'Memory credentials, identity and personal records should stay in this checkout.'
         $remote=@(Git @('remote','get-url','relay') $game)[-1]
         Assert-That ($remote -match '^http://127\.0\.0\.1:\d+/[^/]+/[^/]+\.git$') 'Remote is not loopback.'
         $head=@(Git @('rev-parse','HEAD') $game)[-1]

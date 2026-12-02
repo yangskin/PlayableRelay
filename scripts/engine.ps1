@@ -447,7 +447,7 @@ function Invoke-RelayAutomation {
         }
     }
     $arguments = @('"' + $descriptor.FullName + '"')
-    $arguments += @('-RenderOffscreen', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',
+    $arguments += @('-RenderOffscreen', '-nowrite', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',
         ('-ExecCmds="Automation RunTests ' + $testName + '"'), '-TestExit="Automation Test Queue Empty"',
         ('-ReportExportPath="' + $run + '"'), ('-abslog="' + $log + '"'), ('-RelayScreenshot="' + $screenshot + '"'))
     Write-Output "TESTING $testName log=$log"
