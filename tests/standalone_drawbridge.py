@@ -1,6 +1,7 @@
 """Unpack and run a released drawbridge on Windows. Requires CPython 3.11, no editor."""
 
 import argparse
+import base64
 from hashlib import file_digest
 import json
 import os
@@ -31,6 +32,49 @@ def validate_skeletal_material_usage(content):
             "Packaged bridge materials lack the SkeletalMesh usage flag. "
             "Enable and save it on M_DeckWood/M_DeckIron, then recook; inspect game.log."
         )
+
+
+def analyze_drawbridge_frames(open_image, crossed_image):
+    """Sample the fixed replay camera's bridge deck, using Windows System.Drawing."""
+    program = r"""
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Drawing
+$results = @()
+foreach ($item in @(@($env:RELAY_OPEN_FRAME,520,740),@($env:RELAY_CROSSED_FRAME,190,420))) {
+    $bitmap = [Drawing.Bitmap]::new([string]$item[0])
+    try {
+        if ($bitmap.Width -ne 1024 -or $bitmap.Height -ne 576) { throw 'Expected 1024x576 replay screenshots.' }
+        $warm = 0; $count = 0
+        for ($y=355; $y -le 390; $y+=3) {
+            for ($x=[int]$item[1]; $x -le [int]$item[2]; $x+=3) {
+                $pixel=$bitmap.GetPixel($x,$y); $count++
+                if ($pixel.R -ge 90 -and $pixel.R -ge ($pixel.G+12) -and $pixel.G -ge ($pixel.B+8)) { $warm++ }
+            }
+        }
+        $results += @{warm=$warm; samples=$count; ratio=[Math]::Round($warm/[double]$count,4)}
+    } finally { $bitmap.Dispose() }
+}
+ConvertTo-Json -Compress -InputObject @($results)
+"""
+    env = os.environ.copy()
+    env["RELAY_OPEN_FRAME"] = str(open_image.resolve())
+    env["RELAY_CROSSED_FRAME"] = str(crossed_image.resolve())
+    encoded = base64.b64encode(program.encode("utf-16le")).decode("ascii")
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    completed = subprocess.run(
+        [str(powershell), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+        capture_output=True, text=True, env=env, timeout=60,
+    )
+    if completed.returncode:
+        raise RuntimeError(f"Could not inspect bridge screenshots: {completed.stderr.strip()}")
+    metrics = json.loads(completed.stdout)
+    if len(metrics) != 2:
+        raise RuntimeError("Expected two bridge screenshot measurements.")
+    return {
+        "status": "passed" if all(item["ratio"] >= 0.20 for item in metrics) else "failed",
+        "method": "fixed 1024x576 bridge regions; warm pixels >= 20%",
+        "open": metrics[0], "crossed": metrics[1],
+    }
 
 
 def run(args):
@@ -84,6 +128,7 @@ def run(args):
         if play.get("status") != "passed" or not play.get("footOnDeck") or not play.get("crossed"):
             raise RuntimeError(f"Packaged input replay failed: {play}")
         result["replay"] = play
+        result["gameplay"] = {"status": "passed", "footOnDeck": True, "crossed": True}
         images = [records[0].parent / name for name in ("bridge-open.png", "crossed.png")]
     else:
         images = list(user_dir.rglob("*.png"))
@@ -100,6 +145,11 @@ def run(args):
             screenshots[path.relative_to(target).as_posix()] = {
                 "width": width, "height": height, "sha256": file_digest(file, "sha256").hexdigest()}
     result["screenshots"] = screenshots
+    if args.replay:
+        result["visual"] = analyze_drawbridge_frames(images[0], images[1])
+        if result["visual"]["status"] != "passed":
+            result["status"] = "failed"
+            result["error"] = "Bridge deck did not show enough warm-colored pixels; inspect both screenshots and game.log."
     return result
 
 
