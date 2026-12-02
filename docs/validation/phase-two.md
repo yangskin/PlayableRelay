@@ -47,6 +47,10 @@ C++ Skill 通过同一服务的 `project.generate_cpp_database` 请求生成指�
 
 最终 dev9 的环境、历史、升级、媒体和长路径回归均通过。恢复克隆通过该版本的 `project.test`，得到 1280 × 688 实际 PIE 截图。云端 Windows 与本机的三份归档逐个校验一致。[包与环境](dev9-packaging.json) · [编译和恢复克隆](dev9-editor-recovery.json) · [云端构建对照](dev9-cloud-archives.json) · [独立客户端](dev9-independent-stdio.json)
 
+随后从同一份 dev9 ZIP 新建并编译了独立工程。通过工程 MCP 导入 240 个三角面的 FBX，渲染预览，并在重开编辑器后读回 64 × 64 的自定义缩略图。只读导出前后资产文件 SHA-256 相同。独立 Node 客户端取得 9 帧视频，另一客户端取得 10 帧。首次脚本在编辑器启动时遇到并发请求退出；后续按同一工程和进程身份接续完成。完整收据保留了中断及恢复过程。[新工程实测](dev9-independent-stdio.json)
+
+另从吊桥工程源文件第 46 行调用的 `SetCollisionEnabled` 出发，通过 `project.generate_cpp_database` 生成编译数据库，再用 clangd 找到 UE 5.9 `PrimitiveComponent.h` 第 2034 行的声明。[源代码定位实测](dev10-cpp-navigation.json)
+
 ### dev8 历史基线
 
 下表为 dev8 历史候选包。源码为 `e2c89bff7de0454826c25beda4aeec9abbb99889`。本机与独立云端 Windows 生成的三份 ZIP 逐一同哈希，远端实机也已接收并重新计算三份摘要。[云端构建产物](https://github.com/yangskin/PlayableRelay/actions/runs/46831560017)

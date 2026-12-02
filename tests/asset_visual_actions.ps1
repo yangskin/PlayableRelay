@@ -34,8 +34,12 @@ function Start-TestEditor {
         $deadline = [DateTime]::UtcNow.AddMinutes(4)
         do {
             Start-Sleep -Seconds 10
+            $owned = Get-CimInstance Win32_Process -Filter "ProcessId=$pendingPid" -ErrorAction SilentlyContinue
+            Check ($owned -and $owned.Name -match '^UnrealEditor(-Cmd)?\.exe$' -and $owned.CommandLine -and
+                   $owned.CommandLine.IndexOf(('"' + $project + '"'), [StringComparison]::OrdinalIgnoreCase) -ge 0) 'Pending Editor identity changed or process exited; inspect the saved host receipt.'
             $response=Invoke-Editor 'project.open_editor' @{EngineRoot=$EngineRoot;Mode='offscreen'} $true
-        } while (!$response.success -and $response.error -eq 'editor_start_pending' -and [int]$response.pid -eq $pendingPid -and [DateTime]::UtcNow -lt $deadline)
+            $samePending = ($response.error -eq 'editor_start_pending' -and [int]$response.pid -eq $pendingPid) -or $response.error -eq 'editor_open_in_progress'
+        } while (!$response.success -and $samePending -and [DateTime]::UtcNow -lt $deadline)
     }
     Check $response.success "Editor startup failed or remains pending: $($response.error). Review its saved host receipt and logs."
     $started=$response.stdout | ConvertFrom-Json
