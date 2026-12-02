@@ -16,6 +16,7 @@ FIELD_FILES = (
     "references/remote-incidents.md",
     "scripts/Invoke-RelayRemoteDeployment.ps1",
     "scripts/Get-RelayDeploymentIncident.ps1",
+    "scripts/Transfer-RelayEvidence.ps1",
     "scripts/Test-RelayPrivateGitRestore.ps1",
     "scripts/Export-RelayDeploymentEvidence.ps1",
 )

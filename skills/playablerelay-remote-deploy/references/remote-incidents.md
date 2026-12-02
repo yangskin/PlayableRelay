@@ -14,6 +14,8 @@
 | 引擎定位 | 早期仅从常用目录、注册表和 Launcher 清单读取，没有找到正在准备的 UE；旧包的 `check` 也曾因缺 UE 5.8 失败。 | 重新读取远端当前清单及实际安装目录，核对 `Build.version`、两个 Editor 程序和 `Build.bat`，确认 UE 5.9.0、CL 60738873。引擎安装期间可先验收 Git 和外部工具；已知路径使用 `-EngineRoot`。 |
 | 编辑器构建 | 0.2.0.dev4 的 Memory、Git 和 C++ 探针已过。UBT 在 `SwarmInterface` 报 `Could not find NetFxSDK install dir`，工程部署停在 `build`。排查时猜测的模块源码目录也不存在。 | 读取 `Saved/Logs/RelayBuild-*.log`，按已安装 UE 的 UBT 源码确认注册表查找方式。补装 `Microsoft.Net.Component.4.8.SDK` 后原工程越过该错误并真实编译成功。0.2.0.dev5 将检查加入初始化，验证 `mscoree.h` 和 x64 `mscoree.lib`。需要查看源码时先用文件搜索定位。 |
 | 微软安装参数 | 对已安装的 VS Installer 执行 `setup.exe modify ... --wait`，实际退出码 87。 | 保留 `--quiet --norestart`，从 `setup.exe modify` 参数中去掉 `--wait`，由 PowerShell `Start-Process -Wait -PassThru` 等待，退出码为 0。新装使用的 Build Tools 引导程序有自己的参数。正式安装器按产品和执行文件构造命令。 |
+| Git 克隆复验 | 0.2.0.dev5 首次手工克隆检查假定创作工程的远端名为 `origin`，实际只有 `relay`。 | 使用部署报告中的 `gitRemote`，独立克隆后对克隆自身的 `origin` 执行 LFS 拉取。远端 `git lfs fsck` 通过，地图本体与 HEAD 的 LFS 指针一致。运维脚本 `Test-RelayPrivateGitRestore.ps1` 已按此区分来源仓库与克隆。 |
+| 证据回传 | 远端生成的证据 ZIP 有 191,098 字节。一次命令输出整份 Base64，读取聊天历史时每项最多返回 20,000 字符。同一工具调用内的进度通知没有变为独立的命令记录。 | 改为每个分片一次独立命令。接收端用 `Transfer-RelayEvidence.ps1 -Action JoinChunks` 拼回了全部 32 片，长度一致，SHA-256 为 `4f7b9c81bc19952f53aa002b76621aefd6cc942ed1a06981a95267c75dfa7a42`。解包核实了九条玩法记录和 1280 × 722 的远端截图。 |
 
 阶段一原始报告保存在验收归档的 `0.1.0.dev4/remote-a09.json` 与 `0.1.0.dev5/remote-a09.json`。本轮每次实际使用的候选 SHA、报告、Git/LFS 恢复与 PIE 画面从该次证据目录取。真实设备指纹、完整路径以及详细日志保存在授权的验收设备上。
 

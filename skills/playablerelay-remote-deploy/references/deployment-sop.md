@@ -48,3 +48,9 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 ```
 
 检查导出结果、文件存在性及可访问性。向用户报告目标工程、SDD、包摘要、各项实际结果、证据位置与剩余阻断；不泄露凭据、私有 IP 或机器专属配置。`VerifyOnly` 沿用该工程已完成的 provision 报告，与本次 verify 报告配对导出；找不到原报告时标明缺失，不能声称完整交付。
+
+## 只有聊天通道时回传证据
+
+可直接传 ZIP 时核对导出器给出的文件长度和 SHA-256。目标机与接收机之间没有共享文件夹时，Agent 可用本 Skill 的 `scripts/Transfer-RelayEvidence.ps1`。先在目标机运行 `-Action Describe -Archive <证据.zip>`，记下字节数、摘要、总片数。随后对从 1 开始的每个序号单独运行 `-Action ReadChunk -Archive <证据.zip> -Index <序号>`。每次命令会返回一行；用支持独立保留每项输出的授权通道传送，各行在接收端专属目录内分别保存为文本文件。缺少某片只补该片。
+
+接收端运行 `-Action JoinChunks -ChunkDirectory <分片目录> -OutputArchive <目标.zip> -ExpectedSha256 <源摘要> -ExpectedBytes <源长度>`。返回成功后再解开摘要和截图。连接端展示的进度通知、截断片段或发送端声称“已发送”都不能作为已收到全包的凭据。
