@@ -3,6 +3,7 @@
 import argparse
 from hashlib import file_digest, sha256
 import json
+import mmap
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,8 @@ def git(directory, *args):
 
 
 def snapshot(project, revision, clone):
+    project = project.resolve(strict=True)
+    clone = clone.resolve()
     root = Path(git(project.parent, "rev-parse", "--show-toplevel")).resolve()
     commit = git(root, "rev-parse", "--verify", "--end-of-options", revision + "^{commit}")
     git(root, "clone", "--local", "--no-checkout", "--", str(root), str(clone))
@@ -46,7 +49,7 @@ def run_uat(engine, project, archive, map_name, log):
     args = [str(dotnet), str(automation), "BuildCookRun", f"-project={project}",
             "-platform=Win64", "-clientconfig=Development", "-build", "-cook", "-stage",
             "-pak", "-archive", f"-archivedirectory={archive}", "-prereqs", "-nodebuginfo",
-            "-nop4", "-unattended", "-utf8output"]
+            "-ubtargs=-PdbAltPath=%_PDB%", "-nop4", "-unattended", "-utf8output"]
     if map_name:
         args.append(f"-map={map_name}")
     # Cook loads the editor target even when the playable product uses the Game target.
@@ -74,6 +77,15 @@ def checked_controls(project, relative):
     return content
 
 
+def check_project_debug_paths(binary):
+    # The MSVC RSDS record stores a GUID, an age, then the NUL-terminated PDB name.
+    pattern = re.compile(rb"RSDS.{20}([^\x00]{1,4096}\.pdb)\x00", re.DOTALL | re.IGNORECASE)
+    with binary.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        for match in pattern.finditer(data):
+            if b"/" in match[1] or b"\\" in match[1]:
+                raise ValueError(f"{binary.name} contains a PDB directory. Rebuild with -PdbAltPath=%_PDB%.")
+
+
 def write_delivery(folder, temporary_zip, controls, commit, engine_version, project_name):
     launchers = list(folder.glob("*.exe"))
     if len(launchers) != 1 or not any(folder.rglob("*.pak")):
@@ -84,6 +96,8 @@ def write_delivery(folder, temporary_zip, controls, commit, engine_version, proj
             if not path.is_file():
                 continue
             name = path.relative_to(folder).as_posix()
+            if name.startswith(project_name + "/Binaries/Win64/") and path.suffix.lower() == ".exe":
+                check_project_debug_paths(path)
             digest = sha256()
             with path.open("rb") as source, bundle.open(name, "w", force_zip64=True) as member:
                 while block := source.read(1024 * 1024):

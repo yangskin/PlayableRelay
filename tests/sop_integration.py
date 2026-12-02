@@ -5,7 +5,7 @@ Usage (CPython 3.11, Git/LFS, and an installed PlayableRelay tool Python require
 The script launches the repository's real relay.cmd; it never uses an existing project.
 """
 import argparse
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import sqlite3
 import stat
@@ -82,6 +82,13 @@ class SopIntegration(unittest.TestCase):
             git('config', 'user.name', 'Fixture')
             git('add', '.gitignore', project.name, 'Design/Gameplay.md')
             git('commit', '-m', 'Fixture')
+            def stage_shared_records():
+                journal = root / 'memory-bank/archive/record-packs/journal'
+                files = sorted(path.relative_to(root).as_posix()
+                               for directory in journal.glob('project_shared-*')
+                               for path in directory.rglob('*.md'))
+                self.assertTrue(files, 'Expected project_shared native journal records')
+                git('add', '-f', '--', *files)
             sop = root / 'workflow.lisp'
             sop.write_text('(sop acceptance 1 (step first (history)))', encoding='utf-8')
             changed = root / 'changed.lisp'
@@ -114,8 +121,12 @@ class SopIntegration(unittest.TestCase):
             logs = sorted((root / 'Saved/PlayableRelay/SopRuns/successful-fixture').glob('first-*.log'))
             self.assertEqual(len(logs), 1)
             # Only committed shared records cross into a fresh clone; local index does not.
-            git('add', '-f', 'memory-bank')
+            stage_shared_records()
             git('commit', '-m', 'Share completed task memory')
+            tracked = git('ls-files', '--', 'memory-bank').stdout.splitlines()
+            self.assertTrue(tracked)
+            self.assertTrue(all('/journal/project_shared-' in path for path in tracked), tracked)
+            print('SHARED_ONLY_TRACKED ' + ', '.join(tracked), flush=True)
             clone = root.parent / (root.name + '-fresh-clone')
             try:
                 subprocess.run(['git', 'clone', '--local', str(root), str(clone)], env=env, check=True, capture_output=True)
@@ -126,6 +137,10 @@ class SopIntegration(unittest.TestCase):
                 clone_args = [clone_runtime / 'launcher.py', clone_runtime / 'memory', clone_runtime / 'python-packages', 'servers.memory_server', '--root', clone]
                 (clone / '.codex/config.toml').write_text('[mcp_servers.project-memory-mcp]\ncommand = ' + toml(python) + '\nargs = [' + ', '.join(map(toml, clone_args)) + ']\n', encoding='utf-8')
                 clone_project = clone / project.name
+                clone_tracked = subprocess.run(['git', '-C', str(clone), 'ls-files', '--', 'memory-bank'], env=env, check=True, capture_output=True, text=True, encoding='utf-8').stdout.splitlines()
+                self.assertEqual(clone_tracked, tracked)
+                self.assertTrue(all('/journal/project_shared-' in path for path in clone_tracked), clone_tracked)
+                print('CLONE_SHARED_ONLY_TRACKED ' + ', '.join(clone_tracked), flush=True)
                 self.assertFalse((clone / '.ai-memory').exists(), 'Clone must not inherit the local SQL index')
                 self.assertFalse((clone / 'workflow.lisp').exists(), 'Clone must not inherit the SOP source file')
                 without_evidence = relay('sop-status', '-Project', clone_project, '-Name', 'successful-fixture', success=False, client='two')
@@ -136,6 +151,9 @@ class SopIntegration(unittest.TestCase):
             finally:
                 if clone.exists():
                     remove_fixture(clone)
+            if self.options.clone_only:
+                print('SOP_CLONE_SHARED_ONLY_OK', flush=True)
+                return
             sop.unlink()  # A second client has no original SOP source file.
             resumed = relay('sop-run', '-Project', project, '-Name', 'successful-fixture', client='two')
             self.assertEqual(resumed['status'], 'complete')
@@ -155,7 +173,7 @@ class SopIntegration(unittest.TestCase):
             self.assertEqual((last['code'], last['step'], last['action'], last['attempt']), ('build_failed', 'second', 'build', 1))
             self.assertTrue(last['detail'])
             # A genuine shared-memory-only commit must not invalidate the game revision.
-            git('add', '-f', 'memory-bank')
+            stage_shared_records()
             git('commit', '-m', 'Save shared task memory')
             again = relay('sop-run', '-Project', project, '-Name', 'failure-fixture', success=False, client='two')
             self.assertEqual(again['errorCode'], 'build_failed')
@@ -199,15 +217,16 @@ class SopIntegration(unittest.TestCase):
             # No successful Hub connection or acceptance is asserted.
             outbox = root / '.ai-memory/task-command-outbox.db'
             key = hashlib.sha256(b'http://127.0.0.1:1|sop-fixture|fixture-only-nonsecret').hexdigest()
-            with sqlite3.connect(outbox) as database:
+            with closing(sqlite3.connect(outbox)) as database:
                 database.execute('INSERT OR REPLACE INTO outbox_state(key,value) VALUES(?,?)', ('hub_task_commands_confirmed', key))
+                database.commit()
             task_query.write_text(json.dumps({'action':'report','task_id':'synthetic-task', 'command_id':'synthetic-report-1', 'expected_assignment_epoch':1, 'summary':'isolated fixture'}), encoding='utf-8')
             queued = relay('task-memory', '-Project', project, '-MemoryTool', 'memory_task_sync', '-ArgsFile', task_query)
             self.assertEqual(queued['status'], 'queued')
             self.assertFalse(queued['authoritative'])
             queued_again = relay('task-memory', '-Project', project, '-MemoryTool', 'memory_task_sync', '-ArgsFile', task_query)
             self.assertEqual(queued_again['status'], 'queued')
-            with sqlite3.connect(outbox) as database:
+            with closing(sqlite3.connect(outbox)) as database:
                 self.assertEqual(database.execute('SELECT COUNT(*) FROM pending_commands WHERE command_id=?', ('synthetic-report-1',)).fetchone()[0], 1)
             print('SOP_CHECKS_OK; cleaning isolated fixture', flush=True)
 
@@ -215,5 +234,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--packages', type=Path, required=True)
+    parser.add_argument('--clone-only', action='store_true', help='Stop after strict shared-record fresh-clone checks')
     SopIntegration.options = parser.parse_args()
     unittest.main(argv=[sys.argv[0]])

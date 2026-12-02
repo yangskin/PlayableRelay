@@ -9,6 +9,9 @@ sys.path[:0] = [os.path.join(packages, 'win32'), os.path.join(packages, 'win32',
 if hasattr(os, 'add_dll_directory'):
     _dll_directory = os.add_dll_directory(os.path.join(packages, 'pywin32_system32'))
 if module == 'servers.memory_server':
+    # Suppress MCP request bookkeeping, while retaining warnings and errors.
+    import logging
+    logging.getLogger('mcp.server.lowlevel.server').setLevel(logging.WARNING)
     # Preserve explicitly configured upstream identities; only replace the OS-name fallback.
     from pathlib import Path
     from servers.memory_server import memory_config

@@ -1,12 +1,83 @@
 name: Windows release regression
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      playtest_asset_id:
+        description: Private repository release asset ID for a standalone Win64 game
+        required: false
+        type: string
+      playtest_sha256:
+        description: Expected ZIP SHA-256
+        required: false
+        type: string
+      game_revision:
+        description: Full source game commit embedded in the artifact
+        required: false
+        type: string
+      renderer:
+        description: Runtime renderer on the clean Windows worker
+        type: choice
+        options: [warp, 'null']
+        default: warp
+      replay:
+        description: Replay the bridge controls and verify both screenshots
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  standalone:
+    if: github.event_name == 'workflow_dispatch' && github.event.repository.private && inputs.playtest_asset_id != ''
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run the versioned game on the hosted Windows image
+        shell: pwsh
+        env:
+          ASSET_ID: ${{ inputs.playtest_asset_id }}
+          EXPECTED_SHA256: ${{ inputs.playtest_sha256 }}
+          GAME_REVISION: ${{ inputs.game_revision }}
+          RENDERER: ${{ inputs.renderer }}
+          REPLAY: ${{ inputs.replay }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:ASSET_ID -notmatch '^\d+$' -or $env:EXPECTED_SHA256 -notmatch '^[0-9a-f]{64}$' -or $env:GAME_REVISION -notmatch '^[0-9a-f]{40}$') { throw 'Invalid delivery identity.' }
+          $engines = @(Get-ChildItem "${env:ProgramFiles}/Epic Games" -Filter UE_* -Directory -ErrorAction SilentlyContinue)
+          if ($engines.Count -or (Get-Command UnrealEditor.exe -ErrorAction SilentlyContinue)) { throw 'Test requires a worker without an installed Unreal Editor.' }
+          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET_ID"
+          $archive = Join-Path $env:RUNNER_TEMP 'playtest.zip'
+          & curl.exe --silent --show-error --fail --location --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' --output $archive $url
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:GH_TOKEN
+          $argsGame = @('--archive',$archive,'--revision',$env:GAME_REVISION,'--sha256',$env:EXPECTED_SHA256,'--evidence','standalone-evidence','--renderer',$env:RENDERER)
+          if ($env:REPLAY -eq 'true') { $argsGame += '--replay' }
+          python tests/standalone_drawbridge.py @argsGame
+          exit $LASTEXITCODE
+      - name: Preserve the runtime result and rendered frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-drawbridge-${{ inputs.renderer }}
+          path: |
+            standalone-evidence/standalone.json
+            standalone-evidence/game.log
+            standalone-evidence/user/Saved/Screenshots/**/*.png
+            standalone-evidence/replay/**/*.png
+            standalone-evidence/replay/**/result.json
+          if-no-files-found: warn
   release:
+    if: github.event_name != 'workflow_dispatch' || inputs.playtest_asset_id == ''
     runs-on: windows-latest
     defaults:
       run:

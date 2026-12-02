@@ -21,4 +21,6 @@
 
 默认通过本地 `memory_write` 保存记录和检查点，通过 `memory_read` 检索和读回。同一台机器上的客户端复用同一个用户标识。换机器时先通过工程的版本管理传递共享的 `memory-bank`，再在新工作区配置本机的 Memory MCP，并复制本次所需的证据文件。缺少证据时脚本会指出路径。
 
+SOP 定义保存为原生 `procedure` 记录，其中包含完整 Lisp 文本和工程提交。每一步的证据为 `validation_result`，失败为 `incident`，完成后有 `handoff` 记录和检查点。它们共用同一 `task_id`。记录检索也兼容先前版本留下的决定记录。
+
 远端任务板使用单独部署、已完成设备注册的 Memory Hub。调用 `memory_task_sync` 需要启用 `project_shared` 同步。未绑定 Hub 时上游返回 `task_hub_required`，Agent 继续走本地 SOP。只有已确认支持任务命令的 Hub 遇到可重试的连接故障时，`report` 和 `submit` 才可能进入待发队列。收到 `status=queued`、`authoritative=false` 时向调用者报告「等待远端确认」。[任务记忆与错误处理](task-memory.md)

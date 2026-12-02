@@ -14,8 +14,13 @@ Art/Exports/deck-v2-static.fbx
 Art/Exports/deck-v2.glb
 Art/README.md
 Art/source-manifest.json
+Art/ue-image-validation.json
+Art/ue-preview-v1.png
+Art/ue-preview-v2.png
 Art/ue-validation.json
 Art/ue-snapshot-second-project.json
+Art/ue-visual-automation.json
+Art/ue-visual-comparison.json
 Config/DefaultEngine.ini
 Config/DefaultInput.ini
 Content/Bridge/Art/AN_Deck.uasset
@@ -45,6 +50,10 @@ Source/RelaySeed/Private/Drawbridge.cpp
 Source/RelaySeed/Private/Drawbridge.h
 Source/RelaySeed/Private/DrawbridgePlayTest.cpp
 Tools/Art/make_bridge.py
+Tools/Art/Invoke-BridgeImportCheck.ps1
+Tools/Art/Invoke-BridgeVisualCheck.ps1
 Tools/Art/New-BridgeCandidate.ps1
 Tools/Art/render_preview.py
+Tools/Art/test_bridge_visual.py
+Tools/Art/Test-BridgeBlender.py
 Tools/Art/ue_import_reimport.py

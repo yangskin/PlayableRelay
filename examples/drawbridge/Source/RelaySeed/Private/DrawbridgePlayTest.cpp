@@ -114,10 +114,6 @@ bool FDrawbridgePlay::Update() {
       Test->TestTrue(TEXT("Skeletal bridge is active in normal gameplay"),
                      G->Bridge->bUseSkeletalDeck &&
                          G->Bridge->SkeletalDeck->IsVisible());
-    FVector2D ScreenLeft, ScreenRight;
-    Test->TestTrue(TEXT("World +X projects right on screen"),
-        P->ProjectWorldLocationToScreen(FVector(0,0,0), ScreenLeft) &&
-        P->ProjectWorldLocationToScreen(FVector(600,0,0), ScreenRight) && ScreenRight.X > ScreenLeft.X);
     Test->TestTrue(TEXT("B starts selected with positive timing values"),
                    G->Bridge->bModeB && G->Bridge->WarningB > 0 &&
                        G->Bridge->OpenB > 0 && G->Bridge->TravelSeconds > 0);
@@ -125,29 +121,25 @@ bool FDrawbridgePlay::Update() {
     G->Bridge->VisualDeck->SetVisibility(false);
     G->Bridge->SkeletalDeck->SetVisibility(false);
     Next();
+    Started = FPlatformTime::Seconds();
     return false;
   }
   if (Stage == 1) {
-    if (!Wait(P->GetPawn()->GetActorLocation().X < 0))
+    if (!Wait(P->GetPawn()->GetActorLocation().X < 0 && FPlatformTime::Seconds()-Started > 0.5))
       return false;
     if (!Stage)
       return true;
+    FVector2D ScreenLeft, ScreenRight;
+    const bool bProjected = P->ProjectWorldLocationToScreen(FVector(0,0,0), ScreenLeft) &&
+        P->ProjectWorldLocationToScreen(FVector(600,0,0), ScreenRight);
+    Test->TestTrue(FString::Printf(TEXT("World +X projects right on screen: %.1f -> %.1f"), ScreenLeft.X, ScreenRight.X),
+                   bProjected && ScreenRight.X > ScreenLeft.X);
+    RaisedAnimPosition = G->Bridge->SkeletalDeck->GetPosition();
+    Test->TestTrue(TEXT("Raised skeletal animation pose is sampled"),
+                   G->Bridge->DeckAnimation && RaisedAnimPosition > 0.f);
     Tap(EKeys::E);
     Started = FPlatformTime::Seconds();
-    Stage = 101;
-    Deadline = FPlatformTime::Seconds() + 12;
-    return false;
-  }
-  if (Stage == 101) {
-    if (!Wait(G->Bridge->Phase == EBridgePhase::Warning))
-      return false;
-    if (!Stage)
-      return true;
-    Test->TestTrue(
-        TEXT("Skeletal animation is sampled during the real bridge movement"),
-        G->Bridge->DeckAnimation &&
-            G->Bridge->SkeletalDeck->GetPosition() > 0.f);
-    Stage = 2;
+    Next();
     return false;
   }
   if (Stage == 2) {

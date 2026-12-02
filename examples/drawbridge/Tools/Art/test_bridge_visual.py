@@ -4,6 +4,7 @@ This switches two existing static mesh references; it does not claim reimport.
 """
 import json
 import os
+import tempfile
 import unreal
 
 output = os.environ['RELAY_BRIDGE_RENDER_OUTPUT']
@@ -39,7 +40,10 @@ def compare_views():
         component.set_static_mesh(mesh)
         for _ in range(120):
             yield
-        filename = os.path.join(output, 'ue-preview-' + label + '.png')
+        # The automation controller derives an artifact path from this name.
+        # Keep it short enough for Windows PowerShell 5.1/UE path limits.
+        filename = os.path.join(tempfile.gettempdir(), 'BR' + os.path.basename(os.path.dirname(output))[-8:] + label + '.png')
+        assert not os.path.exists(filename), 'Temporary screenshot already exists'
         task = unreal.AutomationLibrary.take_high_res_screenshot(1280, 720, filename, camera=camera)
         assert task.is_valid_task(), 'Screenshot request was rejected'
         for _ in range(3600):
@@ -48,9 +52,12 @@ def compare_views():
             yield
         assert task.is_task_done(), 'Screenshot request timed out'
         assert os.path.isfile(filename) and os.path.getsize(filename) > 1000, 'Screenshot missing'
+        destination = os.path.join(output, 'ue-preview-' + label + '.png')
+        assert not os.path.exists(destination), 'Comparison output already exists'
+        os.rename(filename, destination)
         state['variants'].append({'name':label,'mesh':mesh.get_path_name(),
                                   'materials':[component.get_material(i).get_path_name() for i in range(component.get_num_materials())],
-                                  'file':os.path.basename(filename)})
+                                  'file':os.path.basename(destination)})
     assert actor.get_actor_location() == unreal.Vector(0,0,100)
     state['status'] = 'passed'
     with open(os.path.join(output,'ue-visual-comparison.json'), 'w', encoding='utf-8') as f:

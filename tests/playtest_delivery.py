@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from ue_package_playtest import checked_controls, git, snapshot, write_delivery
+from ue_package_playtest import checked_controls, check_project_debug_paths, git, snapshot, write_delivery
 
 
 def save(repo, label):
@@ -20,6 +20,15 @@ def save(repo, label):
 
 
 def verify(root):
+    debug_binary = root / "DebugPath.exe"
+    for filename in (b"Game.pdb", rb"C:\Users\fixture\Game.pdb"):
+        debug_binary.write_bytes(b"RSDS" + bytes(20) + filename + b"\x00")
+        try:
+            check_project_debug_paths(debug_binary)
+        except ValueError:
+            assert filename != b"Game.pdb"
+        else:
+            assert filename == b"Game.pdb"
     repo = root / "游戏 files"
     repo.mkdir()
     git(repo, "init", "-b", "main")

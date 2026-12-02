@@ -1,0 +1,10 @@
+{
+    "status":  "passed",
+    "width":  1280,
+    "height":  720,
+    "sampleStep":  8,
+    "sampleCount":  14400,
+    "differentSamples":  1258,
+    "v1Sha256":  "6d8d833ea8579a5cd24ac765a9046d679ff4a06db123ca2ff22fb2ac49d72da5",
+    "v2Sha256":  "ee1c11a07be8a4e5e8814832c81140dcecb7753cdfe015d27829678935163557"
+}

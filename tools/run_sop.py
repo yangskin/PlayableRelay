@@ -49,13 +49,13 @@ async def lookup(invoke, task, slot):
     return found
 
 
-async def remember(invoke, task, slot, payload):
+async def remember(invoke, task, slot, payload, *, kind):
     key = record_key(task, slot)
     event = {"key": key, **payload}
     existing = await lookup(invoke, task, slot)
     if existing is None:
         content = f"{key}\n\n```json\n{json.dumps(event, ensure_ascii=False)}\n```"
-        response = await invoke("memory_write", {"operation": "record", "task_id": task, "record_kind": "decision",
+        response = await invoke("memory_write", {"operation": "record", "task_id": task, "record_kind": kind,
                                 "scope": "project_shared", "content_markdown": content, "distill": False})
         if not response.get("ok"):
             raise SopError("memory_write_failed", str(response.get("error")), "Restore Memory MCP. Retry with the same task and inputs.")
@@ -228,7 +228,7 @@ async def execute(args):
                 if args.action != "run" or definition is None:
                     raise SopError("sop_not_registered", args.task, "Start sop-run with this task and its -SopFile.")
                 commit = revision(project)
-                await remember(invoke, args.task, "definition", {"source": source, "revision": commit})
+                await remember(invoke, args.task, "definition", {"source": source, "revision": commit}, kind="procedure")
             else:
                 if source is not None and header["source"] != source:
                     raise SopError("sop_definition_changed", args.task, "Resume without -SopFile, or start the new definition under a new task.")
@@ -257,9 +257,10 @@ async def execute(args):
                         "attempt": number, "step": step["id"], "action": step["action"],
                         "code": exc.code, "detail": str(exc), "recovery": exc.recovery,
                         "utc": datetime.now(timezone.utc).isoformat(),
-                    })
+                    }, kind="incident")
                     raise
-                await remember(invoke, args.task, "passed/" + step["id"], {"step": step["id"], "evidence": evidence})
+                await remember(invoke, args.task, "passed/" + step["id"], {"step": step["id"], "evidence": evidence},
+                               kind="validation_result")
                 completed.append({"step": step["id"], "evidence": evidence})
             finished = await lookup(invoke, args.task, "completion")
             if not finished:
@@ -268,7 +269,7 @@ async def execute(args):
                 checkpoint = await invoke("memory_write", {"operation": "checkpoint", "task_id": args.task, "task_phase": "task_done"})
                 if not checkpoint.get("ok"):
                     raise SopError("memory_checkpoint_failed", str(checkpoint.get("error")), "Retry sop-run to publish the verified completion.")
-                await remember(invoke, args.task, "completion", {"revision": commit, "steps": len(completed)})
+                await remember(invoke, args.task, "completion", {"revision": commit, "steps": len(completed)}, kind="handoff")
             return {"status": "complete", "task": args.task, "revision": commit, "completed": completed}
 
 

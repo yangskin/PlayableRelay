@@ -9,10 +9,10 @@
 | B03 两种机关时机 | 离线浏览器中的真实输入覆盖了 A 的失败和成功、B 的成功。已保存参数、操作事件、所选 B 与复放结果。[原型](../../examples/drawbridge/Prototype/index.html) | 当前 B 是自动比较的选择，尚无创作者确认。 |
 | B04 稳定机关与原生扩展 | UE 官方 MCP 返回了 106 个可描述的工具集。UE 5.9 的 UBT 为真实工程生成编译数据库，clangd 从吊桥调用定位到引擎 `PrimitiveComponent.h` 第 2034 行的 `SetCollisionEnabled`。 | 本轮最终包复测。 |
 | B05 可见状态与逻辑 | 同一地图、同一输入下，故障注入时 HUD 显示可以过桥，画面中桥面缺失。修正后同视角可见桥面。Automation 验证受控 Pawn、移动和脚下桥面。 | 最终骨骼外观复测。 |
-| B06 三种素材入口 | 本地 PowerShell API 对占位、既有素材、中文描述和本地参考图分别执行并保存摘要。UE 实测在同一静态网格引用上从 240 三角形重导为 288，保留手调材质、碰撞和实例位置。[素材报告](../../examples/drawbridge/Art/ue-validation.json) | 同一关卡灯光下比较两版外观，复查重开后的材质。 |
+| B06 三种素材入口 | 本地 PowerShell API 验证了占位、已有素材、中文描述和本地参考图。UE 在同一网格引用上从 240 三角形重导为 288，并保留手调材质、碰撞和位置。另在同一实例、相机和灯光下切换两个预览网格，得到两张 1280×720 实际截图。相隔 8 像素采样的 14,400 个点中有 1,258 个超过差异阈值。独立新工程重开复查通过。[重导](../../examples/drawbridge/Art/ue-validation.json) · [木铁外观](../../examples/drawbridge/Art/ue-preview-v1.png) · [石铜外观](../../examples/drawbridge/Art/ue-preview-v2.png) · [新工程快照](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 视觉 Automation 通过 1 项，带有接口弃用、首次截图缺少基准及着色器工作进程启动慢的警告。 |
 | B07 可编辑动作 | Blender 源含单铰链与动作。单独重导动作后，采样姿态改变，骨架、网格及其摘要可复核。 | 新动作与实际玩法触发、桥面碰撞的联调结果。 |
 | B08 独立 Windows 试玩 | v1 已从提交 `8b86a904c75a8c5980547b29294ad8c1473314ad` 构建。解压后在开发机启动 `RelaySeed.exe`，加载 `RelayStart` 和 `DrawbridgeGameMode`，渲染并正常退出。ZIP 为 349,785,443 字节，SHA-256 为 `52c18cf79c40123789a43e8ef317808f6767bdbd7778fce945e6ead8ade064aa`。 | 第二版及无编辑器参与者的真实反馈。 |
-| B09 能力提取 | 资产重导 Skill 和快照脚本已加入按项更新、回滚与重新应用测试。 | 最终包摘要和第二个工程中重开复查的结果。 |
+| B09 能力提取 | 资产重导 Skill 和快照脚本已通过按项更新、回滚与重新应用。第二个空工程实际载入资产，并在重开后读回了碰撞及静态、骨骼网格材质槽。[复查记录](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 最终交付包的更新回归及摘要。 |
 
 ## 远端 WorkBuddy 基线
 
@@ -25,3 +25,5 @@ WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-i
 ## 无 Hub 的任务记忆
 
 在隔离工程通过发布入口调用了原生 `memory_task_sync`，请求为 `{"action":"sync"}`。退出码为 1，返回 `ok=false`、`error=task_hub_required`、`hub_connection.status=disabled` 和 `task_outbox_failures=0`。同一工程的 Lisp SOP 已通过本地 Memory MCP 写入定义、步骤和检查点，由独立进程读取并核对证据。真正的远端接受需要已配置的服务端返回相应结果。[工程任务记忆](../task-memory.md) · [固定版上游实现](https://github.com/yangskin/Memory/blob/46e1a084f1099b9f7c713bf67c610971efd58be0/servers/memory_server/memory_task_sync.py)
+
+任务 `typed-history-v1` 在 Git 提交 `c25e43caa567df2aef7b9f5ac9ae7995fa332052` 上实际运行至完成，从原生记忆读回 `procedure`、`validation_result` 和 `handoff`。另建克隆，只由 Git 带入项目共享 journal，新建本机索引。没有旧 SQL、个人 activeContext 或 SOP 源文件时可取回原定义。缺少步骤日志时返回 `evidence_missing`，提供所需日志、核对摘要后才返回 `complete`。[复现实验](../../tests/sop_integration.py)

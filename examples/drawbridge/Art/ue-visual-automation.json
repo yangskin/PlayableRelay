@@ -1,0 +1,16 @@
+{
+  "test": "Editor.Python.BridgeVisualFixture.test_bridge_visual",
+  "state": "Success",
+  "errors": 0,
+  "warnings": 4,
+  "succeeded": 0,
+  "succeededWithWarnings": 1,
+  "failed": 0,
+  "notRun": 0,
+  "source": "UE 5.9 editor automation, fixed camera and lights, existing mesh reference switch",
+  "warningCategories": [
+    "EditorLevelLibrary deprecation",
+    "two new screenshots lack approved comparison baselines",
+    "shader-worker startup performance"
+  ]
+}
