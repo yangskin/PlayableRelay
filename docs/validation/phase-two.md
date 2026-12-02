@@ -4,8 +4,8 @@
 
 | 项目 | 已取得的证据 | 待补证据 |
 | --- | --- | --- |
-| B01 中文定位与共用规则 | 吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。dev8 实测中文名称命中 1 个实例、重名时返回 2 个候选、缺失时返回 0 个，再按实例路径唯一定位，测试后工程干净。[查询与恢复实测](dev8-editor.json) | 新人在编辑器里找到同一个对象。 |
-| B02 工具与任务记忆 | 远端 WorkBuddy 默认模型完成过新建方块工程。本机吊桥工程在没有 Hub 的情况下运行完整 Lisp SOP，另一进程从原生 Memory MCP 读回三个步骤及证据摘要。[吊桥 SOP 记录](drawbridge/sop-v2.json) | 在远端 WorkBuddy 用本轮 Skill 接续吊桥工程，并核对创作者确认的参数。 |
+| B01 中文定位与共用规则 | 已按本轮范围验收。吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。dev8 实测中文名称命中 1 个实例、重名时返回 2 个候选、缺失时返回 0 个，再按实例路径唯一定位，测试后工程干净。[查询与恢复实测](dev8-editor.json) | 产品需求 2.9 保留按文档名称在编辑器中找到对象的能力。新人亲自操作的试用延后。 |
+| B02 工具与任务记忆 | 远端 WorkBuddy 默认模型完成过新建方块工程。本机吊桥工程在没有 Hub 的情况下运行完整 Lisp SOP，另一进程从原生 Memory MCP 读回三个步骤及证据摘要。本机独立进程记录并核对了吊桥的三个时机参数，最终候选包又在新建种子工程读回两项参数。[吊桥 SOP 记录](drawbridge/sop-v2.json) · [工程参数交接实测](dev11-actor-handoff.json) | 在远端 WorkBuddy 用本轮 Skill 接续吊桥工程，并核对创作者确认的参数。 |
 | B03 两种机关时机 | 离线浏览器中的真实输入覆盖了 A 的失败和成功、B 的成功。已保存参数、操作事件、可复用模型和所选 B。另一位 Agent 在 UE 5.9 复现了 B 的过桥流程，同时验证了 A 的时机。[原型](../../examples/drawbridge/Prototype/index.html) · [UE 复现](drawbridge/skeletal-play.json) | 已验证计划中的演示和复现。当前 B 是自动比较的选择。 |
 | B04 稳定机关与原生扩展 | Epic 原生 UE MCP 列出 106 个工具集，其中 26 个 Editor、Blueprint 和自动化工具集已取得描述。UBT 编译数据库与 clangd 定位到 UE 5.9 的 `PrimitiveComponent.h` 第 2034 行。dev8 种子经独立恢复后再次编译并进入 PIE。吊桥的原生触发、脚下碰撞和实例参数另有工程内复放证据。[工具清单](drawbridge/native-mcp.json) · [吊桥复放](drawbridge/skeletal-play.json) | 编译日志仍有 `InputKey` 弃用警告。 |
 | B05 可见状态与逻辑 | 同一次 PIE 用相同输入先走过不可见但仍有碰撞的桥，再走过恢复可见的桥。脚下射线命中桥面。独立包另发现木、铁材质缺少骨骼网格使用标志，已保存修正并重新烘焙。开桥与到岸两张画面分别检查木色区域和玩法断言。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [独立包实测](drawbridge/standalone-v2/README.md) | 修正后的同一 ZIP 首次运行两张图的桥面仍近黑，随后默认设置下多次呈现木色。首次差异的原因尚未确定。 |

@@ -1,0 +1,83 @@
+{
+  "engine": "5.9.0-60738873",
+  "runtime": "0.2.0.dev11",
+  "packageBuild": {
+    "status": "byte-identical",
+    "sourceRevision": "c69f75ef797f70a2094d3116a898f502612e50dd",
+    "run": "https://github.com/yangskin/PlayableRelay/actions/runs/46891538357",
+    "archives": {
+      "PlayableRelay-0.2.0.dev11.zip": "80e58a32ee497e4560deef61f6ff20db36836b78929e0019bc9cac43f8a3c8cd",
+      "skills/playablerelay-init-0.2.0.dev11.zip": "62d6d5c8e0b08afc4d04c04e6df0921ca6ade485241b698e71590d7990148a4f",
+      "operations/playablerelay-remote-deploy-0.2.0.dev11.zip": "2dc9cc5db4b94196fcbf3a8525af5a712ed5b74da0f62bb3724981e4771fdcef"
+    }
+  },
+  "method": "Each CLI process uses project-bound UEEditorMCP for the live actor and local native Memory MCP for the task baseline.",
+  "drawbridgeDevelopmentBuild": {
+    "task": "bridge-timing-70445239",
+    "record": "recorded",
+    "compare": "matched",
+    "observation": {
+      "selector": {
+        "map": "/Game/Maps/RelayStart",
+        "actor": "BP_Drawbridge_C_0",
+        "properties": [
+          "OpenB",
+          "TravelSeconds",
+          "WarningB"
+        ]
+      },
+      "actorClass": "BP_Drawbridge_C",
+      "properties": {
+        "OpenB": {
+          "type": "Float",
+          "value": 3
+        },
+        "TravelSeconds": {
+          "type": "Float",
+          "value": 0.6000000238418579
+        },
+        "WarningB": {
+          "type": "Float",
+          "value": 0.8999999761581421
+        }
+      }
+    }
+  },
+  "finalCandidateFreshSeed": {
+    "task": "seed-handoff-9f0f2dff",
+    "record": "recorded",
+    "compare": "matched",
+    "observation": {
+      "selector": {
+        "map": "/Game/Maps/RelayStart",
+        "actor": "DirectionalLight_0",
+        "properties": [
+          "InitialLifeSpan",
+          "NetPriority"
+        ]
+      },
+      "actorClass": "DirectionalLight",
+      "properties": {
+        "InitialLifeSpan": {
+          "type": "Float",
+          "value": 0
+        },
+        "NetPriority": {
+          "type": "Float",
+          "value": 4.25
+        }
+      }
+    }
+  },
+  "disposableSeedSetup": {
+    "action": "editor.set_actor_property",
+    "error": "crash_prevented",
+    "priorityBefore": 1,
+    "priorityReadBack": 4.25,
+    "savedPackages": [
+      "/Game/Maps/RelayStart"
+    ],
+    "closedWithForce": false
+  },
+  "scope": "The setter reported failure despite changing the in-memory value on the disposable seed. The readbacks precede save. Creator confirmation and remote WorkBuddy handoff remain open."
+}
