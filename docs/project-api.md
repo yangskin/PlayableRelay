@@ -12,7 +12,7 @@
 
 部署报告中，`taskMemory.recordId` 是由另一个本地 Memory 进程读回的记录。默认部署将 `taskMemory.remoteTaskSync` 标为 `not-tested`。团队已绑定 Hub 时，可以单独发起远端验收，按上游的 `status`、`authoritative` 和远端读回结果报告。
 
-UE 工程操作统一通过该工程的 UEEditor MCP stdio 通道；旧 CLI 仅作为该通道的客户端别名。先发现命名动作和 schema，视觉动作正在迁移，应以安装版本和实际联调为准。缺失时报告不可用，不直接启动编辑器脚本绕过。录像仅接受 UE 内部渲染视口输出；报告与图像必须对应同次运行。[视觉证据](visual-evidence.md)
+UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原生 MCP 的 Agent 读取工程内的 `.playablerelay/mcp/stdio.json`，仅有命令行的 Agent 可用 `relay.cmd editor-mcp` 调用同一服务。用 `ue_actions_search`、`ue_actions_schema` 发现安装版本的动作，随后用 `ue_actions_run` 执行。视觉任务保留引擎视口图像和同一次运行的日志。[视觉证据](visual-evidence.md)
 
 `ue_actions_search` 和 `ue_actions_schema` 可发现 `project.capture_gameplay` 与 `project.capture_editor_viewport`。两者接受可选 `map` 和 `reportDir`；前者还接受整数 `duration`（2–90 秒）、`frameRate`（1–30）及内联 `inputs`、`logCategories`、`expectedLogEvents`。输入按时间排序，例如 `{"at":1.0,"key":"E","event":"press"}`；预期日志项为 `{"category":"LogExample","contains":"started"}`，类别须列入 `logCategories`。调用返回执行结果和包含收据路径的输出；失败时保留诊断。采集会使用工程绑定的同一个 UEEditorMCP 会话和已校验运行时，不接受任意命令。
 

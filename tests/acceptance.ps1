@@ -164,6 +164,26 @@ Record 'toolchain and C++ Editor target' {
     Install-Fixture $game
     Build-Fixture $game
 }
+Record 'compile database for a bound project C++ source' {
+    $source = 'Source/RelaySeed/Private/RelaySeed.cpp'
+    $paramsFile = Join-Path $work 'cpp-database-request.json'
+    $projectFile = Join-Path $game $descriptor
+    $relay = Join-Path $package 'relay.cmd'
+    foreach ($case in @(@{file='../outside.cpp';valid=$false}, @{file=$source;valid=$true})) {
+        $request = @{action_id='project.generate_cpp_database';params=@{EngineRoot=$engine.Root;SourceFile=$case.file}}
+        [IO.File]::WriteAllText($paramsFile, ($request | ConvertTo-Json -Depth 3))
+        $result = & $relay editor-mcp -Project $projectFile -Name ue_actions_run -ArgsFile $paramsFile | Out-String | ConvertFrom-Json
+        if (!$case.valid) {
+            if ($result.success -or $result.error -ne 'cpp_database_failed') { throw 'Out-of-project C++ source was not rejected by the bound workflow.' }
+            continue
+        }
+        if (!$result.success -or $result.receipt.status -ne 'ready' -or !(Test-Path -LiteralPath $result.receipt.database -PathType Leaf)) { throw "Missing C++ database receipt. $($result.message) $($result.stdout)" }
+        $rows = Get-Content -LiteralPath $result.receipt.database -Raw -Encoding UTF8 | ConvertFrom-Json
+        $expectedFile = [IO.Path]::GetFullPath((Join-Path $game $source))
+        if (!@($rows | Where-Object { [IO.Path]::GetFullPath($_.file) -ieq $expectedFile }).Count) { throw 'Could not independently find the source in the generated database.' }
+        $report.cppDatabase = $result.receipt
+    }
+}
 Record 'offline Python in tool and editor' {
     $runner = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
     $driver = Join-Path $PSScriptRoot 'offline_probe.py'

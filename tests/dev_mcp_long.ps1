@@ -17,7 +17,7 @@ while ($projectDir.Length -lt 235) {
 if ($projectDir.Length -gt 245) { throw 'The temporary root is too long for this 235-character project-directory regression.' }
 New-Item -ItemType Directory -Force -Path $projectDir | Out-Null
 $project = Join-Path $projectDir 'Fixture.uproject'
-[IO.File]::WriteAllText($project, '{"FileVersion":3}')
+[IO.File]::WriteAllText($project, '{"FileVersion":3,"EngineAssociation":"5.9"}')
 $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 for ($i = 0; $i -lt 2; $i++) {
     & $ps -NoProfile -ExecutionPolicy Bypass -File $scripts[0].FullName -Action Configure -Project $project -Offline -InstallerDirectory $InstallerDirectory
@@ -43,7 +43,7 @@ foreach ($action in @('project.build', 'project.capture_editor_viewport')) {
 }
 $memory = (& $python -I (Join-Path $package 'tools/task_memory.py') --project $project --tool memory_read --args-file $memoryRequest | Select-Object -Last 1) | ConvertFrom-Json
 if ($LASTEXITCODE -or !$memory.ok -or !$memory.results.Count) { throw 'Long-path Memory client read failed.' }
-& $python (Join-Path $PSScriptRoot 'dev_mcp_workflow_long.py') $project
+& $python (Join-Path $PSScriptRoot 'dev_mcp_installed_workflow_long.py') $project
 if ($LASTEXITCODE) { throw 'Long-path workflow negative checks failed.' }
 Write-Output 'LONG_PATH_CLI_SCHEMA_AND_MEMORY_OK'
 Write-Output "DEV_MCP_LONG_OK project_length=$($projectDir.Length) $($out | Where-Object { $_ -match '^MEMORY_MCP_DECISION_ROUNDTRIP_OK' })"

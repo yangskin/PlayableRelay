@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor')][string]$Action,
+    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database')][string]$Action,
     [Parameter(Mandatory=$true)][string]$Project,
     [Parameter(Mandatory=$true)][string]$RequestPath
 )
@@ -21,6 +21,7 @@ try {
     if (!$request -or $request -isnot [pscustomobject]) { throw 'Expected a JSON object.' }
     $allowed = @{
         'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map');
+        'generate-cpp-database'=@('EngineRoot','Target','SourceFile');
         'test'=@('EngineRoot','ReportDir'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
         'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
         'discover-editor-tools'=@('EngineRoot','ReportPath'); 'open-editor'=@('EngineRoot','Mode')
@@ -120,6 +121,7 @@ try {
             }
         }
         'build' { if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
+        'generate-cpp-database' { New-RelayCppDatabase @argsUE -SourceFile $params.SourceFile -Target $params.Target }
         'play' { if ($params.Map) { $argsUE.Map=$params.Map }; Invoke-RelayPlay @argsUE }
         'test' { if ($params.ReportDir) { $argsUE.ReportDir=$params.ReportDir }; Invoke-RelayAutomation @argsUE }
         'find-object' { Invoke-RelayObjectLookup @argsUE -Name $params.Name -Map $params.Map -ReportDir $params.ReportDir }
@@ -143,6 +145,11 @@ try {
     }
     exit 0
 } catch {
+    if ($Action -eq 'generate-cpp-database') {
+        [ordered]@{status='failed';error='cpp_database_failed';message=$_.Exception.Message;
+            recovery='Check the project-relative .cpp path, Editor target, selected UE installation and the UBT log if present.'} | ConvertTo-Json -Compress
+        exit 1
+    }
     if ($Action -eq 'open-editor') {
         [ordered]@{status='failed';error=$openError;message=$_.Exception.Message;pid=$openPid;
             recovery='Check the project Saved/Logs and retry the same named action with its matching engine.'} | ConvertTo-Json -Compress

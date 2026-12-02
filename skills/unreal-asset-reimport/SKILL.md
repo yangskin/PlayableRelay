@@ -29,4 +29,4 @@ Use a discovered, named UEEditor MCP action that provides equivalent validated s
 
 ## PlayableRelay asset visual actions
 
-Discover import, preview, thumbnail and capture actions through the project's UEEditor MCP schema. These capabilities are being migrated; do not assume an existing direct CLI path is an MCP-backed alias until the installed version proves it. Import replaces an existing asset only when explicitly requested; test uncertain changes in an isolated project. If the named action or plugin is unavailable, report the gap without bypassing MCP.
+Read each action schema on the project's UEEditor MCP. Start a static mesh import with `editor.import_static_mesh` and poll `editor.get_asset_import_status` with the returned operation ID. Check the triangle count and render a preview with `editor.render_asset_preview`. To apply a custom PNG, use `editor.set_asset_thumbnail`, then `editor.export_asset_thumbnail`. Verify persistence by reopening the project and comparing the two exported images. Import replaces an existing asset only when explicitly requested. If an action is unavailable, return the action name, installed plugin version and recovery step.

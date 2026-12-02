@@ -5,7 +5,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from tempfile import NamedTemporaryFile
+from contextlib import contextmanager, ExitStack
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 
 def extended_path(path):
@@ -15,8 +16,44 @@ def extended_path(path):
     return Path(value)
 
 
+@contextmanager
+def powershell_runtime(project):
+    """PS 5.1 cannot use extended paths as PSScriptRoot; stage only long roots."""
+    root = project.parent / '.playablerelay/runtime'
+    source = extended_path(root)
+    manifest_bytes = (source / 'release-manifest.json').read_bytes()
+    manifest = json.loads(manifest_bytes.decode('utf-8-sig'))
+    if len(str(root / 'scripts/editor-workflow.ps1')) < 240:
+        yield root, manifest
+        return
+    with TemporaryDirectory(prefix='relay-ue-host-') as tmp:
+        target = Path(tmp)
+        for name, digest in manifest.get('files', {}).items():
+            if not isinstance(name, str) or not name or '\\' in name or ':' in name:
+                raise ValueError('Invalid runtime manifest path')
+            parts = name.split('/')
+            candidate = Path(name)
+            if (candidate.drive or candidate.root or any(p in ('', '.', '..') for p in parts)
+                    or any(any(c in p for c in '<>|?*') or p.endswith(('.', ' ')) for p in parts)):
+                raise ValueError('Invalid runtime manifest path')
+            item = source.joinpath(*parts)
+            if item.is_symlink():
+                raise ValueError('Linked runtime files are not permitted')
+            data = item.read_bytes()
+            if sha256(data).hexdigest() != digest:
+                raise ValueError('Installed runtime differs from the release manifest: ' + name)
+            dest = target.joinpath(*parts)
+            if not dest.resolve().is_relative_to(target.resolve()):
+                raise ValueError('Runtime manifest path escapes staging directory')
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        (target / 'release-manifest.json').write_bytes(manifest_bytes)
+        yield target, manifest
+
+
 WORKFLOWS = {
     'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
+    'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode')),
     'play': ('Launch this project in its playable mode.', ('EngineRoot','Map')),
     'test': ('Run this project’s automation and return the PIE evidence.', ('EngineRoot','ReportDir')),
@@ -70,12 +107,13 @@ def run_capture(project, action, params):
                        and e['category'] in categories and isinstance(e['contains'], str)
                        and 0 < len(e['contains']) <= 256 for e in expected)):
         return {'success': False, 'error': 'invalid_workflow_arguments', 'field': 'logCategories/expectedLogEvents'}
-    root = extended_path(project.parent / '.playablerelay/runtime')
+    stack = ExitStack()
     try:
-        manifest = json.loads((root / 'release-manifest.json').read_text(encoding='utf-8'))
+        root, manifest = stack.enter_context(powershell_runtime(project))
+        io_root = extended_path(root)
         for rel in ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
                     'tools/ue_mcp_client.py', 'offline/prepare-media-tools.ps1'):
-            if manifest.get('files', {}).get(rel) != sha256((root / rel).read_bytes()).hexdigest():
+            if manifest.get('files', {}).get(rel) != sha256((io_root / rel).read_bytes()).hexdigest():
                 raise ValueError(f'Installed runtime differs from the release manifest: {rel}')
         powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         command = [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
@@ -121,18 +159,20 @@ def run_capture(project, action, params):
     except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         return {'success': False, 'error': 'project_capture_unavailable', 'message': str(exc),
                 'recovery': 'Verify the installed project runtime and retry the named capture.'}
+    finally:
+        stack.close()
 
 
 def run_workflow(project, action, params):
     keys = WORKFLOWS[action][1]
     if not isinstance(params, dict) or any(k not in keys or not isinstance(v, str) for k,v in params.items()):
         return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': list(keys)}
-    root = extended_path(project.parent / '.playablerelay/runtime')
-    script = root / 'scripts/editor-workflow.ps1'
-    rel = script.relative_to(root).as_posix()
+    stack = ExitStack()
     try:
-        manifest = json.loads((root / 'release-manifest.json').read_text(encoding='utf-8'))
-        if manifest.get('files', {}).get(rel) != sha256(script.read_bytes()).hexdigest():
+        root, manifest = stack.enter_context(powershell_runtime(project))
+        script = root / 'scripts/editor-workflow.ps1'
+        rel = script.relative_to(root).as_posix()
+        if manifest.get('files', {}).get(rel) != sha256(extended_path(script).read_bytes()).hexdigest():
             raise ValueError('Workflow script differs from the installed release manifest.')
         powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
@@ -149,7 +189,7 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
-        if action == 'open-editor' and proc.stdout.strip():
+        if action in ('open-editor', 'generate-cpp-database') and proc.stdout.strip():
             try:
                 receipt = json.loads(proc.stdout.strip().splitlines()[-1])
             except json.JSONDecodeError:
@@ -164,6 +204,8 @@ def run_workflow(project, action, params):
     except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         return {'success': False, 'error': 'project_workflow_unavailable', 'action': action, 'message': str(exc),
                 'recovery': 'Verify the project runtime and run the same named action again.'}
+    finally:
+        stack.close()
 
 
 def register(server, project):
@@ -178,6 +220,8 @@ def register(server, project):
             schema['properties']['Mode']['enum'] = ['window','offscreen']
         if action == 'find-object':
             schema['required'] = ['Name']
+        if action == 'generate-cpp-database':
+            schema['required'] = ['SourceFile']
         if action == 'package-playtest':
             schema['required'] = ['Revision','Destination']
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),

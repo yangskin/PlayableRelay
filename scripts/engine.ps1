@@ -383,6 +383,40 @@ function Invoke-RelayBuild {
     Write-Output "BUILT project=$($descriptor.FullName) selector=$selector log=$log"
 }
 
+function New-RelayCppDatabase {
+    param($Engine, [string] $Project, [string] $SourceFile, [string] $Target)
+    $folder = [IO.Path]::GetDirectoryName($Project)
+    if (!$SourceFile) { throw 'Supply SourceFile as a project-relative .cpp path.' }
+    $relative = $SourceFile.Replace('\','/')
+    if ($relative -notmatch '^(?:Source/|Plugins/[^:]+/Source/)[^:]+\.cpp$' -or
+        $relative -match '(^|/)(\.{1,2}|)(/|$)' -or $relative -match '[*?"<>|]') {
+        throw 'Pass the project-relative path of one .cpp file in Source or a project plugin Source directory.'
+    }
+    $source = Get-Item -LiteralPath (Join-Path $folder $relative) -ErrorAction Stop
+    if ($source.PSIsContainer) { throw 'SourceFile must be a C++ translation unit.' }
+    for ($item = $source; $item.FullName -ine $folder; $item = Get-Item -LiteralPath ([IO.Path]::GetDirectoryName($item.FullName))) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The selected source crosses a reparse point. Select a source inside this project.' }
+    }
+    $targets = @(Get-ChildItem -LiteralPath (Join-Path $folder 'Source') -File -Filter '*.Target.cs')
+    if (!$Target) {
+        $editors = @($targets | Where-Object Name -like '*Editor.Target.cs')
+        if ($editors.Count -ne 1) { throw 'Supply the Editor Target name declared in this project Source directory.' }
+        $Target = $editors[0].Name -replace '\.Target\.cs$',''
+    }
+    if ($Target -notmatch '^[A-Za-z_][A-Za-z_0-9]*$' -or ($Target + '.Target.cs') -notin $targets.Name) { throw 'Target must name a declared project target.' }
+    $output = [IO.Directory]::CreateDirectory((Join-Path $folder ('Saved/PlayableRelay/CompileDatabases/' + [guid]::NewGuid().ToString('N')))).FullName
+    $runner = Join-Path $Engine.Root 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe'
+    $ubt = Join-Path $Engine.Root 'Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'
+    $log = Join-Path $output 'ubt.log'
+    & $runner $ubt '-Mode=GenerateClangDatabase' $Target Win64 Development "-Project=$Project" "-OutputDir=$output" "-Include=.../$relative" -NoPCH -NoUnity -WaitMutex "-Log=$log" | Out-Null
+    if ($LASTEXITCODE) { throw "UBT compilation database generation failed (exit $LASTEXITCODE). Inspect $log." }
+    $database = Join-Path $output 'compile_commands.json'
+    $entries = @(Get-Content -Raw -Encoding UTF8 -LiteralPath $database | ConvertFrom-Json)
+    $matches = @($entries | ForEach-Object { $_ } | Where-Object { $_.file -and [IO.Path]::GetFullPath($_.file) -ieq $source.FullName })
+    if (!$matches.Count) { throw "The compilation database contains no entry for the requested source. Inspect $log." }
+    [ordered]@{status='ready';source=$source.FullName;target=$Target;database=$database;log=$log} | ConvertTo-Json -Compress
+}
+
 function Invoke-RelayPlay {
     param($Engine, [string] $Project, [string] $Map)
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop

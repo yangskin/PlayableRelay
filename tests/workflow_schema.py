@@ -35,6 +35,9 @@ with tempfile.TemporaryDirectory() as temp:
     project.write_text('{}', encoding='utf-8')
     server = Server()
     workflows.register(server, project)
+    cpp = server.actions['project.generate_cpp_database']
+    assert cpp.input_schema['required'] == ['SourceFile'] and not cpp.input_schema['additionalProperties']
+    assert cpp.handler({'Command':'anything'})['error'] == 'invalid_workflow_arguments'
     schema = server.actions['project.package_playtest'].input_schema
     assert schema['required'] == ['Revision', 'Destination']
     assert 'ControlsFile' in schema['properties']

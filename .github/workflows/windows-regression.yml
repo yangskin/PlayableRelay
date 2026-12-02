@@ -142,6 +142,10 @@ jobs:
         run: |
           python tests/workflow_schema.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/dev_mcp_workflow_short.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/dev_mcp_workflow_long.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .\tests\editor_workflow_contract.ps1
       - name: Decode the engine viewport recording and check its gameplay log
         run: |

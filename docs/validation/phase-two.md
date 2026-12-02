@@ -31,13 +31,15 @@
 | 采集子进程继承 MCP 的标准输入后卡住 | 给非交互后端使用独立的空标准输入，stdout 与 stderr 分别处理，返回结构化收据。旧插件缺少 capture 动作时，客户端能获得错误并保留 UE 进程。 |
 | 长工程路径在 Windows PowerShell 5.1 写忽略规则和安装运行时时失败 | 用 235 字符的工程目录从最终 ZIP 执行两次离线 Configure，逐文件核对运行时清单；本地 Memory MCP 跨进程写读通过。另验证篡改、已有暂存目录和路径越界均返回错误并保住既有文件。 |
 
-dev9 清单覆盖 172 个文件，包含两组离线视觉样例。早期候选在超长路径下已能安装、读写 Memory，但调用 UE 工作流时仍会遇到运行时文件路径过长。本表是修复工作流路径与冷启动重试后的构建。
+dev9 清单覆盖 172 个文件，包含两组离线视觉样例。上一候选 `4ba562ee` 的本机和云端 Windows 归档逐一相同，但两个新工程的真实编译都在进入 UBT 前失败。修复后扩展路径用于文件读写，PowerShell 5.1 宿主接收普通路径。路径过长时，服务逐文件校验并临时复制受控运行时，仍将原工程交给 UE。短、长路径负例均要求实际到达引擎发现步骤。[旧候选云端归档](dev9-cloud-4ba562.json)
+
+C++ Skill 通过同一服务的 `project.generate_cpp_database` 请求生成指定工程源文件的编译数据库。在独立的 UE 5.9 工程实测生成 `RelaySeedEditor` 的记录，核对 `compile_commands.json` 中的源文件与请求一致。下表为修复后重新构建的候选。
 
 | dev9 交付物 | SHA-256 |
 | --- | --- |
-| `PlayableRelay-0.2.0.dev9.zip` | `4ba562ee8013ae40bfe5b527156d431f079cb03dfe15573e33ab8eecbd68939c` |
-| `playablerelay-init-0.2.0.dev9.zip` | `4faeed93ef4a20abfa5cd0faec30d9987df50d46c25eea1b983eb365e6223a29` |
-| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `6bf262fce4f914c9ff7b61e7077cb5cc2ec6b374be6f55c02cb919ea4620bc16` |
+| `PlayableRelay-0.2.0.dev9.zip` | `2f5a5bb909bcc05f87fe8699c3a987e89e842de2c40f99a1ebc2313d78915377` |
+| `playablerelay-init-0.2.0.dev9.zip` | `f02decca23f7ec69e4e1875704d76fe62f73b2e744ab410946cb93596b59cfd7` |
+| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `9b6dedd0d87d2d93ee46c3a1799edbb827606ad1bc15bbbfa0a00c40bd0ca320` |
 
 ### dev8 历史基线
 
