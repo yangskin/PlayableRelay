@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "runtime_sha256": "3b3c1e67db4ddf75580f3a69af346f331955130716dc081027d99bf637409e95",
+  "engine": "5.9.0-60738873+++UE5+Release-5.9",
+  "map": "/Game/Maps/RelayStart",
+  "actions": [
+    "project.snapshot_asset_state",
+    "editor.set_viewport_transform",
+    "project.capture_editor_viewport",
+    "editor.request_shutdown",
+    "project.reimport_static_mesh",
+    "project.snapshot_asset_state",
+    "project.open_editor",
+    "editor.set_viewport_transform",
+    "project.capture_editor_viewport",
+    "editor.request_shutdown"
+  ],
+  "source_fbx": "deck-v1-static.fbx",
+  "source_fbx_sha256": "be458defc4faf50b4899464bfc5ea3f83cae1c6163c367400e2140ffa8097512",
+  "slot_mapping": {
+    "Deck_Planks": "Deck_Stone",
+    "Deck_Iron": "Deck_Brass"
+  },
+  "before": {
+    "asset": {
+      "requested": "/Game/Bridge/Art/SM_Joint",
+      "path": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "class": "StaticMesh",
+      "bounds": {
+        "min": [
+          -8.742277714191005e-06,
+          -100.00005340576172,
+          -16.0
+        ],
+        "max": [
+          600.0,
+          100.0,
+          21.0
+        ]
+      },
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ],
+      "imported_slots": [
+        "Deck_Brass",
+        "Deck_Stone"
+      ],
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "simple_collision_count": 0
+    },
+    "actor": {
+      "query": "JointReimportDeck",
+      "label": "JointReimportDeck",
+      "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+      "location": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "components": [
+        {
+          "class": "StaticMeshComponent",
+          "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+          "materials": [
+            "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+            "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+          ],
+          "collision_profile": "BlockAll",
+          "mesh": "/Game/Bridge/Art/SM_Joint.SM_Joint"
+        }
+      ]
+    },
+    "raw_component_overrides": [
+      null,
+      "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+    ],
+    "lights": [
+      {
+        "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.DirectionalLight_0",
+        "class": "DirectionalLight",
+        "intensity": 10.0
+      }
+    ]
+  },
+  "after": {
+    "asset": {
+      "requested": "/Game/Bridge/Art/SM_Joint",
+      "path": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "class": "StaticMesh",
+      "bounds": {
+        "min": [
+          -8.742277714191005e-06,
+          -100.00005340576172,
+          -16.0
+        ],
+        "max": [
+          600.0,
+          100.0,
+          21.0
+        ]
+      },
+      "materials": [
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+        "/Game/Bridge/Art/M_DeckWood.M_DeckWood"
+      ],
+      "imported_slots": [
+        "Deck_Planks",
+        "Deck_Iron"
+      ],
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "simple_collision_count": 0
+    },
+    "actor": {
+      "query": "JointReimportDeck",
+      "label": "JointReimportDeck",
+      "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+      "location": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "components": [
+        {
+          "class": "StaticMeshComponent",
+          "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+          "materials": [
+            "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+            "/Game/Bridge/Art/M_DeckWood.M_DeckWood"
+          ],
+          "collision_profile": "BlockAll",
+          "mesh": "/Game/Bridge/Art/SM_Joint.SM_Joint"
+        }
+      ]
+    },
+    "raw_component_overrides": [
+      "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+      null
+    ],
+    "lights": [
+      {
+        "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.DirectionalLight_0",
+        "class": "DirectionalLight",
+        "intensity": 10.0
+      }
+    ]
+  },
+  "camera": {
+    "location": [
+      1000,
+      -900,
+      650
+    ],
+    "rotation": [
+      -25.75,
+      127.875,
+      0
+    ],
+    "fov": 90,
+    "width": 1335,
+    "height": 883
+  },
+  "images": {
+    "v2_before": {
+      "file": "v2-before.png",
+      "sha256": "eda4ec937f434fb96fd83f4b4a7c987be6f18edc06f8b2938bc8e565d7d7b7bf",
+      "runtime_sha256": "d662611cfec99d7ef50638d1227e0535ec14a5c0451832f71f80eb3337dde146"
+    },
+    "v1_after": {
+      "file": "v1-after.png",
+      "sha256": "9723e07d2f1438d26df425946b7d8cf83a49af5899f58b6dbed522dc5a23c44d",
+      "runtime_sha256": "3b3c1e67db4ddf75580f3a69af346f331955130716dc081027d99bf637409e95"
+    },
+    "different_pixels": 479249
+  },
+  "notes": [
+    "The V2 saved copy mapped imported Deck_Brass to Wood and Deck_Stone to Iron; this persisted state differs from the older joint report, which described Wood on the surface and Iron on the trim. The cause and time of the difference are not established.",
+    "Explicit physical-face mapping preserves these actual saved material bindings: V1 Deck_Planks maps to prior V2 Deck_Stone, and V1 Deck_Iron maps to prior V2 Deck_Brass. This does not claim the prior wood/iron assignment was semantically correct.",
+    "Images show real editor viewports in the same saved map and camera, not an OS desktop capture. Pixel differences also include normal viewport rendering variation."
+  ]
+}

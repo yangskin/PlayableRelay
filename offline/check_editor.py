@@ -1,4 +1,4 @@
-"""Execute with UE's -ExecutePythonScript to check the editor interpreter in situ."""
+"""Validate the editor interpreter inside the fixed project.test acceptance fixture."""
 
 import json
 from pathlib import Path

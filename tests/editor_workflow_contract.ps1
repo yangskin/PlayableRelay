@@ -36,6 +36,21 @@ function New-Object { throw 'A second editor launch was attempted.' }
 '@)
     $pending = & $exe -NoProfile -NonInteractive -File $wrapper (Join-Path $root 'scripts/editor-workflow.ps1') $project $request | ConvertFrom-Json
     if ($pending.error -ne 'editor_start_pending' -or $pending.pid -ne 4242) { throw 'The cold-start retry did not preserve its process.' }
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $key = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($project.ToUpperInvariant()))).Replace('-','') }
+    finally { $hash.Dispose() }
+    $guard = [Threading.Mutex]::new($true, ('Global\PlayableRelay-asset-' + $key))
+    try {
+        $workflow = Join-Path $root 'scripts/editor-workflow.ps1'
+        $busy = & $exe -NoProfile -NonInteractive -File $workflow -Action asset-workflow -Project $project -RequestPath $request | ConvertFrom-Json
+        if ($busy.error -ne 'asset_host_busy' -or !$busy.retryable) { throw 'Asset writes must wait on the bound project.' }
+        $held = & $exe -NoProfile -NonInteractive -File $wrapper $workflow $project $request | ConvertFrom-Json
+        if ($held.error -ne 'editor_open_in_progress') { throw 'Opening the same project must wait for the asset operation.' }
+        $other = Join-Path $directory 'Other.uproject'
+        [IO.File]::WriteAllText($other,'{}')
+        $independent = & $exe -NoProfile -NonInteractive -File $wrapper $workflow $other $request | ConvertFrom-Json
+        if ($independent.error -ne 'editor_start_pending' -or $independent.pid -ne 4242) { throw 'Asset work in one project blocked an unrelated project.' }
+    } finally { $guard.ReleaseMutex(); $guard.Dispose() }
     Write-Output 'EDITOR_WORKFLOW_CONTRACT_OK'
 } finally {
     Remove-Item -LiteralPath $directory -Recurse -Force

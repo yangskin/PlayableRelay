@@ -6,4 +6,8 @@ UE 原位重导将 `imported_material_slot_name` 排为 `Deck_Brass`、`Deck_Sto
 
 [joint.json](joint.json) 是实际 UE 结果；[V1](joint-v1.png)、[V2](joint-v2.png) 是同一相机下图像。UE 自动化结果为 Success，0 errors、5 warnings；无金标准截图比较。截图保留了 Wood 和 Iron 手调值，因此 V2 仅显示新几何而不会显示源 FBX 的 Stone/Brass 外观。
 
-复现：在新的、已启用 PythonScriptPlugin、PythonAutomationTest 和 EditorScriptingUtilities 的 UE 5.9 临时工程中，放入种子 `Content/Maps/RelayStart.umap`、本案例 `Content/Bridge/Art/M_DeckWood.uasset` 和 `M_DeckIron.uasset`，并将 `deck-v1-static.fbx`、`deck-v2-static.fbx` 放在工程根的 `Source/`。创建空的 `Evidence/` 和 `Content/Python/`，将仓库 `tests/bridge_art_slot_semantics.py` 复制到后者并命名为 `test_joint.py`。设置进程环境变量 `RELAY_JOINT_ROOT` 为该临时工程目录，并将 `RELAY_SLOT_HELPER` 指向仓库 `skills/unreal-asset-reimport/scripts/remap_imported_slots.py` 的绝对路径，然后运行 `UnrealEditor-Cmd.exe <工程.uproject> -RenderOffscreen -unattended -nop4 -nosplash -nosound -NoLiveCoding "-ExecCmds=Automation RunTests Editor.Python.<工程名>.test_joint" "-TestExit=Automation Test Queue Empty" -ReportExportPath=<工程目录>/Evidence`。该测试会修改临时关卡与资产，请勿对现有创作者工程直接运行。核查 `Evidence/index.json` 中对应测试的 Success 及 `joint.json` 的 status，不能仅凭进程退出码。
+复核此案例时，在保留吊桥实例与手调材质的工程副本里连接项目 UEEditorMCP。调用 `project.snapshot_asset_state`，传入地图 `/Game/Maps/RelayStart`、资产 `/Game/Bridge/Art/SM_Joint` 并设 `find_mesh_instances=true`，记录实际返回的 Actor 路径。用 `project.reimport_static_mesh` 传入这些路径、第二版 FBX 和已确认的槽位映射。再取一次快照，核对资产引用、碰撞、位置和材质。截图与实际玩法验证分别使用 `project.capture_editor_viewport` 和 `project.test`。[视觉操作说明](../../../visual-evidence.md)
+
+上方两张图和 `joint.json` 来自较早的固定相机回归，保留了当时的输入和检查项。[原始测试源](../../../../tests/bridge_art_slot_semantics.py)
+
+历史回归在 V1 保存了关卡。V2 的木面、铁边断言与截图发生在同一次编辑器会话中，随后保留的关卡文件早于 V2 截图。用该目录建立新副本时，应重新读取已保存实例、实际材质和当前槽名，再决定对应关系。历史截图里的 Actor 路径和当时的组件覆盖不能直接用作新副本的输入。

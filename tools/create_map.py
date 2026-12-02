@@ -1,4 +1,4 @@
-"""Run with UE 5.9's -ExecutePythonScript in a new scratch project."""
+"""Maintainer fixture used to create the seed map in an empty UE 5.9 project."""
 
 import unreal
 

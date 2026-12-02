@@ -4,6 +4,7 @@ param(
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
                  'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
                  'plan-project','provision-project','verify-project','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools',
+                 'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime',
                  'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail')]
     [string] $Action = 'doctor',
     [string] $Destination,
@@ -190,6 +191,7 @@ try {
         Write-Output 'relay.cmd find-object -Project FILE -Name NAME [-Map /Game/Maps/Level] [-ReportDir DIR]'
         Write-Output 'relay.cmd handoff -Project FILE [-Name TASK [-NoteFile UTF8_MARKDOWN -Revision HASH_OR_none]]'
         Write-Output 'relay.cmd history | save | restore | plan-update | update | rollback -Project FILE'
+        Write-Output 'relay.cmd plan-mcp-runtime | update-mcp-runtime | rollback-mcp-runtime -Project FILE'
         Write-Output 'See README.md for arguments and the deployment Skill for the onboarding sequence.'
         exit 0
     }
@@ -199,6 +201,15 @@ try {
             if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
         }
         & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime') {
+        $descriptor = Resolve-RelayProject $Project
+        $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $packageRoot 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+        $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+        if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Run agent-setup to prepare tool Python, then retry.' }
+        $operation = $Action.Split('-')[0]
+        & $python -I (Join-Path $packageRoot 'tools/mcp_runtime_upgrade.py') --project $descriptor --package $packageRoot --action $operation
         exit $LASTEXITCODE
     }
     if ($Action -in 'build','play','test','find-object','package-playtest','discover-editor-tools') {

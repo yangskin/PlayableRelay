@@ -214,6 +214,7 @@ $launcher = Get-McpChild 'launcher.py'
 Copy-Item -LiteralPath (Join-Path $root 'tools/dev_mcp_launcher.py') -Destination $launcher -Force
 Copy-Item -LiteralPath (Join-Path $root 'tools/task_memory_identity.py') -Destination (Get-McpChild 'task_memory_identity.py') -Force
 Copy-Item -LiteralPath (Join-Path $root 'tools/ue_mcp_workflows.py') -Destination (Get-McpChild 'ue_mcp_workflows.py') -Force
+Copy-Item -LiteralPath (Join-Path $root 'tools/ue_asset_contract.py') -Destination (Get-McpChild 'ue_asset_contract.py') -Force
 $descriptorArg = TomlString $projectFile
 $launcherArg = TomlString $launcher
 $block = @"

@@ -5,8 +5,12 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from contextlib import contextmanager, ExitStack
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).parent))
+import ue_asset_contract
 
 
 def extended_path(path):
@@ -164,9 +168,17 @@ def run_capture(project, action, params):
 
 
 def run_workflow(project, action, params):
-    keys = WORKFLOWS[action][1]
-    if not isinstance(params, dict) or any(k not in keys or not isinstance(v, str) for k,v in params.items()):
-        return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': list(keys)}
+    asset = action in ue_asset_contract.OPERATIONS
+    if asset:
+        try:
+            ue_asset_contract.validate(action, params)
+        except (ValueError, OSError) as exc:
+            return {'success':False, 'error':'invalid_asset_request', 'message':str(exc),
+                    'recovery':'Read the action schema and correct the indicated field.'}
+    else:
+        keys = WORKFLOWS[action][1]
+        if not isinstance(params, dict) or any(k not in keys or not isinstance(v, str) for k,v in params.items()):
+            return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': list(keys)}
     stack = ExitStack()
     try:
         root, manifest = stack.enter_context(powershell_runtime(project))
@@ -174,13 +186,24 @@ def run_workflow(project, action, params):
         rel = script.relative_to(root).as_posix()
         if manifest.get('files', {}).get(rel) != sha256(extended_path(script).read_bytes()).hexdigest():
             raise ValueError('Workflow script differs from the installed release manifest.')
+        if asset:
+            skill_dir = 'skills/unreal-asset-reimport/scripts/'
+            files = ['scripts/engine.ps1', 'tools/ue_asset_process.py', 'tools/ue_asset_contract.py']
+            backend = ue_asset_contract.OPERATIONS[action][3]
+            if backend:
+                files.append(skill_dir + backend)
+            if action == 'reimport-static-mesh':
+                files.append(skill_dir + 'remap_imported_slots.py')
+            for name in files:
+                if manifest.get('files', {}).get(name) != sha256(extended_path(root / name).read_bytes()).hexdigest():
+                    raise ValueError('Managed asset workflow file differs from the manifest: ' + name)
         powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
             request = Path(f.name)
-            json.dump(params, f, ensure_ascii=False)
+            json.dump(dict(params, _relay_action=action) if asset else params, f, ensure_ascii=False)
         try:
             command = [str(powershell), '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(script),
-                       '-Action',action,'-Project',str(project),'-RequestPath',str(request)]
+                       '-Action','asset-workflow' if asset else action,'-Project',str(project),'-RequestPath',str(request)]
             proc = subprocess.run(command, cwd=project.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   encoding='utf-8', errors='replace', timeout=7100,
                                   creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -189,7 +212,7 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
-        if action in ('open-editor', 'generate-cpp-database') and proc.stdout.strip():
+        if (asset or action in ('open-editor', 'generate-cpp-database')) and proc.stdout.strip():
             try:
                 receipt = json.loads(proc.stdout.strip().splitlines()[-1])
             except json.JSONDecodeError:
@@ -213,6 +236,12 @@ def register(server, project):
     project = Path(project).resolve(strict=True)
     if project.suffix.lower() != '.uproject':
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
+    for action, (description, *_) in ue_asset_contract.OPERATIONS.items():
+        name = action.replace('-', '_')
+        definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', 'asset', name),
+                               description=description, input_schema=ue_asset_contract.schema(action),
+                               risk='low' if action == 'snapshot-asset-state' else 'moderate')
+        server.register_host_action(definition, partial(run_workflow, project, action))
     for action, (summary, fields) in WORKFLOWS.items():
         name = action.replace('-', '_')
         schema = {'type':'object', 'properties':{f:{'type':'string'} for f in fields}, 'additionalProperties':False}

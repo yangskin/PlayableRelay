@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database')][string]$Action,
+    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database','asset-workflow')][string]$Action,
     [Parameter(Mandatory=$true)][string]$Project,
     [Parameter(Mandatory=$true)][string]$RequestPath
 )
@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 $packageRoot = Split-Path -Parent $PSScriptRoot
 $openLock = $null
 $ownsOpenLock = $false
+$projectLock = $null
+$ownsProjectLock = $false
 $openError = 'editor_open_failed'
 $openPid = $null
 function Get-OpeningProjectEditor([string] $ProjectFile) {
@@ -19,6 +21,41 @@ function Get-OpeningProjectEditor([string] $ProjectFile) {
 try {
     $request = Get-Content -LiteralPath $RequestPath -Encoding UTF8 -Raw | ConvertFrom-Json
     if (!$request -or $request -isnot [pscustomobject]) { throw 'Expected a JSON object.' }
+    if ($Action -in 'asset-workflow','open-editor') {
+        $bound = (Get-Item -LiteralPath $Project -ErrorAction Stop).FullName.ToUpperInvariant()
+        $hasher = [Security.Cryptography.SHA256]::Create()
+        try { $key = [BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($bound))).Replace('-','') }
+        finally { $hasher.Dispose() }
+        $projectLock = [Threading.Mutex]::new($false,('Global\PlayableRelay-asset-' + $key))
+        try { $ownsProjectLock = $projectLock.WaitOne(0) }
+        catch [Threading.AbandonedMutexException] { $ownsProjectLock = $true }
+        if (!$ownsProjectLock) {
+            if ($Action -eq 'open-editor') {
+                $openError = 'editor_open_in_progress'
+                throw 'A bound project operation is in progress. Wait for its receipt and retry.'
+            }
+            [ordered]@{status='failed';error='asset_host_busy';retryable=$true;recovery='Wait for the active operation on this project, then retry.'} | ConvertTo-Json -Compress
+            exit 1
+        }
+    }
+    if ($Action -eq 'asset-workflow') {
+        $descriptor = (Get-Item -LiteralPath $Project -ErrorAction Stop).FullName
+        if ([IO.Path]::GetExtension($descriptor) -ine '.uproject') { throw 'Project must be a .uproject descriptor.' }
+        . (Join-Path $PSScriptRoot 'engine.ps1')
+        if (@(Get-OpeningProjectEditor $descriptor).Count) {
+            [ordered]@{status='failed';error='editor_session_active';recovery='Save and safely close the bound project Editor, or wait for the active project operation, then retry.'} | ConvertTo-Json -Compress
+            exit 1
+        }
+        $toolLock = Get-Content -LiteralPath (Join-Path $packageRoot 'offline/tool-python.lock.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $python = Join-Path $env:LOCALAPPDATA ('PlayableRelay/runtimes/python-' + $toolLock.standalone_archive.version + '/python.exe')
+        $workerArgs = @('--project',$descriptor,'--request',$RequestPath)
+        if ($request._relay_action -ne 'recover-asset-operation') {
+            $engine = Get-RelayEngine -Project $descriptor -EngineRoot $request.EngineRoot
+            $workerArgs += @('--editor',$engine.CmdEditor)
+        }
+        & $python -I (Join-Path $packageRoot 'tools/ue_asset_process.py') @workerArgs
+        exit $LASTEXITCODE
+    }
     $allowed = @{
         'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map');
         'generate-cpp-database'=@('EngineRoot','Target','SourceFile');
@@ -145,6 +182,11 @@ try {
     }
     exit 0
 } catch {
+    if ($Action -eq 'asset-workflow') {
+        [ordered]@{status='failed';error='asset_workflow_unavailable';message=$_.Exception.Message;
+            recovery='Check the bound project and its UE 5.9 installation, then retry the same named asset action.'} | ConvertTo-Json -Compress
+        exit 1
+    }
     if ($Action -eq 'generate-cpp-database') {
         [ordered]@{status='failed';error='cpp_database_failed';message=$_.Exception.Message;
             recovery='Check the project-relative .cpp path, Editor target, selected UE installation and the UBT log if present.'} | ConvertTo-Json -Compress
@@ -160,4 +202,6 @@ try {
 } finally {
     if ($ownsOpenLock) { $openLock.ReleaseMutex() }
     if ($openLock) { $openLock.Dispose() }
+    if ($ownsProjectLock) { $projectLock.ReleaseMutex() }
+    if ($projectLock) { $projectLock.Dispose() }
 }

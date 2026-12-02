@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "scope": "Disposable dev9 configured project, qa3 candidate; real local MCP stdio schema sessions, no editor required.",
+  "baseSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+  "candidateSha256": "874ded2d02b3f0b1408c8e8c1ec93929bcb1111f541adc15d4c9eca3df490583",
+  "planChanges": 21,
+  "stableBuildSchema": true,
+  "schemaBefore": false,
+  "schemaAfter": true,
+  "schemaAfterRollback": false,
+  "schemaAfterReapply": true,
+  "schemas": {
+    "project.reimport_static_mesh": {
+      "required": [
+        "source_fbx",
+        "destination",
+        "map",
+        "actors"
+      ],
+      "types": {
+        "EngineRoot": "string",
+        "source_fbx": "string",
+        "destination": "string",
+        "map": "string",
+        "actors": "array",
+        "slot_mapping": "object"
+      }
+    },
+    "project.snapshot_asset_state": {
+      "required": [],
+      "types": {
+        "EngineRoot": "string",
+        "map": "string",
+        "assets": "array",
+        "actors": "array",
+        "include_lights": "boolean",
+        "find_mesh_instances": "boolean",
+        "animation_samples": "array"
+      }
+    }
+  },
+  "invalidRequestError": "invalid_asset_request",
+  "preserved": {
+    "clientConfigSha256": "171b23ef26c7ea4b14965af46bb3f9815a090c2b575c1cb46d9ea63c6c7d5764",
+    "mapSha256": "1337db14ec98f2500373f81fc45505167ec611116993e009124caa0258d7c924",
+    "extraFileSha256": "baa52078f9e67864cfe28e6b74eb9f2d522af6ff51f266de92b5449f2e5f6a6b"
+  },
+  "offlineUnitCoverage": [
+    "modified sidecar conflict",
+    "new sidecar conflict",
+    "update interruption and resume",
+    "rollback interruption and resume",
+    "plan does not resume pending",
+    "corrupt journal preserved",
+    "concurrent write conflict"
+  ]
+}

@@ -79,6 +79,9 @@ def check_release(directory):
                      "scripts/visuals.ps1", "offline/media-tools.lock.json", "offline/prepare-media-tools.ps1",
                      "docs/visual-evidence.md", "tools/ue_asset_request.py", "scripts/editor-workflow.ps1",
                      "tools/ue_mcp_workflows.py", "tools/ue_mcp_client.py", "tools/project_mcp_session.py",
+                     "tools/ue_asset_contract.py", "tools/ue_asset_process.py", "tools/mcp_runtime_upgrade.py",
+                     "skills/unreal-asset-reimport/scripts/animation_reimport.py",
+                     "skills/unreal-asset-reimport/scripts/static_mesh_reimport.py",
                      "tools/ue_mcp_capture.py", "docs/validation/agent-capture/README.md",
                      "docs/validation/agent-capture/video.mp4", "docs/validation/agent-capture/timeline.json",
                      "docs/validation/asset-visual-mcp/README.md", "docs/validation/asset-visual-mcp/reopened.png"):

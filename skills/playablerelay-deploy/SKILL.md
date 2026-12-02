@@ -22,3 +22,5 @@ description: 在 Windows 上用 PlayableRelay 新建或接入 Unreal 工程，�
 3. **编译与试玩。** 对选中工程依次运行 `doctor`、`build`、`play`。有缺项时使用 `install-toolchain` 并留给用户处理微软许可、系统授权或重启。选非默认关卡时传 `-Map /Game/路径/地图`。种子的无人值守验收用 `test`，保存报告及 PIE 截图。启动请求、成功编译和通过试玩分别报告。
 4. **存档与找回。** 读 `history` 找出用户所指的版本。保存前核对编辑器里手调的包已落盘；编辑器仍运行时可在 Save All 后传 `-EditorSaved`。用 `save -Files "<相对路径>" -Message "<用户能认出的改动>"` 保存相关工作。多项选择用 `-PathsFile "<UTF-8 JSON 数组文件>"`。只有实际验证过这版才传 `-Playtested`。用 `restore -Revision "<提交>" -Files "<相对路径>"` 恢复目标文件。若目标属性与要保留的值同在一个资产内，在副本打开旧版提取该属性，再应用到当前资产。整版恢复先确认范围再用 `-WholeProject`。每条版本命令均带 `-Project`。
 5. **更新。** 在新版包目录运行 `plan-update -Project "<工程>"`，查看将写入的文件。用 `update` 全部更新，或用 `-Capability deploy-skill`、`-Capability offline-tools` 选择能力。中断后重跑原命令；需要回到上个可用工具集时执行 `rollback`。离线解释器和包校验步骤见发布包的 `docs/offline.md`。
+
+已有受管 MCP 工程的运行时升级单独使用候选包的 `plan-mcp-runtime`、`update-mcp-runtime` 和 `rollback-mcp-runtime`，均带 `-Project "<工程.uproject>"`。确认计划，出现定制或第三方锁冲突时保留现场；更新或回滚后重连该工程的 UEEditorMCP stdio 会话，在新服务进程核对 schema，不关闭其他工程或用户的 Editor。[工程 API](../../docs/project-api.md)

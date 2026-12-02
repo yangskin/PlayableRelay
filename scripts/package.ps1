@@ -7,7 +7,9 @@ function Get-RelayCapabilityMap {
             ForEach-Object { "skills/unreal-$_/SKILL.md" })
         'asset-reimport' = @('skills/unreal-asset-reimport/.gitattributes', 'skills/unreal-asset-reimport/SKILL.md',
             'skills/unreal-asset-reimport/scripts/snapshot_assets.py',
-            'skills/unreal-asset-reimport/scripts/remap_imported_slots.py')
+            'skills/unreal-asset-reimport/scripts/remap_imported_slots.py',
+            'skills/unreal-asset-reimport/scripts/static_mesh_reimport.py',
+            'skills/unreal-asset-reimport/scripts/animation_reimport.py')
         'offline-tools' = @('offline/check_runtime.py', 'offline/check_editor.py',
             'offline/tool-python.lock.json', 'offline/editor-python.lock.json')
     }
@@ -66,6 +68,7 @@ function Test-RelayPackage {
         'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py', 'tools/ue_find_object.py',
         'tools/ue_package_playtest.py', 'tools/ue_list_editor_tools.py', 'tools/ue_playtest_prerequisites.ps1',
         'scripts/visuals.ps1','tools/ue_asset_request.py','tools/ue_mcp_workflows.py','tools/ue_mcp_client.py','tools/project_mcp_session.py','scripts/editor-workflow.ps1',
+        'tools/ue_asset_contract.py','tools/ue_asset_process.py','tools/ue_mcp_capture.py','tools/mcp_runtime_upgrade.py',
         'offline/prepare-media-tools.ps1','offline/media-tools.lock.json')
     foreach ($group in (Get-RelayCapabilityMap).Values) { $sources += $group }
     $seedList = Join-Path $PackageRoot 'seed-files.txt'
