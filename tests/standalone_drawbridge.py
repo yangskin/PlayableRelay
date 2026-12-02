@@ -34,11 +34,48 @@ def validate_skeletal_material_usage(content):
         )
 
 
+def measure_frame_pixels(program, **paths):
+    env = os.environ.copy()
+    env.update({key: str(path.resolve()) for key, path in paths.items()})
+    script = "$ErrorActionPreference='Stop'\nAdd-Type -AssemblyName System.Drawing\n" + program
+    encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    completed = subprocess.run(
+        [str(powershell), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+        capture_output=True, text=True, env=env, timeout=60,
+    )
+    if completed.returncode:
+        raise RuntimeError(f"Could not inspect screenshot pixels: {completed.stderr.strip()}")
+    return json.loads(completed.stdout)
+
+
+def analyze_startup_frame(image):
+    """Catch an empty scene even when the game HUD renders correctly."""
+    counts = measure_frame_pixels(r"""
+$bitmap = [Drawing.Bitmap]::new($env:RELAY_SCENE_FRAME)
+try {
+    if ($bitmap.Width -ne 1024 -or $bitmap.Height -ne 576) { throw 'Expected a 1024x576 startup screenshot.' }
+    $lit = 0; $count = 0
+    $colors = [Collections.Generic.HashSet[int]]::new()
+    for ($y=144; $y -lt 544; $y+=8) {
+        for ($x=4; $x -lt $bitmap.Width; $x+=8) {
+            $p = $bitmap.GetPixel($x,$y); $count++
+            if ([Math]::Max([int]$p.R,[Math]::Max([int]$p.G,[int]$p.B)) -ge 32) {
+                $lit++
+                [void]$colors.Add((($p.R -shr 5)*64) + (($p.G -shr 5)*8) + ($p.B -shr 5))
+            }
+        }
+    }
+    @{samples=$count; lit=$lit; colorBins=$colors.Count} | ConvertTo-Json -Compress
+} finally { $bitmap.Dispose() }
+""", RELAY_SCENE_FRAME=image)
+    counts["status"] = "passed" if counts["lit"] >= counts["samples"] * 0.05 and counts["colorBins"] >= 6 else "failed"
+    return counts
+
+
 def analyze_drawbridge_frames(open_image, crossed_image):
     """Sample the fixed replay camera's bridge deck, using Windows System.Drawing."""
     program = r"""
-$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Drawing
 $results = @()
 foreach ($item in @(@($env:RELAY_OPEN_FRAME,520,740),@($env:RELAY_CROSSED_FRAME,190,420))) {
     $bitmap = [Drawing.Bitmap]::new([string]$item[0])
@@ -56,18 +93,7 @@ foreach ($item in @(@($env:RELAY_OPEN_FRAME,520,740),@($env:RELAY_CROSSED_FRAME,
 }
 ConvertTo-Json -Compress -InputObject @($results)
 """
-    env = os.environ.copy()
-    env["RELAY_OPEN_FRAME"] = str(open_image.resolve())
-    env["RELAY_CROSSED_FRAME"] = str(crossed_image.resolve())
-    encoded = base64.b64encode(program.encode("utf-16le")).decode("ascii")
-    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    completed = subprocess.run(
-        [str(powershell), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-        capture_output=True, text=True, env=env, timeout=60,
-    )
-    if completed.returncode:
-        raise RuntimeError(f"Could not inspect bridge screenshots: {completed.stderr.strip()}")
-    metrics = json.loads(completed.stdout)
+    metrics = measure_frame_pixels(program, RELAY_OPEN_FRAME=open_image, RELAY_CROSSED_FRAME=crossed_image)
     if len(metrics) != 2:
         raise RuntimeError("Expected two bridge screenshot measurements.")
     return {
@@ -106,7 +132,9 @@ def run(args):
             raise ValueError("Replay requires a renderer for the checked screenshots.")
         cmd.extend(["-RelayBridgeReplay", f"-RelayBridgeEvidence={replay_dir}", "-benchmark", "-fps=30"])
     else:
-        cmd.extend(["-seconds=12", "-ExecCmds=Shot"])
+        # UE queues each DEFER for the following engine tick. The first WARP
+        # frame can contain only the HUD while the world starts rendering.
+        cmd.extend(["-seconds=24", "-ExecCmds=" + "DEFER " * 8 + "Shot"])
     start = time.monotonic()
     with subprocess.Popen(cmd, cwd=folder, creationflags=subprocess.CREATE_NO_WINDOW) as process:
         try:
@@ -131,7 +159,7 @@ def run(args):
         result["gameplay"] = {"status": "passed", "footOnDeck": True, "crossed": True}
         images = [records[0].parent / name for name in ("bridge-open.png", "crossed.png")]
     else:
-        images = list(user_dir.rglob("*.png"))
+        images = sorted(user_dir.glob("Saved/Screenshots/Windows/ScreenShot*.png"))
     if args.renderer != "null" and not images:
         raise RuntimeError("The game did not capture an actual rendered frame.")
     screenshots = {}
@@ -145,6 +173,11 @@ def run(args):
             screenshots[path.relative_to(target).as_posix()] = {
                 "width": width, "height": height, "sha256": file_digest(file, "sha256").hexdigest()}
     result["screenshots"] = screenshots
+    if not args.replay and args.renderer != "null":
+        result["scene"] = analyze_startup_frame(images[-1])
+        if result["scene"]["status"] != "passed":
+            result["status"] = "failed"
+            result["error"] = "Startup screenshot lacks visible world geometry below the HUD. Inspect the frame and game.log."
     if args.replay:
         result["visual"] = analyze_drawbridge_frames(images[0], images[1])
         if result["visual"]["status"] != "passed":
