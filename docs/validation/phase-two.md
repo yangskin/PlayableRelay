@@ -37,9 +37,13 @@ C++ Skill 通过同一服务的 `project.generate_cpp_database` 请求生成指�
 
 | dev9 交付物 | SHA-256 |
 | --- | --- |
-| `PlayableRelay-0.2.0.dev9.zip` | `2f5a5bb909bcc05f87fe8699c3a987e89e842de2c40f99a1ebc2313d78915377` |
-| `playablerelay-init-0.2.0.dev9.zip` | `f02decca23f7ec69e4e1875704d76fe62f73b2e744ab410946cb93596b59cfd7` |
-| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `9b6dedd0d87d2d93ee46c3a1799edbb827606ad1bc15bbbfa0a00c40bd0ca320` |
+| `PlayableRelay-0.2.0.dev9.zip` | `7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48` |
+| `playablerelay-init-0.2.0.dev9.zip` | `cdcde15210a62edb7264ac2e82ba712b2cf8bdfbcacd42eb57325016a018f6b0` |
+| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `796b40b6bbbf9f0a93b12520f930c5cc300862bb6ae2aa9353d8befd6374ad5f` |
+
+`2f5a5b` 候选在托管 Windows 与开发机分别构建，三份归档逐一同摘要。该候选通过环境、Git 历史与恢复、升级回滚、新工程 UE 5.9 Editor 编译和编译数据库验收。235 字符工程目录实测配置、Memory 跨进程读写、schema 及缺引擎错误；其视觉调用只测试了派发。[该候选包与环境记录](dev9-packaging-2f5a5b.json) · [云端归档对照](dev9-cloud-2f5a5b.json) · [Windows PR 回归](https://github.com/yangskin/PlayableRelay/actions/runs/46861962516)
+
+随后独立 Node 客户端实录 9 张原始引擎 PNG，FFmpeg 打开带 Windows 扩展路径的清单时丢失了相对帧目录，录像生成失败。`7405881f` 调整媒体进程使用的工作目录和帧路径。逐帧校验该失败现场并重新编码，得到 9 帧、960 × 516 的视频，最大时间误差为零。另在短路径和超过 275 字符的目录验证了实际编码、解码和时间戳。两个 runtime 逐文件比较，只有 `tools/ue_mcp_capture.py` 和它的清单摘要发生变化。
 
 ### dev8 历史基线
 

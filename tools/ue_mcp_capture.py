@@ -5,10 +5,13 @@ import base64
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 from uuid import uuid4
 
@@ -97,16 +100,17 @@ def save_png(result, destination, images):
     return {'file':destination.name,'sha256':sha256(data).hexdigest(),'width':width,'height':height}
 
 
-def media(command):
-    proc = subprocess.run(command,capture_output=True,timeout=120,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-    require(proc.returncode == 0,'media_decode_failed',proc.stderr[-1000:].decode(errors='replace'))
+def media(command, directory, error='media_decode_failed'):
+    proc = subprocess.run(command, cwd=directory, stdin=subprocess.DEVNULL, capture_output=True,
+                          timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    require(proc.returncode == 0,error,proc.stderr[-1000:].decode(errors='replace'))
     return proc.stdout
 
 
 def verify_video(opts, run, video, samples):
     info = json.loads(media([opts.ffprobe,'-v','error','-select_streams','v:0','-count_frames','-show_frames','-show_entries',
                              'stream=codec_name,width,height,nb_read_frames:frame=best_effort_timestamp_time:format=duration',
-                             '-of','json',str(video)]))
+                             '-of','json',video.name], video.parent))
     stream = info['streams'][0]
     frames = int(stream['nb_read_frames'])
     duration = float(info['format']['duration'])
@@ -115,8 +119,8 @@ def verify_video(opts, run, video, samples):
     require(pts and duration>=pts[-1],'video_incomplete','The container ends before the final viewport frame.')
     drift = max(abs(t-(frame['requestSeconds']-samples[0]['requestSeconds'])) for t,frame in zip(pts,samples))
     require(drift<=0.002,'video_timing_mismatch','Video timestamps differ from the sampled frame times.')
-    raw = media([opts.ffmpeg,'-v','error','-i',str(video),'-an','-vf','scale=64:36',
-                 '-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-'])
+    raw = media([opts.ffmpeg,'-v','error','-i',video.name,'-an','-vf','scale=64:36',
+                 '-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-'], video.parent)
     stride = 64*36*3
     require(frames>=3 and duration>0 and len(raw)==frames*stride,'video_incomplete','Invalid decoded frame count or duration.')
     # Exclude top/bottom HUD bands when checking visible scene content and pixel changes.
@@ -126,8 +130,9 @@ def verify_video(opts, run, video, samples):
     keys = []
     for name,i in [('first',0),('middle',frames//2),('last',frames-1)]:
         target = run/(name+'.png')
-        media([opts.ffmpeg,'-v','error','-i',str(video),'-vf',f'select=eq(n\\,{i})',
-               '-frames:v','1',str(target)])
+        png = media([opts.ffmpeg,'-v','error','-i',video.name,'-vf',f'select=eq(n\\,{i})',
+                     '-frames:v','1','-c:v','png','-f','image2pipe','-'], video.parent)
+        target.write_bytes(png)
         keys.append({'file':target.name,'frame':i,'sha256':sha256(target.read_bytes()).hexdigest()})
     return {'codec':stream['codec_name'],'width':stream['width'],'height':stream['height'],'frames':frames,
             'durationSeconds':duration,'maxFrameTimingErrorSeconds':round(drift,6),'changedSceneChannels':max(changes),
@@ -178,6 +183,29 @@ def check_expected_events(events, expected):
 
 
 def encode_frames(opts, run, frames):
+    for index, frame in enumerate(frames):
+        require(frame['file'] == f'frames/{index:05}.png', 'invalid_frame_sequence',
+                'The captured frame index must contain consecutive engine PNG names.')
+    # Win32 CreateProcess limits the child's working directory even when Python
+    # can access these files through extended paths.
+    if os.name == 'nt' and len(str(run)) >= 240:
+        with TemporaryDirectory(prefix='relay-video-') as temporary:
+            local = Path(temporary)
+            (local / 'frames').mkdir()
+            for frame in frames:
+                src, dest = run / frame['file'], local / frame['file']
+                try:
+                    os.link(src, dest)
+                except OSError:
+                    shutil.copyfile(src, dest)
+            result = encode_in_directory(opts, local, frames)
+            for name in ('frames.ffconcat', result['file'], *(key['file'] for key in result['keyframes'])):
+                shutil.copyfile(local / name, run / name)
+            return result
+    return encode_in_directory(opts, run, frames)
+
+
+def encode_in_directory(opts, run, frames):
     lines = ['ffconcat version 1.0']
     for index, frame in enumerate(frames):
         lines.extend([f"file '{frame['file']}'", 'option framerate 1000'])
@@ -187,9 +215,11 @@ def encode_frames(opts, run, frames):
     manifest = run/'frames.ffconcat'
     manifest.write_text('\n'.join(lines)+'\n', encoding='ascii')
     video = run/'video.mp4'
-    media([opts.ffmpeg,'-v','error','-f','concat','-safe','0','-i',str(manifest),
+    # Resolve the concat manifest and its relative frame names from the same directory.
+    # A Win32 extended path in -i is parsed as a URL by FFmpeg's concat demuxer.
+    media([opts.ffmpeg,'-v','error','-f','concat','-safe','0','-i',manifest.name,
            '-fps_mode','vfr','-enc_time_base','1/1000','-c:v','libx264','-bf','0','-crf','16','-pix_fmt','yuv420p',
-           '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-movflags','+faststart',str(video)])
+           '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-movflags','+faststart',video.name], run, 'media_encode_failed')
     result = verify_video(opts,run,video,frames)
     return {'file':video.name,'sha256':sha256(video.read_bytes()).hexdigest(),**result}
 
@@ -368,8 +398,12 @@ def main():
     except Exception as exc:
         while getattr(exc,'exceptions',None):
             exc=exc.exceptions[0]
-        record.update(error=getattr(exc,'code','capture_failed'),message=str(exc),
-                      recovery='Check the bound project, native capture schema, viewport, and matching run log. Retry into a fresh run.')
+        code = getattr(exc, 'code', 'capture_failed')
+        recovery = ('Inspect the captured PNGs, frames.json and the media diagnostic. Verify the pinned media '
+                    'tools, a writable local TEMP directory and available disk space before retrying.'
+                    if code in ('media_encode_failed', 'media_decode_failed') else
+                    'Check the bound project, native capture schema, viewport, and matching run log. Retry into a fresh run.')
+        record.update(error=code, message=str(exc), recovery=recovery)
     record['endedUtc']=utc()
     if run.is_dir():
         (run/'receipt.json').write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf-8')

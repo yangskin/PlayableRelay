@@ -17,18 +17,29 @@ $project = Join-Path $game 'RelaySeed.uproject'
 $steps = [ordered]@{}
 
 function Check($Condition,[string] $Message) { if (!$Condition) { throw $Message } }
-function Invoke-Editor([string] $ActionId, [hashtable] $Params) {
+function Invoke-Editor([string] $ActionId, [hashtable] $Params, [bool] $AllowFailure=$false) {
     $file=Join-Path $out ('mcp-'+[guid]::NewGuid().ToString('N')+'.json')
     [IO.File]::WriteAllText($file,(@{action_id=$ActionId;params=$Params} | ConvertTo-Json -Depth 6))
     $text = (& $relay editor-mcp -Project $project -Name ue_actions_run -ArgsFile $file) -join "`n"
     [IO.File]::WriteAllText(($file + '.response.json'), $text, [Text.UTF8Encoding]::new($false))
     $response = $text | ConvertFrom-Json
-    Check ($LASTEXITCODE -eq 0 -and $response.success) "UEEditorMCP $ActionId failed: $($response.error); inspect $file.response.json"
+    if (!$AllowFailure) { Check ($LASTEXITCODE -eq 0 -and $response.success) "UEEditorMCP $ActionId failed: $($response.error); inspect $file.response.json" }
     return $response
 }
 function Start-TestEditor {
-    $started=(Invoke-Editor 'project.open_editor' @{EngineRoot=$EngineRoot;Mode='offscreen'}).stdout | ConvertFrom-Json
-    Check ($started.status -eq 'started') 'Expected a new isolated editor process.'
+    $response=Invoke-Editor 'project.open_editor' @{EngineRoot=$EngineRoot;Mode='offscreen'} $true
+    $pendingPid = 0
+    if (!$response.success -and $response.error -eq 'editor_start_pending' -and $response.pid) {
+        $pendingPid = [int]$response.pid
+        $deadline = [DateTime]::UtcNow.AddMinutes(4)
+        do {
+            Start-Sleep -Seconds 10
+            $response=Invoke-Editor 'project.open_editor' @{EngineRoot=$EngineRoot;Mode='offscreen'} $true
+        } while (!$response.success -and $response.error -eq 'editor_start_pending' -and [int]$response.pid -eq $pendingPid -and [DateTime]::UtcNow -lt $deadline)
+    }
+    Check $response.success "Editor startup failed or remains pending: $($response.error). Review its saved host receipt and logs."
+    $started=$response.stdout | ConvertFrom-Json
+    Check ($started.status -eq 'started' -or ($pendingPid -and $started.status -eq 'reused' -and [int]$started.pid -eq $pendingPid)) 'Expected a new isolated editor process or the same pending process.'
     $identity=Invoke-Editor 'editor.get_project_identity' @{}
     Check ($identity.pid -eq $started.pid) 'MCP is bound to a different process.'
     return $started.pid
