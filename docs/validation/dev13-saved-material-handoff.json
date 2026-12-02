@@ -1,0 +1,20 @@
+{
+  "task": "drawbridge-animation-acceptance",
+  "memoryKey": "RelaySop8cb22e9e0ad93922e72b73fedc879b4876d4623c78ef894c3dc4014d0e9757bc",
+  "client": "Fresh project-bound CLI process",
+  "source": "Native project Memory plus original receipt verified by digest",
+  "action": "project.snapshot_asset_state",
+  "run": "a7e2fa4683944bbe9354e63df8cf0648",
+  "asset": "/Game/Bridge/Art/SK_Deck",
+  "materials": [
+    "/Game/Bridge/Art/M_DeckWood",
+    "/Game/Bridge/Art/M_DeckIron"
+  ],
+  "unchangedPackages": {
+    "Bridge/Art/SK_Deck.uasset": "2620f288883dbaa572d89aeb7584584a6cab402a01635c7f8eac68faea0c9057",
+    "Bridge/Art/SK_Deck_Skeleton.uasset": "2d9ad5dc86e17e3946f3673987d819f5ce6df5a657bc4c3f6eef27e2416a51e5",
+    "Maps/RelayStart.umap": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c"
+  },
+  "receiptSha256": "90ad2a2dabbf1d60a37c0456fdaf4418bda54c108ed9651c758c0fcb6738e255",
+  "status": "matched"
+}

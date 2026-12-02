@@ -76,4 +76,8 @@ $install = Join-Path $skillDirectory 'scripts/Install-RelayWorkBuddyProjectSkill
 
 脚本只安装 `playablerelay-init`，先核验 ZIP 摘要、结构和内部发布包，再在同一工作区卷内原子放置。相同内容重跑返回 `reused`；已有不同文件或本地修改返回 `conflict`、退出码 2，保留原文件。错误返回 JSON 的 `errorCode` 和 `recovery`。腾讯文档定义项目 Skill 位于 [`.codebuddy/skills/`](https://cloud.tencent.com/document/product/1831/137016)，每项包含 `SKILL.md`。
 
+在新任务的技能选择器查找并调用项目 Skill。若选择器未列出且已核验项目文件，可在对话中引用 `.codebuddy/skills/playablerelay-init/SKILL.md` 继续计划和部署，记录实际调用方式。输入框里的 `/` 用于命令补全。[WorkBuddy 任务栏](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Task-Bar)
+
+跨客户端交接时，第一客户端把本次工程、实际 UE 运行 ID、测试名、参数来源和读值写入 `project_shared` 的任务记录。第二客户端只接收工程与任务名，从该工程 Memory 读取原记录，按其中的选择条件重新读取实例。交互编辑器可用时，直接使用 `project.record_actor_properties` 和 `project.compare_actor_properties`。若监听端口属于另一工程，用目标工程自己的 `project.test` 另行取得测试报告，以不同运行 ID、地图身份、实测字段和关卡摘要比对。重验已保存值时，在重开后读回。两次报告都应保留。
+
 `installed` 或 `reused` 只证明本地文件已就位；输出的 `clientDiscovery=not-verified` 和 `playtest=not-verified` 表明不能据此声称 WorkBuddy 已发现 Skill 或游戏已完成。已有工程工作区也可安装，安装过程保留现有工程和用户文件；创建新游戏时仍按 `plan-project` 确认适合的新工程目录。打开目标工作区后，通过该客户端实际发现和调用 Skill，再以项目 API 和真实测试证据分别验收。尚无该客户端或远端证据时明确报告缺口。

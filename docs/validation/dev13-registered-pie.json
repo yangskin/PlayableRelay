@@ -1,6 +1,15 @@
 {
   "version": "0.2.0.dev13",
   "runtime": "2091f47e47474d326567bdfdf4cc1ad9766b93bba9ceef7fb371592b28852308",
+  "initSkill": "ab9867379960553747ce4fa8556eae1c00bb9d0b43a0930c2ff3d139a35f68b1",
+  "operationsSkill": "ca51556639061e5c23f63ee1d785da00115093b0cb5d5b85bdef2d9852637ad3",
+  "localRegression": {
+    "builds": "Two builds in different directories produced identical runtime, init Skill and operations Skill archives.",
+    "registeredPlaytest": "Drawbridge, snake and default registered projects selected the expected test.",
+    "projectWorkflow": "Schema, actor handoff, editor host short and long workflow, saved assets, runtime upgrades, static mesh, animation and PS5.1 editor workflow contracts passed.",
+    "taskHandoff": "tests/handoff.ps1 passed with the final runtime ZIP in a pair of new local Git workspaces.",
+    "incidentClassifier": "Five Windows PowerShell 5.1 inputs covered editor_port_in_use, English and Chinese missing-reader messages and two negative cases. Two failed-deployment exports retained the correct category."
+  },
   "action": "project.test",
   "registration": "Controlled drawbridge example registration in the local isolated compiled project",
   "test": "PlayableRelay.Drawbridge.Play",

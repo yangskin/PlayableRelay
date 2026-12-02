@@ -5,7 +5,7 @@
 | 项目 | 已取得的证据 | 待补证据 |
 | --- | --- | --- |
 | B01 中文定位与共用规则 | 已按本轮范围验收。吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。dev8 实测中文名称命中 1 个实例、重名时返回 2 个候选、缺失时返回 0 个，再按实例路径唯一定位，测试后工程干净。[查询与恢复实测](dev8-editor.json) | 产品需求 2.9 保留按文档名称在编辑器中找到对象的能力。新人亲自操作的试用延后。 |
-| B02 工具与任务记忆 | 远端 WorkBuddy 默认模型完成过新建方块工程。本机吊桥工程在没有 Hub 的情况下运行完整 Lisp SOP，另一进程从原生 Memory MCP 读回三个步骤及证据摘要。本机独立进程记录并核对了吊桥的三个时机参数，最终候选包又在新建种子工程读回两项参数。[吊桥 SOP 记录](drawbridge/sop-v2.json) · [工程参数交接实测](dev11-actor-handoff.json)。dev12 由 Python 客户端通过工程 MCP 记录，独立 Node 客户端仅凭任务名复核通过，关卡摘要一致。[跨客户端实测](dev12-mcp-handoff.json) | 在远端 WorkBuddy 用本轮 Skill 接续吊桥工程，并核对创作者确认的参数。 |
+| B02 工具与任务记忆 | 已通过。远端 WorkBuddy 默认 Hy4 flash 从项目 Skill 建起吊桥工程，运行真实 PIE 并写入原生项目 Memory。远端 Codex 凭工程与任务名重新运行 PIE，预警 0.9 秒、通行 3 秒、桥面行程 0.6 秒均匹配，两次各成功 1 项、失败 0 项。本机另在独立客户端复核了已保存的木、铁材质和地图，并验证示例 Lisp SOP 的步骤及证据可在无 Hub 时读回。[远端交接](dev12-workbuddy.json) · [手调材质](dev13-saved-material-handoff.json) · [Lisp SOP](drawbridge/sop-v2.json) | 远端 dev12 试玩使用了工作区兼容处理，参数取自示例关卡。本机已验证包内修复和交互编辑器的原生命名动作。[修正包 PIE](dev13-registered-pie.json) · [交互编辑器交接](dev12-mcp-handoff.json) |
 | B03 两种机关时机 | 离线浏览器中的真实输入覆盖了 A 的失败和成功、B 的成功。已保存参数、操作事件、可复用模型和所选 B。另一位 Agent 在 UE 5.9 复现了 B 的过桥流程，同时验证了 A 的时机。[原型](../../examples/drawbridge/Prototype/index.html) · [UE 复现](drawbridge/skeletal-play.json) | 已验证计划中的演示和复现。当前 B 是自动比较的选择。 |
 | B04 稳定机关与原生扩展 | Epic 原生 UE MCP 列出 106 个工具集，其中 26 个 Editor、Blueprint 和自动化工具集已取得描述。UBT 编译数据库与 clangd 定位到 UE 5.9 的 `PrimitiveComponent.h` 第 2034 行。dev8 种子经独立恢复后再次编译并进入 PIE。吊桥的原生触发、脚下碰撞和实例参数另有工程内复放证据。[工具清单](drawbridge/native-mcp.json) · [吊桥复放](drawbridge/skeletal-play.json) | 编译日志仍有 `InputKey` 弃用警告。 |
 | B05 可见状态与逻辑 | 同一次 PIE 用相同输入先走过不可见但仍有碰撞的桥，再走过恢复可见的桥。脚下射线命中桥面。独立包另发现木、铁材质缺少骨骼网格使用标志，已保存修正并重新烘焙。开桥与到岸两张画面分别检查木色区域和玩法断言。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [独立包实测](drawbridge/standalone-v2/README.md) | 修正后的同一 ZIP 首次运行两张图的桥面仍近黑，随后默认设置下多次呈现木色。首次差异的原因尚未确定。 |
@@ -99,7 +99,16 @@ WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-i
 
 点击前、后两张实际视口图均为 1280×722，SHA-256 分别为 `8d49df9854bbc4476e8672852edbe6c828ca4947d47b9d7b090e79bcb2a57009` 和 `2db4e81de45784d9ca56ef5c2e1083f323453f69e04ccd69c52864ddafcc1a4b`。运行库版本警告、首次防火墙提示和 UE 5.9 的编译签名问题见远端台账。此前的 3D 贪吃蛇已在两台机器独立创建和试玩。[远端故障记录](../../skills/playablerelay-remote-deploy/references/remote-incidents.md) · [贪吃蛇双机验收](ue59-snake.md)
 
-远端已核验 dev8 收件。2026-12-03 继续测试 dev12 时，远端访问私有构建制品返回 404。发送端提供该制品的限时只读地址，接收端核对了 9,256,939 字节归档和三个组件的 SHA-256。远端新建了独立测试工作区，新会话显示默认模型 Hy4 flash。WorkBuddy 已显示该工作区的“选择打开方式”，提示正常打开可能执行项目配置。项目级 Skill 的原生发现、实际调用和吊桥工程交接待验。[远端收件记录](dev12-workbuddy.json)
+2026-12-03，远端访问私有构建制品时收到 404。发送端提供限时只读地址，接收端核对了 9,256,939 字节归档和三个组件的 SHA-256。远端 WorkBuddy 正常打开 dev12 测试工作区，默认模型 Hy4 flash 读取项目内的 `.codebuddy/skills/playablerelay-init/SKILL.md`，得到吊桥工程计划并编译通过。WorkBuddy 将只读观测结果写入任务 `drawbridge-observe-timing`，远端 Codex 从工程 Memory 读回基线后独立进入 PIE 并复核三项参数。新任务里从“更多操作 → 技能”搜索 `playablerelay`，5.11.3 显示“未找到技能”。[远端收件及执行记录](dev12-workbuddy.json)
+
+### 在另一个工程占用编辑器端口时验收吊桥
+
+1. `provision-project` 停在 `editor-mcp` 时，先保留返回的阶段结果。通过 `project.open_editor` 和工程身份检查确认监听者。远端 55558 的使用者是上一次方块测试的编辑器，该旧插件只接受 `force` 参数，无法校验关闭请求的目标 PID。保留原项目的端口与配置。[动作与错误码](../project-api.md)
+2. 对需要验证玩法的新工程，使用它自己的 UEEditorMCP 调用 `project.test`，保留本次运行 ID 和报告目录。在报告中核对完整测试名 `PlayableRelay.Drawbridge.Play`、成功与失败数及过桥断言。独立运行自动化时，先前工程的监听端口可以保持占用。
+3. 已登记的 dev12 工程在启动 UE 前可能报 `Read-RelayJson` 缺失。dev13 修正了独立 MCP 宿主读取工程登记文件时的依赖。本机从修正版 ZIP 运行上述动作，真实吊桥 PIE 通过 1 项、失败 0 项，两次地图摘要一致。[修正版实测](dev13-registered-pie.json) · [引擎截图](drawbridge/dev13-registered-pie.png)
+4. 交给下一客户端时只提供工程和任务名。正常连接到目标编辑器后，第一客户端用 `project.record_actor_properties` 保存实例字段，第二客户端用 `project.compare_actor_properties` 从工程 Memory 取回基线并重新读取实例。若改由独立 PIE 观测，记录两次不同的运行 ID、关卡、实例及属性，在结果中注明取值途径。每次核对原地图摘要。[已验证的 MCP 参数交接](dev12-mcp-handoff.json)
+
+本机另用创作工程副本验证了手调资产。复核客户端只凭任务名从原生 Memory 取回两项材质绑定及原始收据，重新用 UE 5.9 读取骨骼网格，木、铁两槽逐项匹配，网格、骨架和地图的摘要均保持一致。作为反例，旧种子的一次属性写入曾返回 `crash_prevented`。重新打开后，`DirectionalLight_0.NetPriority` 实际为 1，Memory 中为 4.25，比较动作返回 `actor_properties_changed` 并保留原基线。持久化验收应以重开后读回的值为准。[手调材质实测](dev13-saved-material-handoff.json) · [属性差异实测](dev11-actor-handoff.json)
 
 ## 本地任务记忆与服务端任务同步
 

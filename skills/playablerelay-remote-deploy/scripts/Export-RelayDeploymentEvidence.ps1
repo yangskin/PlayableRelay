@@ -110,7 +110,7 @@ try {
     if ($IncidentReport) {
         $incidentData = Read-InputReport $IncidentReport 'incident_report'
         if ($incidentData) {
-            $category = Known $incidentData.category @('netfxsdk-missing','vs-installer-exit-87','powershell-get-filehash-module','engine-required','archive-hash-mismatch','unknown','no-incident')
+            $category = Known $incidentData.category @('netfxsdk-missing','vs-installer-exit-87','powershell-get-filehash-module','engine-required','archive-hash-mismatch','editor-port-in-use','playtest-registration-reader-missing','unknown','no-incident')
             $summary.incident = [ordered]@{ status = (Known $incidentData.status $statesAllowed); stage = (Known $incidentData.stage $stagesAllowed); diagnosticCategory = $category; details = 'retained on source machine' }
         }
     }

@@ -16,11 +16,88 @@
     "recovery": "The authorized sender supplied a short-lived read-only URL for this artifact. The receiver verified the outer archive and all three component digests."
   },
   "workBuddy": {
+    "version": "5.11.3",
     "defaultModel": "Hy4 flash",
     "workspace": "Independent dev12 test workspace",
-    "lastObservedDialog": "选择打开方式",
-    "nativeSkillDiscovery": "pending",
-    "defaultModelHandoff": "pending",
-    "pie": "pending"
+    "workspaceMode": "normal",
+    "skillPath": ".codebuddy/skills/playablerelay-init/SKILL.md",
+    "skillInvocation": "The default-model task used the project skill path and obtained a drawbridge plan. The slash menu showed no skill candidate.",
+    "plan": "planned",
+    "editorBuild": "passed",
+    "interactiveEditor": {
+      "provisionStage": "editor-mcp",
+      "error": "editor_port_in_use",
+      "port": 55558,
+      "owner": "Existing UE 5.9 test editor for the earlier cube project",
+      "legacyPluginRevision": "12f8327f3fb9efc54ab99758f80febd055ae4069",
+      "legacyShutdownSchema": "force only; no expected_pid or project identity action",
+      "provisionReady": false,
+      "temporaryPortChange": "Attempting port 55559 caused package verification to fail. The checked scripts were restored to their original manifest hashes.",
+      "originalCubePid": 17276,
+      "reopenedCubePid": 13640,
+      "action": "The earlier cube editor was closed and subsequently reopened on 55558. The drawbridge project ran its own isolated automation using its project-bound MCP."
+    },
+    "nativeSkillDiscovery": {
+      "status": "not-listed",
+      "surface": "New task, workspace group, More actions > Skills",
+      "query": "playablerelay",
+      "visibleResult": "未找到技能",
+      "invokedViaPicker": false
+    },
+    "defaultModelHandoff": "matched",
+    "pie": {
+      "engine": "5.9.0",
+      "test": "PlayableRelay.Drawbridge.Play",
+      "action": "project.test",
+      "workspaceCompatibility": "The original dev12 standalone host could not find Read-RelayJson for a registered project. WorkBuddy ran the original version with a workspace compatibility module. The packaged fix is tested separately in dev13.",
+      "observation": "Read-only Info emitted by the game's test from the bridge instance during PIE. Original movement, crossing and retry assertions remained active.",
+      "firstClient": "WorkBuddy default Hy4 flash",
+      "firstRun": "3a7517b7fd024dda8903ccab91d98557",
+      "firstPassed": 1,
+      "firstFailed": 0,
+      "firstReport": "Saved/PlayableRelay/Reports/3a7517b7fd024dda8903ccab91d98557/index.json",
+      "firstReportSha256": "b6b8547ab9253b3cf5b0350b4cbc1bb52ea6cf0a6f6d242030d34ffdd33bd355",
+      "firstPngSha256": "0ebb76120d9be47c12eb3ed55020e7721ec9ca39257fcd8d8f2c1e3f763b9b0d",
+      "map": "/Game/Maps/RelayStart",
+      "instanceClass": "/Game/Bridge/BP_Drawbridge",
+      "readOnlyTestInstrumentation": "Source/RelaySeed/Private/DrawbridgePlayTest.cpp",
+      "gameHeadReportedByWorkBuddy": "7d70e0287b956fb2138566e03a04e66eef215c48"
+    },
+    "handoff": {
+      "task": "drawbridge-observe-timing",
+      "memoryRecord": "mem_20261202_180039_0610a0c8239c4372a615db9e85074d1a",
+      "scope": "project_shared",
+      "secondClient": "Remote Codex independent stdio MCP process",
+      "input": "Project and task name. The comparison read the recorded values from native Memory.",
+      "secondRun": "9aad60e96c904e9ab70fd95b302c2d5c",
+      "secondPassed": 1,
+      "secondFailed": 0,
+      "secondReport": "Saved/PlayableRelay/Reports/9aad60e96c904e9ab70fd95b302c2d5c/index.json",
+      "secondReportSha256": "2a1d3231270b204261097b5f5482ff3aeb8960fb5f49018e325ce767b3a10cd2",
+      "secondPngSha256": "6007c3e3ee447619b3359093f41e1256afb731fb910c881942d4fb3296b2eec0",
+      "seconds": {
+        "WarningB": {"memory": 0.9, "observed": 0.9},
+        "OpenB": {"memory": 3.0, "observed": 3.0},
+        "TravelSeconds": {"memory": 0.6, "observed": 0.6}
+      },
+      "parameterSource": "Saved sample project's authored B timing profile; both clients read the values during new PIE runs."
+    },
+    "workBuddySubtask": {
+      "run": "864ec6f79494423b820d1a5b591c8912",
+      "passed": 1,
+      "failed": 0,
+      "reportSha256": "a3600cb7c6884024426f4a6f3534f29ddf838447d36cfa67a08d3ce322b4af76",
+      "pngSha256": "f6d7c9ff4bd2f056b6554668f55a4d28db8eb34ad3ce99cb68d23c549ff700af"
+    },
+    "screenshots": {"file": "PIE.png", "width": 1280, "height": 688},
+    "mapIntegrity": {
+      "sha256After": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c",
+      "baseline": "Git HEAD LFS pointer, 20625 bytes, same SHA-256. No separate pre-run filesystem measurement."
+    },
+    "remoteWorkspaceEvidence": [
+      "B02-cross-client-receipt.json",
+      "observation-and-crossrun-report.json",
+      "codex-independent-comparison.json"
+    ]
   }
 }

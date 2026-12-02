@@ -94,7 +94,13 @@ try {
     } else {
         $candidate = $text
         if ($null -ne $sessionLog) { $candidate += "`n" + $sessionLog }
-        if ($stage -eq 'build' -and $null -ne $buildLog -and $buildLog -match '(?i)Could not find NetFxSDK install dir; this will prevent SwarmInterface from installing') {
+        if ($stage -eq 'editor-mcp' -and ($report.errorCode -ceq 'editor_port_in_use' -or $candidate -match '\beditor_port_in_use\b')) {
+            $result.category='editor-port-in-use'; $result.signatures=@('editor_port_in_use')
+            $result.recovery='Check the bound editor identity. For independent gameplay verification, call project.test from the target project and retain its new run ID.'
+        } elseif ($stage -eq 'playtest' -and $candidate -match '(?is)\bRead-RelayJson\b.{0,180}(?:not recognized|not recognised|CommandNotFoundException)|(?:CommandNotFoundException|\u65e0\u6cd5\u5c06).{0,180}\bRead-RelayJson\b') {
+            $result.category='playtest-registration-reader-missing'; $result.signatures=@('missing-read-relayjson')
+            $result.recovery='Verify the runtime version. Install the corrected project runtime from dev13 or a verified successor, then repeat project.test and check the new report.'
+        } elseif ($stage -eq 'build' -and $null -ne $buildLog -and $buildLog -match '(?i)Could not find NetFxSDK install dir; this will prevent SwarmInterface from installing') {
             $result.category='netfxsdk-missing'; $result.signatures=@('ubt-netfxsdk-install-dir-missing')
         } elseif ($stage -eq 'build' -and $text -match '(?i)Could not find NetFxSDK install dir; this will prevent SwarmInterface from installing') {
             $result.category='netfxsdk-missing'; $result.signatures=@('report-netfxsdk-install-dir-missing')

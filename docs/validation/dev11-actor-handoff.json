@@ -79,5 +79,17 @@
     ],
     "closedWithForce": false
   },
-  "scope": "The setter reported failure despite changing the in-memory value on the disposable seed. The readbacks precede save. Creator confirmation and remote WorkBuddy handoff remain open."
+  "afterReopeningSeed": {
+    "engine": "5.9.0-60738873",
+    "map": "/Game/Maps/RelayStart",
+    "task": "seed-handoff-9f0f2dff",
+    "status": "changed",
+    "errorCode": "actor_properties_changed",
+    "property": "DirectionalLight_0.NetPriority",
+    "expected": 4.25,
+    "actual": 1,
+    "mapSha256BeforeAndAfterComparison": "46a7a1ece2a35637b861a3440cd3ac05aad6e127365a6d11600adf2f8fe8574b",
+    "requestedShutdownWithForce": false
+  },
+  "scope": "The failed setter changed the in-memory value on the disposable seed. Reopening the saved project in a fresh editor exposed the difference. The comparison returned the expected and actual values without changing the map."
 }
