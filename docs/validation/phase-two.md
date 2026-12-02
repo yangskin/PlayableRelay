@@ -12,9 +12,21 @@
 | B06 三种素材入口 | 占位、已有素材、中文描述和本地参考图均有实测。通过项目 MCP 在同一已保存地图原位更换 V1（240 个三角面）和 V2（288 个三角面），按导入槽名保留手调材质和组件覆盖。重开后核对了位置、碰撞与引用。两次以相同相机截取的真实关卡视口可见灰色桥面和棕色横档，V2 横档更多。错误槽映射触发恢复，地图与网格 SHA-256 均与备份相同。[视口与槽位](drawbridge/mcp-reimport/result.json) · [重导与恢复](dev10-static-reimport.json) · [历史固定相机对照](drawbridge/reimport-slots/README.md) | 此次验证普通地图、复杂碰撞及零个简单碰撞形状。带外部 Actor 包或已有简单碰撞形状的网格，会在写入前收到对应错误码。 |
 | B07 可编辑动作 | 在带木、铁材质的吊桥副本上，通过工程 MCP 原位重导 `AN_Deck`。重开后 `Hinge` 在 0.5 秒的旋转改变，两项材质绑定以及网格、骨架、地图的文件摘要保持一致。另在真实 PIE 验证过碰撞随桥面转动、Pawn 走过桥面和 R 重试。[动作重导与材质](dev10-animation-mcp.json) · [玩法证据](drawbridge/skeletal-play.json) | 两次实测分别覆盖重导和玩法。独立包的结果见 B08。 |
 | B08 独立试玩与 Agent 视觉验收 | 已通过。保留了 v1、v2 两版独立游戏，v2 实测角色走过桥面到达右岸。另在 PIE 中取得 41 帧带输入的录像和同轮 4 条日志。两个独立客户端各自通过同一 UEEditorMCP 取得截图和录像，FBX 实测覆盖导入、渲染和重开后自定义缩略图读回。[v2 试玩](drawbridge/standalone-v2/README.md) · [视频与日志](agent-capture/README.md) · [资产证据](asset-visual-mcp/README.md) · [跨客户端](dev9-independent-stdio.json) | 无编辑器云端 Windows 的 v1 在 D3D11 软件渲染时显示完整场景，在 D3D12 软件渲染时仅显示 HUD。远端 WorkBuddy 的新版接续另列 B02。[v1 云端画面](drawbridge/standalone-v1/clean-windows-d3d11.png) |
-| B09 能力提取 | 材质覆盖恢复按导入槽名匹配，已随 dev8 提供给新工程。独立空白工程重开后读回碰撞及材质槽。dev5 和 dev6 分别向 dev8 更新、回滚并重新应用，工程地图及自定义 Skill 文件的摘要保持一致。[第二工程复查](../../examples/drawbridge/Art/ue-snapshot-second-project.json) · [槽位方法](drawbridge/reimport-slots/README.md) | dev8 为私有验收候选包。 |
+| B09 能力提取 | dev10 提供可按项更新的资产重导 Skill，以及可迁移和回滚的工程 MCP 运行时。由 dev9 建立的独立种子工程已通过命名动作导入骨骼网格和动画，再原位重导演示动作。错误骨骼返回 `bone_not_found` 并恢复原资产。单独的旧工程实测仅更新重导能力，回滚后再应用，地图和用户自己的材质 Skill 均保持原摘要。[运行时升级](dev10-runtime-upgrade.json) · [按项更新和资产实测](dev10-packaging.json) · [静态网格复查](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 235 字符的工程目录已验证旧工程运行时迁移。真实引擎资产操作和 PIE 使用带空格的普通长度工程路径。 |
 
 ## 本轮候选包和试玩版本
+
+### dev10 旧工程和保存资产
+
+私有预发布 `v0.2.0.dev10` 固定在提交 `dc5ac11`。三个 ZIP 在两次本机构建和托管 Windows 构建之间逐一同摘要。发布后重新下载了三个 ZIP 及各自的校验文件，六个附件均与本机字节匹配。推送与 PR 的 Windows 回归都已通过。[版本与附件](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev10) · [归档核对](dev10-cloud-archives.json) · [工程 PIE 截图](dev10-upgrade-pie.png)
+
+从已配置的 dev9 工程升级后，新启动的 UEEditorMCP 客户端可以发现静态网格重导与资产快照。回滚后旧版接口恢复，再次升级可重新调用新动作。不同阶段都先读取既有的 `project.build`，再检查新增动作的参数类型。错误请求实际到达处理程序并返回 `invalid_asset_request`。短路径和 235 字符路径均保留了地图、客户端配置和运行时中额外的创作者文件。[旧工程迁移实测](dev10-runtime-upgrade.json)
+
+托管 Windows 首轮运行发现了一个本机普通路径未触发的问题。同一个已登记的 MCP 启动器可以通过不同的 Windows 路径访问。旧检查直接比较路径文本，把正确的工程判断为配置冲突。在本机通过目录联接复现后，迁移工具改用已存在文件的身份核对工程描述文件与启动器。回归同时检查了指向同一文件的另一个名字、内容相同的另一份文件，以及缺失或相对的路径。[首次 Windows 运行](https://github.com/yangskin/PlayableRelay/actions/runs/46881900546)
+
+在吊桥副本的动作重导后，本地 Memory MCP 写入了三次资产操作的收据路径与摘要、两项材质绑定、网格、骨架和地图的摘要。另一客户端进程从同一任务读回记录，并与实际文件逐项核对。[动画和记忆交接](dev10-animation-mcp.json)
+
+在名为 `Creator Game` 的旧工程上首次执行资产快照时，编辑器报告缺少游戏模块。通过工程 MCP 编译 Editor 目标后，再次执行发现带空格的脚本路径被 UE 当作含转义字符的字符串。资产后端改用正斜杠传递脚本和日志参数。用 `9d161d0b` 的运行时升级同一工程后，`project.snapshot_asset_state` 在保存的关卡中读到强度为 10 的定向光；随后 `project.test` 实际进入 PIE，1 项成功、0 项失败，取得 1280 × 688 的引擎截图。[部署包和引擎收据](dev10-packaging.json)
 
 ### UEEditorMCP 5.9 专用分支
 

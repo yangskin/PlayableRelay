@@ -43,6 +43,10 @@ def invoke(action, values):
 def hashes():
     return {name: hashlib.sha256((args.project.parent / 'Content' / name).read_bytes()).hexdigest() for name in files}
 
+def animation_digest():
+    path = args.project.parent / 'Content/Bridge/Art/AN_Deck.uasset'
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
 def snapshot():
     return invoke('snapshot_asset_state', {'map':map_path, 'assets':[mesh, skeleton, animation],
                   'animation_samples':[{'asset':animation, 'bone':'Hinge', 'time':0.5}]})
@@ -65,7 +69,7 @@ try:
     after_anim = next(item for item in after['assets'] if item['requested'] == animation)
     assert before_anim['skeleton'].split('.')[0] == after_anim['skeleton'].split('.')[0] == skeleton
     assert max(abs(a-b) for a,b in zip(before_anim['samples'][0]['rotation'], after_anim['samples'][0]['rotation'])) > 0.03
-    result = {'status':'passed', 'baseline_hashes':baseline, 'records':records}
+    result = {'status':'passed', 'baseline_hashes':baseline, 'post_animation_sha256':animation_digest(), 'records':records}
 except Exception as exc:
     result = {'status':'failed', 'error':str(exc), 'records':records}
 args.report.parent.mkdir(parents=True, exist_ok=True)

@@ -69,7 +69,11 @@
     "provider": "project-memory-mcp",
     "task": "drawbridge-animation-acceptance",
     "record_key": "RelaySop8cb22e9e0ad93922e72b73fedc879b4876d4623c78ef894c3dc4014d0e9757bc",
-    "run_ids_in_order": ["560aca0695384ab5a1cb82918b046a81", "8568935f0bf64b048fee74fe52fada2a", "d2ced3b830c542b6b766e1a6dad17e70"],
+    "run_ids_in_order": [
+      "560aca0695384ab5a1cb82918b046a81",
+      "8568935f0bf64b048fee74fe52fada2a",
+      "d2ced3b830c542b6b766e1a6dad17e70"
+    ],
     "verified": "Wrote the three reverse-run receipt paths and hashes, both material names, and the three preserved package hashes to local task memory. An independent client process read the record back and compared it with the on-disk evidence.",
     "remote_task_sync": "not used"
   },
@@ -215,5 +219,220 @@
         "/Game/Bridge/Art/M_DeckIron"
       ]
     }
+  },
+  "c75_smoke": {
+    "status": "passed",
+    "runtime_sha256": "c75c4085d680b64930be016ce2026b3ba81c97eb2696461c8f617331ea565eaa",
+    "actions": [
+      "project.snapshot_asset_state",
+      "project.reimport_animation",
+      "project.snapshot_asset_state"
+    ],
+    "before": {
+      "requested": "/Game/Bridge/Art/AN_Deck",
+      "path": "/Game/Bridge/Art/AN_Deck.AN_Deck",
+      "class": "AnimSequence",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton.SK_Deck_Skeleton",
+      "length_seconds": 2.4583332538604736,
+      "samples": [
+        {
+          "bone": "Hinge",
+          "time": 0.5,
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -1.9263878817618364e-24,
+            -0.14555376104522075,
+            -1.3093942054805441e-23,
+            0.9893503437334982
+          ]
+        }
+      ]
+    },
+    "reimport": {
+      "status": "passed",
+      "operation": "reimport_animation",
+      "run_id": "ddb9db9df571499dbfc4174a2803f8b7",
+      "asset": "/Game/Bridge/Art/AN_Deck",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton",
+      "skeletal_mesh": "/Game/Bridge/Art/SK_Deck",
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron"
+      ],
+      "length_seconds": 2.4583332538604736,
+      "sample": {
+        "bone": "Hinge",
+        "time": 0.5,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          -2.5614081660579726e-24,
+          -0.1935345397837029,
+          -1.298466314589843e-23,
+          0.9810934623728313
+        ]
+      }
+    },
+    "after": {
+      "requested": "/Game/Bridge/Art/AN_Deck",
+      "path": "/Game/Bridge/Art/AN_Deck.AN_Deck",
+      "class": "AnimSequence",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton.SK_Deck_Skeleton",
+      "length_seconds": 2.4583332538604736,
+      "samples": [
+        {
+          "bone": "Hinge",
+          "time": 0.5,
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -2.5614081660579726e-24,
+            -0.1935345397837029,
+            -1.298466314589843e-23,
+            0.9810934623728313
+          ]
+        }
+      ]
+    },
+    "unchanged_package_sha256": {
+      "Bridge/Art/SK_Deck.uasset": "2620f288883dbaa572d89aeb7584584a6cab402a01635c7f8eac68faea0c9057",
+      "Bridge/Art/SK_Deck_Skeleton.uasset": "2d9ad5dc86e17e3946f3673987d819f5ce6df5a657bc4c3f6eef27e2416a51e5",
+      "Maps/RelayStart.umap": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c"
+    }
+  },
+  "final_57e_smoke": {
+    "status": "passed",
+    "runtime_sha256": "57e20acd5d9328e0d10b45e209d0a4aa96c5380f32258ce6324ffe39cc874c6d",
+    "actions": [
+      "project.reimport_animation",
+      "project.snapshot_asset_state"
+    ],
+    "baseline": "c75_smoke.after",
+    "source_fbx": "deck-action-v2.fbx",
+    "source_fbx_sha256": "1f8e691fb74fc446d420d20a7dcf58cdf94bbea7c8d5fc3eb01ea798590d34de",
+    "reimport": {
+      "status": "passed",
+      "operation": "reimport_animation",
+      "run_id": "eafe2b5d61a2459d9d465fb4aff3f8b4",
+      "asset": "/Game/Bridge/Art/AN_Deck",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton",
+      "skeletal_mesh": "/Game/Bridge/Art/SK_Deck",
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron"
+      ],
+      "length_seconds": 2.4583332538604736,
+      "sample": {
+        "bone": "Hinge",
+        "time": 0.5,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          -1.9263878817618364e-24,
+          -0.14555376104522075,
+          -1.3093942054805441e-23,
+          0.9893503437334982
+        ]
+      }
+    },
+    "after": {
+      "requested": "/Game/Bridge/Art/AN_Deck",
+      "path": "/Game/Bridge/Art/AN_Deck.AN_Deck",
+      "class": "AnimSequence",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton.SK_Deck_Skeleton",
+      "length_seconds": 2.4583332538604736,
+      "samples": [
+        {
+          "bone": "Hinge",
+          "time": 0.5,
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -1.9263878817618364e-24,
+            -0.14555376104522075,
+            -1.3093942054805441e-23,
+            0.9893503437334982
+          ]
+        }
+      ]
+    },
+    "materials": [
+      "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+    ],
+    "unchanged_package_sha256": {
+      "Bridge/Art/SK_Deck.uasset": "2620f288883dbaa572d89aeb7584584a6cab402a01635c7f8eac68faea0c9057",
+      "Bridge/Art/SK_Deck_Skeleton.uasset": "2d9ad5dc86e17e3946f3673987d819f5ce6df5a657bc4c3f6eef27e2416a51e5",
+      "Maps/RelayStart.umap": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c"
+    }
+  },
+  "final_spaced_path_fix_candidate": {
+    "candidate_runtime_sha256": "9d161d0b592b3f0a12e570b77fbc1071828cb8d247db4d825a912049bacbdb10",
+    "scope": "Independent disposable tuned bridge copy, fresh before/after snapshots in this run. New runtime also exercised in a separate seed project with a space in its name.",
+    "run_ids": [
+      "29f772dd097b41b590fc98ce08f59bc0",
+      "419ce22881b14fe2931bfac333669a9a",
+      "47774e80a6414660a337055d679031ac"
+    ],
+    "before": [
+      {
+        "bone": "Hinge",
+        "time": 0.5,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          -1.9263878817618364e-24,
+          -0.14555376104522075,
+          -1.3093942054805441e-23,
+          0.9893503437334982
+        ]
+      }
+    ],
+    "after": [
+      {
+        "bone": "Hinge",
+        "time": 0.5,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          -2.5614081660579726e-24,
+          -0.1935345397837029,
+          -1.298466314589843e-23,
+          0.9810934623728313
+        ]
+      }
+    ],
+    "materials": [
+      "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+    ],
+    "unchanged_package_sha256": {
+      "Bridge/Art/SK_Deck.uasset": "2620f288883dbaa572d89aeb7584584a6cab402a01635c7f8eac68faea0c9057",
+      "Bridge/Art/SK_Deck_Skeleton.uasset": "2d9ad5dc86e17e3946f3673987d819f5ce6df5a657bc4c3f6eef27e2416a51e5",
+      "Maps/RelayStart.umap": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c"
+    },
+    "post_animation_sha256": "6b3148a320189daac4c2e9aa310c3cf01d174b0cd7dd5f31e127dc7b749323e6"
   }
 }

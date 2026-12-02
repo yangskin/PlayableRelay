@@ -1,0 +1,20 @@
+{
+  "status": "byte-identical",
+  "sourceRevision": "dc5ac111f3d103eba561f1d013a0df26d97d4d4e",
+  "run": "https://github.com/yangskin/PlayableRelay/actions/runs/46884992272",
+  "archives": {
+    "PlayableRelay-0.2.0.dev10.zip": "9d161d0b592b3f0a12e570b77fbc1071828cb8d247db4d825a912049bacbdb10",
+    "skills/playablerelay-init-0.2.0.dev10.zip": "78090c80dae5dbdb253687a1cfb510ad0e32541466e82ca4eac1d70467d86c9f",
+    "operations/playablerelay-remote-deploy-0.2.0.dev10.zip": "e8ae78e74b7a77a5349cb647abd4c9c69a24fc6552467a9d9842551ca11f240f"
+  },
+  "privatePrerelease": {
+    "url": "https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev10",
+    "tag": "v0.2.0.dev10",
+    "commit": "dc5ac111f3d103eba561f1d013a0df26d97d4d4e",
+    "publishedAsPrerelease": true,
+    "downloadsRehashed": 6,
+    "pushCI": "https://github.com/yangskin/PlayableRelay/actions/runs/46884992272",
+    "pullRequestCI": "https://github.com/yangskin/PlayableRelay/actions/runs/46885000478",
+    "bothCIConclusions": "success"
+  }
+}
