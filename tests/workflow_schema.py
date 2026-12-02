@@ -35,6 +35,14 @@ with tempfile.TemporaryDirectory() as temp:
     project.write_text('{}', encoding='utf-8')
     server = Server()
     workflows.register(server, project)
+    record_actor = server.actions['project.record_actor_properties']
+    compare_actor = server.actions['project.compare_actor_properties']
+    assert record_actor.input_schema['required'] == ['task', 'map', 'actor', 'properties']
+    assert record_actor.input_schema['properties']['properties']['uniqueItems']
+    assert compare_actor.input_schema['required'] == ['task']
+    assert not compare_actor.input_schema['additionalProperties']
+    assert compare_actor.handler({'task':'timing', 'project':'other.uproject'})['error'] == 'invalid_handoff_request'
+    assert record_actor.handler({'task':'timing'})['error'] == 'invalid_handoff_request'
     cpp = server.actions['project.generate_cpp_database']
     assert cpp.input_schema['required'] == ['SourceFile'] and not cpp.input_schema['additionalProperties']
     assert cpp.handler({'Command':'anything'})['error'] == 'invalid_workflow_arguments'

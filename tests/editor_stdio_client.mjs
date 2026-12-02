@@ -7,8 +7,9 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [projectArg, mode] = process.argv.slice(2);
-assert(projectArg && (!mode || mode === '--live'), 'Pass a .uproject and optionally --live.');
+const [projectArg, mode, task] = process.argv.slice(2);
+assert(projectArg && (mode === '--compare-actor' ? task : !task && (!mode || mode === '--live')),
+    'Pass a .uproject and optionally --live or --compare-actor <recorded task>.');
 const project = path.resolve(projectArg);
 const directory = path.dirname(project);
 const config = JSON.parse(await readFile(path.join(directory, '.playablerelay/mcp/stdio.json'), 'utf8'));
@@ -67,7 +68,16 @@ try {
     for (const action_id of required) await tool('ue_actions_schema', { action_id });
     const summary = { status:'passed', client:'Node stdio JSON-RPC', protocol:init.protocolVersion, tools:list.tools.length,
         schemas:required, live:Boolean(mode) };
-    if (mode) {
+    if (mode === '--compare-actor') {
+        const action_id = 'project.compare_actor_properties';
+        const { body:schema } = await tool('ue_actions_schema', { action_id });
+        assert.deepEqual(schema.input_schema.required, ['task']);
+        const { body:receipt } = await run(action_id, { task }, 180000);
+        assert.equal(receipt.status, 'matched');
+        assert.equal(receipt.task, task);
+        summary.handoff = receipt;
+    }
+    if (mode === '--live') {
         const { body:identity } = await run('editor.get_project_identity');
         assert.equal(path.resolve(identity.project_file).toLowerCase(), project.toLowerCase());
         const { body:job } = await run('capture.editor_frame', { arguments:{} });

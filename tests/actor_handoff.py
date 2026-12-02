@@ -3,7 +3,9 @@ import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 import sys
-from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import ue_actor_handoff as handoff
@@ -50,4 +52,19 @@ exercise([actor], [prop,prop], failure='actor_property_ambiguous')
 exercise([actor], [dict(prop, type='Array(Float)', value=[1,2])], failure='actor_property_not_comparable')
 exercise([actor], [dict(prop, type='Int64', value=2**53)], failure='actor_property_not_comparable')
 exercise([actor], [prop], final_identity=dict(identity, pid=456), failure='actor_world_changed')
+
+# Two equal numbers can still have different Unreal types. Both kinds of change reach the agent.
+with TemporaryDirectory() as directory:
+    descriptor = Path(directory) / 'RelaySeed.uproject'
+    descriptor.touch()
+    args = SimpleNamespace(mode='compare', task='bridge-timing', project=descriptor, request=None, request_stdin=False)
+    expected = {'type':'Float', 'value':3.25}
+    baseline = {'selector':request, 'actorClass':actor['class'], 'properties':{'OpenB':expected}}
+    for actual in ({'type':'Float', 'value':1.5}, {'type':'Double', 'value':3.25}):
+        live = dict(baseline, properties={'OpenB':actual})
+        with patch.object(handoff, 'memory_session', session), patch.object(handoff, 'lookup', AsyncMock(return_value=baseline)), \
+             patch.object(handoff, 'observe', AsyncMock(return_value=live)):
+            result = asyncio.run(handoff.run(args))
+        assert result['status'] == 'changed' and result['errorCode'] == 'actor_properties_changed'
+        assert result['changes'] == {'OpenB':{'expected':expected, 'actual':actual}}
 print('ACTOR_HANDOFF_CONTRACT_OK')

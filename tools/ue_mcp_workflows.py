@@ -82,6 +82,37 @@ CAPTURE_PROPERTIES = {
 }
 
 
+def run_actor_handoff(project, mode, params):
+    recording = mode == 'record'
+    required = {'task', 'map', 'actor', 'properties'} if recording else {'task'}
+    if not isinstance(params, dict) or set(params) != required or not isinstance(params['task'], str):
+        return {'success': False, 'error': 'invalid_handoff_request', 'recovery': 'Supply the fields required by the action schema.'}
+    root = extended_path(project.parent / '.playablerelay/runtime')
+    script = 'tools/ue_actor_handoff.py'
+    try:
+        manifest = json.loads((root / 'release-manifest.json').read_text('utf-8-sig'))
+        if sha256((root / script).read_bytes()).hexdigest() != manifest['files'].get(script):
+            raise ValueError('Installed handoff script differs from the release manifest.')
+        command = [sys.executable, '-I', str(root / script), mode, '--project', str(project), '--task=' + params['task']]
+        request = ''
+        if recording:
+            command.append('--request-stdin')
+            request = json.dumps({key: params[key] for key in ('map', 'actor', 'properties')}, ensure_ascii=True)
+        proc = subprocess.run(command, input=request, capture_output=True,
+                              encoding='utf-8', errors='replace', timeout=180, cwd=project.parent,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        receipt = json.loads(proc.stdout)
+        if not isinstance(receipt, dict) or 'status' not in receipt:
+            raise ValueError('The actor handoff returned an invalid receipt.')
+        success = proc.returncode == 0 and receipt['status'] == ('recorded' if recording else 'matched')
+        if not success:
+            receipt['error'] = receipt.get('errorCode', 'actor_handoff_failed')
+        return dict(receipt, success=success)
+    except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {'success': False, 'error': 'actor_handoff_unavailable', 'message': str(exc),
+                'recovery': 'Check the installed project runtime and both project MCP servers. Retry with the same task.'}
+
+
 def run_capture(project, action, params):
     allowed = set(CAPTURE_PROPERTIES) if action == 'capture-gameplay' else {'map', 'reportDir'}
     if not isinstance(params, dict) or set(params) - allowed:
@@ -236,6 +267,19 @@ def register(server, project):
     project = Path(project).resolve(strict=True)
     if project.suffix.lower() != '.uproject':
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
+    task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
+    for mode, fields, description in (
+        ('record', {'task': task, 'map': {'type':'string', 'pattern':'^/Game/'},
+                    'actor': {'type':'string', 'minLength':1, 'description':'Exact instance name in the open map.'},
+                    'properties': {'type':'array', 'items':{'type':'string', 'minLength':1}, 'minItems':1, 'uniqueItems':True}},
+         'Record selected live actor values in project Memory for handoff. Existing baselines are immutable.'),
+        ('compare', {'task': task}, 'Compare the live actor with the task baseline in project Memory. Return changed fields and their values.')
+    ):
+        name = mode + '_actor_properties'
+        definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project','memory','handoff'),
+                               description=description, input_schema={'type':'object','properties':fields,
+                               'required':list(fields),'additionalProperties':False}, risk='moderate' if mode == 'record' else 'low')
+        server.register_host_action(definition, partial(run_actor_handoff, project, mode))
     for action, (description, *_) in ue_asset_contract.OPERATIONS.items():
         name = action.replace('-', '_')
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', 'asset', name),

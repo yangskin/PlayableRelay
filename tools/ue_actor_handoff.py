@@ -43,7 +43,9 @@ def selector(data):
 async def read_action(session, action, params):
     result = await call(session, 'ue_actions_run', {'action_id':action, 'params':params})
     if not result.get('success'):
-        raise SopError(result.get('error', 'editor_read_failed'), result.get('message', action),
+        detail = result.get('error') or action
+        code = result.get('error_type') or (detail if isinstance(detail, str) and detail.isidentifier() else 'editor_read_failed')
+        raise SopError(code, result.get('message') or detail,
                        result.get('recovery', 'Check the bound editor and retry the named action.'))
     return result
 
@@ -82,16 +84,20 @@ async def run(args):
     project = args.project.resolve(strict=True)
     if not IDENTIFIER.fullmatch(args.task):
         raise ValueError('Use a lowercase task name with letters, numbers or hyphens.')
+    if args.mode == 'record':
+        if args.request_stdin:
+            request = selector(json.load(sys.stdin))
+        elif args.request:
+            request = selector(json.loads(extended_path(args.request).read_text('utf-8-sig')))
+        else:
+            raise ValueError('record requires a selector with map, actor and properties.')
+    elif args.request or args.request_stdin:
+        raise ValueError('compare uses the selector already stored under the task name.')
     async with memory_session(project) as memory:
         if args.mode == 'record':
-            if not args.request:
-                raise ValueError('record requires a JSON request file.')
-            request = selector(json.loads(extended_path(args.request).read_text('utf-8-sig')))
             baseline = await observe(project, request)
             await remember(memory, args.task, SLOT, baseline, kind='handoff')
             return {'status':'recorded', 'task':args.task, 'observation':baseline}
-        if args.request:
-            raise ValueError('compare uses the selector already stored under the task name.')
         prior = await lookup(memory, args.task, SLOT)
         if prior is None:
             raise SopError('actor_baseline_missing', args.task, 'Record the original instance values under this task first.')
@@ -110,13 +116,16 @@ def main():
     parser.add_argument('mode', choices=['record','compare'])
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--task', required=True)
-    parser.add_argument('--request', type=Path)
+    request = parser.add_mutually_exclusive_group()
+    request.add_argument('--request', type=Path)
+    request.add_argument('--request-stdin', action='store_true')
     try:
         result = asyncio.run(run(parser.parse_args()))
     except Exception as error:
         while getattr(error, 'exceptions', None):
             error = error.exceptions[0]
-        result = {'status':'failed', 'errorCode':getattr(error, 'code', 'actor_handoff_failed'),
+        fallback = 'invalid_handoff_request' if isinstance(error, ValueError) else 'actor_handoff_failed'
+        result = {'status':'failed', 'errorCode':getattr(error, 'code', fallback),
                   'message':str(error), 'recovery':getattr(error, 'recovery', 'Check the request and both project MCP connections.')}
     print(json.dumps(result, ensure_ascii=True, allow_nan=False))
     return 0 if result['status'] in ('recorded','matched') else 1

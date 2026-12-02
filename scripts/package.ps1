@@ -61,7 +61,7 @@ function Test-RelayPackage {
         'scripts/git-tools.ps1', 'scripts/gitea.ps1', 'scripts/gitea-backup.ps1', 'scripts/handoff.ps1',
         'scripts/project-workspace.ps1', 'scripts/dev-mcp.ps1', 'offline/dev-mcp.lock.json',
         'tools/dev_mcp_launcher.py','tools/dev_mcp_verify.py','tools/dev_mcp_sources.py','tools/task_memory.py','tools/task_memory_identity.py',
-        'tools/run_sop.py','tools/sop_definition.py','workflows/windows-playtest.lisp',
+        'tools/run_sop.py','tools/sop_definition.py','tools/ue_actor_handoff.py','workflows/windows-playtest.lisp',
         'offline/toolchain-git.lock.json', 'offline/toolchain-ue5.9-win64.v1.json',
         'offline/prepare-tool-python.ps1', 'offline/agent-setup.ps1', 'offline/agent-setup.py',
         'offline/uv.lock.json', 'offline/gitea.lock.json',
