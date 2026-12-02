@@ -475,7 +475,8 @@ function Invoke-RelayAutomation {
     $testName = 'PlayableRelay.Seed.Play'
     $registration = Join-Path $descriptor.DirectoryName '.playablerelay/project.json'
     if ([IO.File]::Exists($registration)) {
-        switch ((Read-RelayJson $registration).example) {
+        $projectConfig = Get-Content -LiteralPath $registration -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        switch ($projectConfig.example) {
             'snake-3d' { $testName = 'PlayableRelay.Snake3D.Play' }
             'drawbridge' { $testName = 'PlayableRelay.Drawbridge.Play' }
         }

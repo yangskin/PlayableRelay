@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0.dev13",
+  "runtime": "2091f47e47474d326567bdfdf4cc1ad9766b93bba9ceef7fb371592b28852308",
+  "action": "project.test",
+  "registration": "Controlled drawbridge example registration in the local isolated compiled project",
+  "test": "PlayableRelay.Drawbridge.Play",
+  "state": "Success",
+  "passed": 1,
+  "failed": 0,
+  "run": "ee44032fa34f48c0be24830d6af54a95",
+  "screenshotBytes": 181437,
+  "screenshotSha256": "5dce0a5bb1c003d1e775ade4c4e497e8675df07a23a75566841fddb5a4e883f9",
+  "reportSha256": "5b3d65968eb0319300e7ce257e57276a0ee84e4a5dac58bc5200a3f0c93ccde2",
+  "mapSha256BeforeAndAfter": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c",
+  "gameplayMessages": [
+    "Same real movement crossed with invisible but colliding deck: visual defect reproduced",
+    "Same player input crossed visible collidable bridge",
+    "A and B phases, retry, actual movement and visual comparison passed"
+  ],
+  "screenshot": "drawbridge/dev13-registered-pie.png",
+  "beforeFix": "The standalone dev12 host did not load Read-RelayJson. A registered project failed before starting Unreal."
+}

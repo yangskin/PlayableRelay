@@ -1,4 +1,4 @@
-"""Exercise real PowerShell host workflows with a missing engine and a short project path."""
+"""Exercise engine errors and registered gameplay selection through the PowerShell MCP host."""
 import hashlib
 import importlib.util
 import json
@@ -25,4 +25,19 @@ with tempfile.TemporaryDirectory(prefix='relay-short-') as temporary:
         result = workflows.run_workflow(project, action, {'EngineRoot': str(project.parent / 'missing-engine')})
         assert not result['success'], result
         assert 'Missing UE 5.9 editor' in result.get('stdout', ''), result
-print('SHORT_WORKFLOW_MISSING_ENGINE_OK')
+    # Exercise the standalone host with no global modules. The command editor is absent
+    # so we can check test selection before any real engine process is launched.
+    engine = project.parent / 'engine'
+    version = engine / 'Engine/Build/Build.version'
+    version.parent.mkdir(parents=True)
+    version.write_text('{"MajorVersion":5,"MinorVersion":9,"PatchVersion":0}', encoding='utf-8')
+    editor = engine / 'Engine/Binaries/Win64/UnrealEditor.exe'
+    editor.parent.mkdir(parents=True)
+    editor.touch()
+    registration = runtime.parent / 'project.json'
+    for example, expected in [('drawbridge', 'Drawbridge'), ('snake-3d', 'Snake3D'), ('', 'Seed')]:
+        registration.write_text(json.dumps({'example': example}), encoding='utf-8')
+        result = workflows.run_workflow(project, 'test', {'EngineRoot': str(engine)})
+        assert not result['success'], result
+        assert 'TESTING PlayableRelay.' + expected + '.Play log=' in result['stdout'], result
+print('SHORT_WORKFLOW_MISSING_ENGINE_OK REGISTERED_PLAYTEST_SELECTION_OK')
