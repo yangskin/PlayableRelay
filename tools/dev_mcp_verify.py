@@ -1,5 +1,6 @@
 """Exercise the upstream MCP servers through their actual stdio protocol."""
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import os
 import sys
@@ -20,7 +21,8 @@ with config_path.open("rb") as file:
     config = tomllib.load(file)["mcp_servers"]
 
 
-async def invoke(server_name, tool, arguments):
+@asynccontextmanager
+async def open_session(server_name):
     env = dict(os.environ, PYTHONUTF8="1", MEMORY_MCP_NO_AUTO_REPAIR="1", MEMORY_MCP_NO_FALLBACK_SERVER="1")
     entry = config[server_name]
     env.update(entry.get("env", {}))
@@ -28,52 +30,86 @@ async def invoke(server_name, tool, arguments):
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            result = await session.call_tool(tool, arguments)
-            if result.isError:
-                raise RuntimeError(str(result))
-            text = "\n".join(item.text for item in result.content if item.type == "text")
-            return text
+            async def call(tool, arguments):
+                result = await session.call_tool(tool, arguments)
+                if result.isError:
+                    raise RuntimeError(str(result))
+                text = "\n".join(item.text for item in result.content if item.type == "text")
+                return json.loads(text)
+            yield call
+
+
+async def invoke(server_name, tool, arguments):
+    async with open_session(server_name) as call:
+        return await call(tool, arguments)
 
 
 async def main():
     if mode == "containment":
-        result = await invoke("project-memory-mcp", "memory_read", {"operation": "get", "path": "../relay-outside-probe.txt"})
-        data = json.loads(result)
+        data = await invoke("project-memory-mcp", "memory_read", {"operation": "get", "path": "../relay-outside-probe.txt"})
         if data.get("ok") or data.get("error") != "path_not_allowed":
-            raise RuntimeError("Out-of-project path was not rejected: " + result)
+            raise RuntimeError("Out-of-project path was not rejected: " + str(data))
         print("LONG_PATH_CONTAINMENT_OK", flush=True)
         return
+
     marker = "PlayableRelayMCPProjectDecision20261202"
     content = marker + "\n\n开发前阅读已确认的设计文档和工程约定；保留创作者手调值，修改前先核对现有工程状态。"
-    async def search():
-        raw = await invoke("project-memory-mcp", "memory_read", {"operation": "search_records", "query": marker})
-        data = json.loads(raw)
+    task_marker = "PlayableRelayTaskMemoryReadinessV1"
+
+    async def search(call, query, task_id=None):
+        arguments = {"operation": "search_records", "query": query}
+        if task_id:
+            arguments["task_id"] = task_id
+        data = await call("memory_read", arguments)
         if data.get("error") == "not_found":
             return []
         if not data.get("ok"):
-            raise RuntimeError(raw)
-        return [row for row in data.get("results", []) if row.get("record_kind") == "decision" and marker in (row.get("snippet", "") + row.get("title", ""))]
-    records = await search()
-    if not records:
-        result = await invoke("project-memory-mcp", "memory_write", {
-            "operation": "record", "content_markdown": content, "record_kind": "decision", "scope": "project_shared", "author": "playablerelay"
-        })
-        if not json.loads(result).get("ok"):
-            raise RuntimeError(result)
-    records = await search()
+            raise RuntimeError("Memory record search failed: " + str(data.get("error")))
+        return [row for row in data.get("results", []) if query in (row.get("snippet", "") + row.get("title", ""))]
+
+    # One service process handles setup. A second independent process verifies readback.
+    async with open_session("project-memory-mcp") as call:
+        records = await search(call, marker)
+        if not records:
+            result = await call("memory_write", {"operation": "record", "content_markdown": content,
+                "record_kind": "decision", "scope": "project_shared", "author": "playablerelay", "distill": False})
+            if not result.get("ok"):
+                raise RuntimeError("Project decision write failed: " + str(result.get("error")))
+        context = await call("memory_read", {"operation": "task_context", "agent_id": "playablerelay",
+            "client_session_id": "playablerelay-readiness", "user_goal": "Verify project task memory readiness",
+            "include_task_brief": False, "brief_use_llm": False})
+        if not context.get("ok") or not context.get("context_token") or not context.get("task_id"):
+            raise RuntimeError("Memory task context unavailable: " + str(context.get("error")))
+        task_id = context["task_id"]
+        if not await search(call, task_marker, task_id):
+            written = await call("memory_write", {"operation": "record", "context_token": context["context_token"],
+                "task_id": task_id, "record_kind": "decision", "scope": "project_shared", "distill": False,
+                "content_markdown": task_marker + "\n\n任务记忆已接入；下一步按工程规则继续工作。"})
+            if not written.get("ok"):
+                raise RuntimeError("Task record write failed: " + str(written.get("error")))
+        checkpoint = await call("memory_write", {"operation": "checkpoint", "context_token": context["context_token"],
+            "task_id": task_id, "task_phase": "implementation"})
+        if not checkpoint.get("ok"):
+            raise RuntimeError("Task checkpoint failed: " + str(checkpoint.get("error")))
+
+    async with open_session("project-memory-mcp") as readback:
+        records = await search(readback, marker)
+        tasks = await search(readback, task_marker, task_id)
     if not records:
         raise RuntimeError("Project decision was not found by a fresh MCP process")
+    if not tasks:
+        raise RuntimeError("Task-attributed record was not found by a fresh Memory MCP process")
     print("MEMORY_MCP_DECISION_ROUNDTRIP_OK id=" + str(records[0]["id"]), flush=True)
+    print("MEMORY_MCP_TASK_READY task=" + task_id + " id=" + str(tasks[0]["id"]), flush=True)
     if mode == "memory":
         return
-    result = await invoke("ue-editor-mcp", "ue_actions_run", {"action_id": "editor.get_actors", "params": {}})
-    parsed = json.loads(result)
+    parsed = await invoke("ue-editor-mcp", "ue_actions_run", {"action_id": "editor.get_actors", "params": {}})
     if not parsed.get("success"):
-        raise RuntimeError("UE actor query failed: " + result)
+        raise RuntimeError("UE actor query failed: " + str(parsed))
     actors = parsed.get("actors") or parsed.get("data", {}).get("actors")
     if not actors:
-        raise RuntimeError("UE query returned no instance objects: " + result)
-    print("UE_MCP_ACTOR_QUERY_OK " + result, flush=True)
+        raise RuntimeError("UE query returned no instance objects: " + str(parsed))
+    print("UE_MCP_ACTOR_QUERY_OK " + json.dumps(parsed, ensure_ascii=False), flush=True)
 
 
 asyncio.run(main())

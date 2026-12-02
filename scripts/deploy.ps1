@@ -2,12 +2,12 @@
 param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
-                 'test','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
-                 'plan-project','provision-project','verify-project')]
+                 'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
+                 'plan-project','provision-project','verify-project','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools')]
     [string] $Action = 'doctor',
     [string] $Destination,
     [string] $ProjectDirectory,
-    [ValidateSet('none','snake-3d')][string] $Example,
+    [ValidateSet('none','snake-3d','drawbridge')][string] $Example,
     [string] $SddSpace,
     [string] $SddReceipt,
     [string] $ReportPath,
@@ -20,7 +20,11 @@ param(
     [string] $PathsFile,
     [string] $Message,
     [string] $Revision,
-    [ValidateSet('deploy-skill','offline-tools','unreal-skills')]
+    [string] $ControlsFile,
+    [string] $SopFile,
+    [ValidateSet('memory_read','memory_write','memory_task_sync')][string] $MemoryTool,
+    [string] $ArgsFile,
+    [ValidateSet('deploy-skill','offline-tools','unreal-skills','asset-reimport')]
     [string[]] $Capability,
     [switch] $WholeProject,
     [switch] $PrepareOnly,
@@ -38,6 +42,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 # A desktop agent can launch Windows PowerShell with a PowerShell 7 module path.
 # Put this process's bundled modules first before loading commands such as Get-FileHash.
 $nativeModules = [IO.Path]::Combine($PSHOME,'Modules')
@@ -159,7 +164,11 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 
 try {
     if ($Action -eq 'help') {
-        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-Example none|snake-3d] [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-Example none|snake-3d|drawbridge] [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd package-playtest -Project FILE -Revision GIT_REV -Destination NEW.zip [-ControlsFile PROJECT_RELATIVE_MD] [-Map /Game/Maps/Level]'
+        Write-Output 'relay.cmd sop-validate -SopFile FILE.lisp | sop-run -Project FILE -Name TASK [-SopFile FILE.lisp] | sop-status -Project FILE -Name TASK'
+        Write-Output 'relay.cmd task-memory -Project FILE -MemoryTool memory_read|memory_write|memory_task_sync -ArgsFile REQUEST.json'
+        Write-Output 'relay.cmd discover-editor-tools -Project FILE [-EngineRoot DIR] [-ReportPath JSON]'
         Write-Output 'relay.cmd doctor | setup [-PlanOnly] | probe | install-toolchain [-PlanOnly]'
         Write-Output 'relay.cmd agent-setup [-PlanOnly] [-Offline] [-InstallerDirectory DIR]'
         Write-Output 'relay.cmd git-service -ServiceAction setup|status|stop|repository [-Name REPO] [-Port PORT]'
@@ -194,6 +203,25 @@ try {
     . (Join-Path $PSScriptRoot 'engine.ps1')
     . (Join-Path $PSScriptRoot 'git-tools.ps1')
     . (Join-Path $PSScriptRoot 'gitea.ps1')
+    if ($Action -in 'sop-validate','sop-run','sop-status','task-memory') {
+        $version = (Read-RelayJson (Join-Path $packageRoot 'offline/tool-python.lock.json')).standalone_archive.version
+        $toolPython = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+        if (![IO.File]::Exists($toolPython)) {
+            [Console]::WriteLine('{"status":"failed","errorCode":"tool_python_missing","nextAction":"agent-setup","recovery":"Run agent-setup, then retry the same operation."}')
+            exit 2
+        }
+        if ($Action -eq 'task-memory') {
+            $descriptor = Resolve-RelayProject $Project
+            if (!$MemoryTool -or !$ArgsFile) { throw 'Supply -MemoryTool and -ArgsFile for task-memory.' }
+            & $toolPython -I (Join-Path $packageRoot 'tools/task_memory.py') --project $descriptor --tool $MemoryTool --args-file $ArgsFile
+        } else {
+            $arguments = @($Action.Substring(4))
+            if ($Action -ne 'sop-validate') { $arguments += @('--project',(Resolve-RelayProject $Project),'--task',$Name) }
+            if ($SopFile) { $arguments += @('--file',$SopFile) }
+            & $toolPython -I (Join-Path $packageRoot 'tools/run_sop.py') @arguments
+        }
+        exit $LASTEXITCODE
+    }
     if ($Action -in 'agent-setup','git-service') {
         $null = Test-RelayPackage -PackageRoot $packageRoot
         $options = @{ Offline=$Offline; PlanOnly=$PlanOnly }
@@ -344,9 +372,25 @@ try {
             $argsUE = @{ Engine = $engine; Project = $descriptor }
             switch ($Action) {
                 'build' { if ($Target) { $argsUE.Target = $Target }; Invoke-RelayBuild @argsUE }
+                'discover-editor-tools' {
+                    if (!$ReportPath) { $ReportPath = Join-Path $root 'Saved/PlayableRelay/native-editor-tools.json' }
+                    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ReportPath)))
+                    $python = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
+                    & $python -I (Join-Path $packageRoot 'tools/ue_list_editor_tools.py') --project $descriptor --engine $engine.Root --report $ReportPath
+                    exit $LASTEXITCODE
+                }
                 'find-object' { Invoke-RelayObjectLookup @argsUE -Name $Name -Map $Map -ReportDir $ReportDir }
                 'play' { if ($Map) { $argsUE.Map = $Map }; Invoke-RelayPlay @argsUE }
                 'test' { if ($ReportDir) { $argsUE.ReportDir = $ReportDir }; Invoke-RelayAutomation @argsUE }
+                'package-playtest' {
+                    if (!$Revision -or !$Destination) { throw 'Supply -Revision and a new -Destination ZIP for this playtest.' }
+                    $packArgs = @('--project',$descriptor,'--engine',$engine.Root,'--revision',$Revision,'--destination',$Destination)
+                    if ($ControlsFile) { $packArgs += @('--controls',$ControlsFile) }
+                    if ($Map) { $packArgs += @('--map',$Map) }
+                    $python = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
+                    & $python -I (Join-Path $packageRoot 'tools/ue_package_playtest.py') @packArgs
+                    exit $LASTEXITCODE
+                }
             }
         }
     }

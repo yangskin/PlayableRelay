@@ -7,7 +7,9 @@ description: 在 Windows 上用 PlayableRelay 新建或接入 Unreal 工程，�
 
 用户用中文点名关卡对象时，先读工程自己的规则和命名表，在已构建编辑器目标的工程执行 `relay.cmd find-object -Project "<工程>" -Name "<称呼>"`。可用 `-Map` 指向已保存的关卡。从结果读出实际实例、位置、网格和材质，重名时列出候选供辨认。新种子的 `Design/Names.md` 给出 World Outliner 搜索方法。
 
-接手未完成的工作时，先执行 `relay.cmd handoff -Project "<工程>"` 列出任务，再加 `-Name "<任务名>"` 读取交接正文和修订号。先核对记录中的资产、手调值和证据，再从待办继续。交班时将确认的决定、试过且失败的方案、可复查的测试证据和下一步写成一个 UTF-8 Markdown 临时文件。将保留的手调值连同对象和单位记在决定中。沿用原有内容，补入本次结果。
+在已初始化的工程中，先从项目 Memory MCP 读取任务上下文，核对资产、手调值和上次证据。接手 Lisp SOP 时以原任务标识运行 `relay.cmd sop-status -Project "<工程>" -Name "<标识>"`。按失败记录给出的恢复方法处理后执行 `sop-run` 续跑。普通任务用本地 `memory_write` 保存决定、失败、证据和下一步，再通过 `memory_read` 读回。仅在已启用的远端 Memory Hub 上使用 `memory_task_sync` 管理团队任务。
+
+早期工程的 Markdown 交接使用 `relay.cmd handoff -Project "<工程>"` 列出任务，加 `-Name "<任务名>"` 读取正文和修订号。交班时将已确认的决定、失败尝试、可复查的证据和下一步写入 UTF-8 文件。保留手调对象、取值和单位。
 
 用 `relay.cmd handoff -Project "<工程>" -Name "<任务名>" -NoteFile "<临时文件>" -Revision "<刚读到的修订号>"` 发布。新任务用 `none`。遇到冲突，重新读取并整合两份记录。需要在另一台设备继续时，用工程现有的版本管理流程保存并同步 `.playablerelay/memory/<任务名>.md`。
 

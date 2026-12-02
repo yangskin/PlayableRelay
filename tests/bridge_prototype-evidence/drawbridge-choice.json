@@ -1,0 +1,325 @@
+{
+  "schema": "playablerelay.drawbridge.choice.v1",
+  "createdUtc": "2026-12-02T05:05:02.359Z",
+  "selected": "B",
+  "model": "v2",
+  "recommendation": "B",
+  "recommendationStatus": "automated-comparison",
+  "parameters": {
+    "A": {
+      "warning": 0.35,
+      "open": 1.6,
+      "lower": 0.6,
+      "raise": 0.6
+    },
+    "B": {
+      "warning": 0.9,
+      "open": 3,
+      "lower": 0.6,
+      "raise": 0.6
+    }
+  },
+  "result": "success",
+  "finalPositionMeters": 6.6350999999999996,
+  "events": [
+    {
+      "t": 0,
+      "attempt": 1,
+      "type": "select",
+      "variant": "B"
+    },
+    {
+      "t": 0.021,
+      "attempt": 1,
+      "type": "input",
+      "action": "right",
+      "down": true
+    },
+    {
+      "t": 0.021,
+      "attempt": 1,
+      "type": "input",
+      "action": "right",
+      "down": false
+    },
+    {
+      "t": 0.021,
+      "attempt": 1,
+      "type": "input",
+      "action": "right",
+      "down": true
+    },
+    {
+      "t": 0.334,
+      "attempt": 1,
+      "type": "result",
+      "result": "failed",
+      "phase": "idle"
+    },
+    {
+      "t": 0.961,
+      "attempt": 1,
+      "type": "input",
+      "action": "right",
+      "down": false
+    },
+    {
+      "t": 1.058,
+      "attempt": 1,
+      "type": "input",
+      "action": "restart",
+      "down": true
+    },
+    {
+      "t": 1.058,
+      "attempt": 2,
+      "type": "restart"
+    },
+    {
+      "t": 1.058,
+      "attempt": 2,
+      "type": "input",
+      "action": "restart",
+      "down": false
+    },
+    {
+      "t": 1.157,
+      "attempt": 2,
+      "type": "select",
+      "variant": "A"
+    },
+    {
+      "t": 1.157,
+      "attempt": 3,
+      "type": "restart"
+    },
+    {
+      "t": 1.157,
+      "attempt": 3,
+      "type": "input",
+      "action": "trigger",
+      "down": true
+    },
+    {
+      "t": 1.157,
+      "attempt": 3,
+      "type": "phase",
+      "phase": "warning"
+    },
+    {
+      "t": 1.157,
+      "attempt": 3,
+      "type": "input",
+      "action": "trigger",
+      "down": false
+    },
+    {
+      "t": 1.486,
+      "attempt": 3,
+      "type": "phase",
+      "phase": "lowering"
+    },
+    {
+      "t": 2.08,
+      "attempt": 3,
+      "type": "phase",
+      "phase": "open"
+    },
+    {
+      "t": 2.113,
+      "attempt": 3,
+      "type": "input",
+      "action": "right",
+      "down": true
+    },
+    {
+      "t": 3.694,
+      "attempt": 3,
+      "type": "phase",
+      "phase": "raising"
+    },
+    {
+      "t": 3.694,
+      "attempt": 3,
+      "type": "result",
+      "result": "failed",
+      "phase": "raising"
+    },
+    {
+      "t": 3.727,
+      "attempt": 3,
+      "type": "input",
+      "action": "right",
+      "down": false
+    },
+    {
+      "t": 3.859,
+      "attempt": 3,
+      "type": "export"
+    },
+    {
+      "t": 3.884,
+      "attempt": 3,
+      "type": "input",
+      "action": "restart",
+      "down": true
+    },
+    {
+      "t": 3.884,
+      "attempt": 4,
+      "type": "restart"
+    },
+    {
+      "t": 3.884,
+      "attempt": 4,
+      "type": "input",
+      "action": "restart",
+      "down": false
+    },
+    {
+      "t": 3.884,
+      "attempt": 4,
+      "type": "input",
+      "action": "right",
+      "down": true
+    },
+    {
+      "t": 4.18,
+      "attempt": 4,
+      "type": "input",
+      "action": "right",
+      "down": false
+    },
+    {
+      "t": 4.18,
+      "attempt": 4,
+      "type": "input",
+      "action": "trigger",
+      "down": true
+    },
+    {
+      "t": 4.18,
+      "attempt": 4,
+      "type": "phase",
+      "phase": "warning"
+    },
+    {
+      "t": 4.18,
+      "attempt": 4,
+      "type": "input",
+      "action": "trigger",
+      "down": false
+    },
+    {
+      "t": 4.51,
+      "attempt": 4,
+      "type": "phase",
+      "phase": "lowering"
+    },
+    {
+      "t": 5.104,
+      "attempt": 4,
+      "type": "phase",
+      "phase": "open"
+    },
+    {
+      "t": 5.138,
+      "attempt": 4,
+      "type": "input",
+      "action": "right",
+      "down": true
+    },
+    {
+      "t": 6.552,
+      "attempt": 4,
+      "type": "result",
+      "result": "success"
+    },
+    {
+      "t": 6.585,
+      "attempt": 4,
+      "type": "input",
+      "action": "right",
+      "down": false
+    },
+    {
+      "t": 6.717,
+      "attempt": 4,
+      "type": "export"
+    },
+    {
+      "t": 6.87,
+      "attempt": 4,
+      "type": "select",
+      "variant": "B"
+    },
+    {
+      "t": 6.87,
+      "attempt": 5,
+      "type": "restart"
+    },
+    {
+      "t": 6.87,
+      "attempt": 5,
+      "type": "model",
+      "model": "v2"
+    },
+    {
+      "t": 6.87,
+      "attempt": 5,
+      "type": "input",
+      "action": "trigger",
+      "down": true
+    },
+    {
+      "t": 6.87,
+      "attempt": 5,
+      "type": "phase",
+      "phase": "warning"
+    },
+    {
+      "t": 6.87,
+      "attempt": 5,
+      "type": "input",
+      "action": "trigger",
+      "down": false
+    },
+    {
+      "t": 7.759,
+      "attempt": 5,
+      "type": "phase",
+      "phase": "lowering"
+    },
+    {
+      "t": 8.353,
+      "attempt": 5,
+      "type": "phase",
+      "phase": "open"
+    },
+    {
+      "t": 8.386,
+      "attempt": 5,
+      "type": "input",
+      "action": "right",
+      "down": true
+    },
+    {
+      "t": 10.121,
+      "attempt": 5,
+      "type": "result",
+      "result": "success"
+    },
+    {
+      "t": 10.154,
+      "attempt": 5,
+      "type": "input",
+      "action": "right",
+      "down": false
+    },
+    {
+      "t": 10.286,
+      "attempt": 5,
+      "type": "export"
+    }
+  ]
+}

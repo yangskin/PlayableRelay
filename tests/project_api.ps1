@@ -33,6 +33,8 @@ try {
     Assert-That ($plan.json.example -eq 'none') 'Generic plan unexpectedly selected a game.'
     $snake = Invoke-Api 'snake-plan' 'plan-project' $project $sdd 'snake-3d'
     Assert-That ($snake.code -eq 0 -and $snake.json.example -eq 'snake-3d') 'Snake plan lost the requested game.'
+    $bridge = Invoke-Api 'bridge-plan' 'plan-project' $project $sdd 'drawbridge'
+    Assert-That ($bridge.code -eq 0 -and $bridge.json.example -eq 'drawbridge') 'Drawbridge plan lost the requested game.'
     $root = [IO.Path]::GetPathRoot($base).Replace('\','/')
     $invalid = Invoke-Api 'volume-root' 'plan-project' $root $sdd
     Assert-That ($invalid.code -ne 0 -and $invalid.json.status -eq 'failed' -and $invalid.json.stage -eq 'inputs') 'Volume root was not rejected.'
@@ -44,6 +46,7 @@ try {
     $protected = Invoke-Api 'existing-files' 'plan-project' $existing $sdd
     Assert-That ($protected.code -ne 0 -and $protected.json.error -match 'inspect and attach') 'Existing project was not rejected with a recovery path.'
     Assert-That ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $before -and @(Get-ChildItem -LiteralPath $existing -Force).Count -eq 1) 'Existing user files changed.'
+    Assert-That ($protected.json.problem.code -eq 'project_directory_in_use' -and !$protected.json.problem.retryable) 'Existing directory needs an actionable non-retryable error.'
     $missing = Invoke-Api 'verify-before-provision' 'verify-project' $project $sdd
     Assert-That ($missing.code -ne 0 -and $missing.json.status -eq 'failed' -and $missing.json.error -match 'provision-project' -and $missing.json.nextAction -eq 'provision-project') 'Missing project does not explain how to proceed.'
     $hasher = [Security.Cryptography.SHA256]::Create()
@@ -53,6 +56,7 @@ try {
         Assert-That ($mutex.WaitOne(0)) 'Could not set up concurrent-operation fixture.'
         $locked = Invoke-Api 'interrupted-concurrent' 'provision-project' $project $sdd
         Assert-That ($locked.code -ne 0 -and $locked.json.status -eq 'failed' -and $locked.json.nextAction -eq 'provision-project' -and $locked.json.error -match 'Another project operation') 'Concurrent operation did not provide a retry action.'
+        Assert-That ($locked.json.problem.code -eq 'project_busy' -and $locked.json.problem.retryable) 'A busy project should permit a later retry.'
     } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
     $retry = Invoke-Api 'retry-plan' 'plan-project' $project $sdd
     Assert-That ($retry.code -eq 0 -and $retry.json.status -eq 'planned') 'Plan failed after lock release.'

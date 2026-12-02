@@ -6,7 +6,7 @@
 
 新建种子的 `Design/` 按主题保存有效规则。查玩法决定读 `Gameplay.md`，用中文找关卡实例读 `Names.md` 和 `ObjectNames.json`，改外观前读 `Assets.md`，查询与试玩入口见 `Tools.md`。接入已有工程时沿用团队自己的规则和命名。遇到同名实例，按地图、实例路径和位置列出候选。
 
-接续任务先用 `relay.cmd handoff -Project "<工程>"` 查找交接，加 `-Name "<任务名>"` 读取决定、失败尝试、测试证据和下一步。核对关联的手调值后再改工程。交接的写入与跨设备同步步骤见部署 Skill。
+接续已初始化工程，先用项目的 Memory MCP 读取当前任务、已有决定和未完成事项。若上一位 Agent 给了 Lisp SOP 任务标识，执行 `relay.cmd sop-status -Project "<工程>" -Name "<标识>"`，再用 `sop-run` 续跑。默认本地读写与检查点可在无 LLM 情况下使用。远端任务同步需要工程已绑定的 Memory Hub。早期工程可用 `relay.cmd handoff -Project "<工程>"` 找回已有 Markdown 交接，加 `-Name "<任务名>"` 读取内容。核对关联的手调值后再改工程。[SOP 调用说明](.playablerelay/runtime/docs/lisp-sop.md)
 
 用户说“存一下”、准备调整已经确认的成果、或一轮可描述的修改完成时，先核对编辑器内手调内容已保存到磁盘，再在当前个人主干保存本次相关文件。用创作者熟悉的名称写存档说明，实际进入试玩后才能记录为已试玩。用户明确要求保留并行方案时再建分支。
 

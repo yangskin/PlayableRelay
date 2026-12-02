@@ -8,6 +8,40 @@ sys.path[:0] = [source, packages]
 sys.path[:0] = [os.path.join(packages, 'win32'), os.path.join(packages, 'win32', 'lib')]
 if hasattr(os, 'add_dll_directory'):
     _dll_directory = os.add_dll_directory(os.path.join(packages, 'pywin32_system32'))
+if module == 'servers.memory_server':
+    # Preserve explicitly configured upstream identities; only replace the OS-name fallback.
+    from pathlib import Path
+    from servers.memory_server import memory_config
+    # New upstream configuration is deterministic and offline by default.
+    # Existing project configuration remains authoritative and is not edited.
+    defaults = memory_config.DEFAULT_CONFIG_CONTENT['key_documents']
+    defaults['renderers']['prefer_order'] = ['deterministic']
+    defaults['auto_rebuild']['llm_gate'] = 'off'
+    defaults['auto_team_settlement']['llm_gate'] = 'off'
+    memory_config.DEFAULT_CONFIG_CONTENT['llm_defaults']['enabled'] = False
+    from servers.memory_server.memory_events import get_current_user_source
+    root = Path(arguments[arguments.index('--root') + 1]) if '--root' in arguments else None
+    current = get_current_user_source(root)
+    if current.get('source') in ('default', 'env') and not os.environ.get('MEMORY_MCP_USER'):
+        # Upstream Hub accepts local user_id as well as user_name; align the
+        # event identity with that pre-existing explicit setting if present.
+        import json
+        configured = None
+        local_config = root / 'MCP' / 'Memory' / 'user_config.local.json' if root else None
+        if local_config and local_config.is_file():
+            try:
+                local_data = json.loads(local_config.read_text(encoding='utf-8-sig'))
+                candidate = local_data.get('user_id') if isinstance(local_data, dict) else None
+                if isinstance(candidate, str) and candidate.strip():
+                    configured = candidate.strip()
+            except (OSError, UnicodeError, ValueError):
+                pass
+        if configured:
+            os.environ['MEMORY_MCP_USER'] = configured
+        else:
+            sys.path.insert(0, os.path.dirname(__file__))
+            from task_memory_identity import identity
+            os.environ['MEMORY_MCP_USER'] = identity()
 if os.name == 'nt' and module == 'servers.memory_server' and any(a.startswith('\\\\?\\') for a in arguments):
     # Upstream strips the extended prefix after resolving paths. Keep it for
     # both candidates and allowed roots, preserving the existing containment

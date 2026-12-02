@@ -1,7 +1,7 @@
 # Public, noninteractive workspace API. Legacy environment actions stay in deploy.ps1.
 [CmdletBinding()]
 param([ValidateSet('plan-project','provision-project','verify-project')][string]$Action,
-    [ValidateSet('none','snake-3d')][string]$Example,
+    [ValidateSet('none','snake-3d','drawbridge')][string]$Example,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$EngineRoot,
     [string]$InstallerDirectory, [switch]$Offline, [string]$ReportPath, [string]$SddReceipt)
 $ErrorActionPreference = 'Stop'
@@ -17,7 +17,7 @@ $exitCode = 1
 $lock = $null
 $hasLock = $false
 
-function Invoke-WorkspaceStep([string]$Script, [string[]]$Arguments) {
+function Invoke-WorkspaceStep([string]$Script, [string[]]$Arguments, [int[]]$AllowedExitCodes = @(0)) {
     $winPS = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
     $ErrorActionPreference = 'Continue'
     if ($ReportPath) {
@@ -38,7 +38,7 @@ function Invoke-WorkspaceStep([string]$Script, [string[]]$Arguments) {
         })
         $code = $LASTEXITCODE
     } finally { $writer.Dispose() }
-    if ($code) { throw "Step $($report.stage) exited $code. $($lines | Select-Object -Last 3)" }
+    if ($code -notin $AllowedExitCodes) { throw "Step $($report.stage) exited $code. $($lines | Select-Object -Last 3)" }
     return $lines
 }
 function Get-WorkspacePath([string]$Path) {
@@ -80,6 +80,58 @@ function Get-WorkspaceGit([string[]]$Arguments) {
     $result = Invoke-RelayGit $projectRoot $Arguments
     return $result.Lines
 }
+function Get-WorkspaceProblem([string]$Stage, [string]$Detail) {
+    $code = "project_$($Stage.Replace('-','_'))_failed"
+    $retry = $false
+    $recovery = switch ($Stage) {
+        'inputs' { 'Check projectDirectory, sddSpace, selected example and any existing registration.' }
+        'package' { 'Verify the candidate digest and extract the complete Skill to a new directory.' }
+        'environment' { 'Run doctor and agent-setup. Resume with the same project and SDD after the compiler probe succeeds.' }
+        'project' { 'Inspect the existing registration and Git owner, then resume without overwriting creator files.' }
+        'sdd' { 'Read the two named documents and verify the binding or connector readback receipt.' }
+        'skills' { 'Compare installed capability paths with plan-update. Repair only the missing managed files.' }
+        'configure-mcp' { 'Inspect the MCP configure log for the missing pinned dependency or client configuration conflict.' }
+        'memory' { 'Check the native project-memory-mcp server, local creator identity and memory-bank access. Rerun verify-project.' }
+        'git-service' { 'Check loopback Gitea status, the registered relay remote and the reported local commit.' }
+        'build' { 'Read the UBT log named in the project log. Run doctor for the project and build the same target again.' }
+        'runtime-prerequisites' { 'Inspect the signed VC++ x64 redistributable delivered with this engine and its installer log.' }
+        'editor-mcp' { 'Check the tested editor process and which process owns its listener before reconnecting.' }
+        'playtest' { 'Open the Automation report for this attempt. Correct the failing assertion and rerun the same test.' }
+        default { 'Read the attempt log and correct the failed step before resuming.' }
+    }
+    if ($Detail -like '*Another project operation is active*') {
+        $code = 'project_busy'; $retry = $true
+        $recovery = 'Wait for the existing operation to release its project lock, then repeat the same call.'
+    }
+    if ($Detail -like '*Use inspect and attach*') { $code = 'project_directory_in_use' }
+    if ($Detail -like '*Port 55558 is already in use*') { $code = 'editor_port_in_use' }
+    if ($Detail -like '*Gitea readiness timed out*') {
+        $code = 'gitea_starting'
+        $retry = $true
+        $recovery = 'Inspect git-service status and the recorded Gitea log. Resume the same setup once the local service is healthy.'
+    }
+    if ($Detail -like '*Run provision-project before verifying*') { $code = 'project_not_provisioned' }
+    switch ($report.status) {
+        'restart-required' {
+            $code = 'toolchain_restart_required'
+            if ($Stage -eq 'runtime-prerequisites') { $code = 'vc_runtime_restart_required' }
+            $recovery = 'After Windows restarts, repeat provision-project with the same project directory and SDD space.'
+        }
+        'engine-required' {
+            $code = 'engine_required'
+            $recovery = 'Locate the UE 5.9 installation and its Build.version, then pass -EngineRoot to the same project action.'
+        }
+        'sdd-sync-required' {
+            $code = 'sdd_readback_required'
+            $recovery = 'Write the two reported SDD documents to the selected space, read them back, then pass -SddReceipt to verify-project.'
+        }
+        'prerequisites-required' {
+            $code = 'vc_runtime_outdated'
+            $recovery = 'Run provision-project with the same engine to install its bundled VC++ x64 runtime, then verify again.'
+        }
+    }
+    return [ordered]@{code=$code;stage=$Stage;retryable=$retry;action=$report.nextAction;recovery=$recovery;log=$report.log}
+}
 try {
     if (!$ProjectDirectory -or !$SddSpace) { throw 'Supply both -ProjectDirectory and -SddSpace from the creator.' }
     $projectRoot = Get-WorkspacePath $ProjectDirectory
@@ -101,7 +153,7 @@ try {
     $state = if ([IO.File]::Exists($statePath)) { Read-RelayJson $statePath }
     if ($state -and ($state.schema -ne 1 -or $state.id -notmatch '^[a-f0-9]{32}$')) { throw 'Unrecognized project registration.' }
     $registeredExample = if ($state.example) { $state.example } else { 'none' }
-    if ($registeredExample -notin 'none','snake-3d') { throw 'Unknown registered project example.' }
+    if ($registeredExample -notin 'none','snake-3d','drawbridge') { throw 'Unknown registered project example.' }
     if ($Example -and $state -and $registeredExample -ne $Example) { throw 'This workspace already has a different example. Choose a new game directory.' }
     if (!$Example) { $Example = $registeredExample }
     $report.example = $Example
@@ -119,7 +171,7 @@ try {
         $prior = Read-RelayJson $localSettings
         if ($prior.sddSpace -ne $report.sddSpace) { throw 'This checkout is already bound to a different SDD space. Use its original space to resume.' }
     }
-    $report.stages = @('environment','project','sdd','skills','configure-mcp','memory','git-service','build','editor-mcp','playtest')
+    $report.stages = @('environment','project','sdd','skills','configure-mcp','memory','git-service','runtime-prerequisites','build','editor-mcp','playtest')
     if ($Action -eq 'plan-project') {
         $report.status='planned'; $report.nextAction='provision-project'; $exitCode=0
         return
@@ -181,7 +233,10 @@ try {
         }
         $selectedEngine = if ($EngineRoot) { Get-WorkspacePath $EngineRoot } elseif ($prior) { $prior.engineRoot }
         Write-RelayJson $localSettings @{sddSpace=$report.sddSpace;engineRoot=$selectedEngine}
-        Add-RelayRules (Join-Path $projectRoot '.gitignore') @('/.playablerelay/mcp/','/.codex/config.toml','/.ai-memory/','/opencode.json')
+        Add-RelayRules (Join-Path $projectRoot '.gitignore') @(
+            '/.playablerelay/mcp/', '/.codex/config.toml', '/.ai-memory/', '/opencode.json',
+            '/memory-bank/activeContext/', '/memory-bank/archive/record-packs/journal/personal-*/'
+        )
         $null=Invoke-WorkspaceStep $deploy @('attach','-Project',$descriptor)
         Install-WorkspaceRuntime $release
     }
@@ -222,7 +277,8 @@ try {
         }
     }
     $report.stage='skills'
-    foreach ($src in (Get-RelayCapabilityMap)['unreal-skills']) {
+    $capabilities = Get-RelayCapabilityMap
+    foreach ($src in ($capabilities['unreal-skills'] + $capabilities['asset-reimport'])) {
         $skill = Get-RelayChildPath $projectRoot (Get-RelayManagedRelative $src)
         if (![IO.File]::Exists($skill)) { throw "Missing project skill: $src" }
     }
@@ -236,6 +292,10 @@ try {
     $decision=@($memoryResult | Where-Object { $_ -match '^MEMORY_MCP_DECISION_ROUNDTRIP_OK id=' })
     if ($decision.Count -ne 1) { throw 'Memory failed cross-process readback.' }
     $report.memoryRecordId=$decision[0].Substring('MEMORY_MCP_DECISION_ROUNDTRIP_OK id='.Length).Trim()
+    $taskMarker=@($memoryResult | Where-Object { $_ -match '^MEMORY_MCP_TASK_READY task=\S+ id=\S+$' })
+    if ($taskMarker.Count -ne 1) { throw 'Memory MCP failed task-context, checkpoint and independent readback.' }
+    $null=$taskMarker[0] -match '^MEMORY_MCP_TASK_READY task=(\S+) id=(\S+)$'
+    $report.taskMemory=[ordered]@{task=$Matches[1];recordId=$Matches[2];backend='local-memory-mcp';remoteTaskSync='not-tested'}
     $report.checks.memory='passed'
     $report.stage='git-service'
     $gitAuth=@(Get-RelayGiteaGitArguments)
@@ -282,6 +342,21 @@ try {
         $report.status='engine-required'; $report.detail=$_.Exception.Message; $report.nextAction='provision-project'; $exitCode=2; return
     }
     $report.engine=$engine.Version
+    if ([IO.File]::Exists((Join-Path $engine.Root 'Engine/Extras/Redist/en-us/vc_redist.x64.exe'))) {
+        $report.stage = 'runtime-prerequisites'
+        $runtimeAction = if ($Action -eq 'provision-project') { 'ensure' } else { 'inspect' }
+        $prereqScript = Join-Path $runtime 'tools/ue_playtest_prerequisites.ps1'
+        $runtimeResult = Invoke-WorkspaceStep $prereqScript @('-Action',$runtimeAction,'-RootDirectory',$engine.Root) @(0,2)
+        $report.runtimePrerequisites = ($runtimeResult -join "`n") | ConvertFrom-Json
+        if ($report.runtimePrerequisites.status -in 'restart-required','install-required') {
+            $report.status = if ($report.runtimePrerequisites.status -eq 'restart-required') { 'restart-required' } else { 'prerequisites-required' }
+            $report.nextAction = 'provision-project'
+            $exitCode = 2
+            return
+        }
+        if ($report.runtimePrerequisites.status -ne 'ready') { throw 'Could not verify the x64 VC++ runtime.' }
+    }
+    $report.stage='build'
     $argsUE=@('-Project',$descriptor,'-EngineRoot',$engine.Root)
     $null=Invoke-WorkspaceStep $deploy (@('build')+$argsUE)
     $report.checks.build='passed'
@@ -301,8 +376,13 @@ try {
         $report.stage='sdd'; $report.status='sdd-sync-required'; $report.nextAction='verify-project'; $exitCode=2; return
     }
     $report.stage='complete'; $report.status='ready'; $exitCode=0
-} catch { $report.error=$_.Exception.Message; if (!$report.nextAction) { $report.nextAction=$Action } }
+} catch {
+    $report.error=$_.Exception.Message
+    if (!$report.nextAction) { $report.nextAction=$Action }
+    $report.problem=Get-WorkspaceProblem $report.stage $report.error
+}
 finally {
+    if ($exitCode -eq 2 -and !$report.problem) { $report.problem=Get-WorkspaceProblem $report.stage $report.detail }
     if ($hasLock) { $lock.ReleaseMutex() }
     if ($lock) { $lock.Dispose() }
     $json=ConvertTo-Json $report -Depth 6

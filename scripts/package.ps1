@@ -5,6 +5,8 @@ function Get-RelayCapabilityMap {
         'deploy-skill' = @('skills/playablerelay-deploy/SKILL.md')
         'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','material','niagara','python','sdd','validation' |
             ForEach-Object { "skills/unreal-$_/SKILL.md" })
+        'asset-reimport' = @('skills/unreal-asset-reimport/.gitattributes', 'skills/unreal-asset-reimport/SKILL.md',
+            'skills/unreal-asset-reimport/scripts/snapshot_assets.py')
         'offline-tools' = @('offline/check_runtime.py', 'offline/check_editor.py',
             'offline/tool-python.lock.json', 'offline/editor-python.lock.json')
     }
@@ -55,19 +57,23 @@ function Test-RelayPackage {
     $sources = @('relay.cmd', 'scripts/deploy.ps1', 'scripts/package.ps1', 'scripts/history.ps1', 'scripts/engine.ps1', 'seed-files.txt',
         'scripts/git-tools.ps1', 'scripts/gitea.ps1', 'scripts/gitea-backup.ps1', 'scripts/handoff.ps1',
         'scripts/project-workspace.ps1', 'scripts/dev-mcp.ps1', 'offline/dev-mcp.lock.json',
-        'tools/dev_mcp_launcher.py','tools/dev_mcp_verify.py','tools/dev_mcp_sources.py',
+        'tools/dev_mcp_launcher.py','tools/dev_mcp_verify.py','tools/dev_mcp_sources.py','tools/task_memory.py','tools/task_memory_identity.py',
+        'tools/run_sop.py','tools/sop_definition.py','workflows/windows-playtest.lisp',
         'offline/toolchain-git.lock.json', 'offline/toolchain-ue5.9-win64.v1.json',
         'offline/prepare-tool-python.ps1', 'offline/agent-setup.ps1', 'offline/agent-setup.py',
         'offline/uv.lock.json', 'offline/gitea.lock.json',
-        'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py', 'tools/ue_find_object.py')
+        'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py', 'tools/ue_find_object.py',
+        'tools/ue_package_playtest.py', 'tools/ue_list_editor_tools.py', 'tools/ue_playtest_prerequisites.ps1')
     foreach ($group in (Get-RelayCapabilityMap).Values) { $sources += $group }
     $seedList = Join-Path $PackageRoot 'seed-files.txt'
     if (![IO.File]::Exists($seedList)) { throw 'Missing offline file: seed-files.txt. Extract the complete release ZIP.' }
     $sources += @([IO.File]::ReadAllLines($seedList) | ForEach-Object { 'seed/' + $_ })
-    $exampleRoot = 'examples/snake-3d/'
-    $sources += @($exampleRoot + 'files.txt'; $exampleRoot + 'tasks.md')
-    $exampleList = Get-RelayChildPath $PackageRoot ($exampleRoot + 'files.txt')
-    $sources += @([IO.File]::ReadAllLines($exampleList) | ForEach-Object { $exampleRoot + $_ })
+    foreach ($example in 'snake-3d','drawbridge') {
+        $exampleRoot = "examples/$example/"
+        $sources += @($exampleRoot + 'files.txt'; $exampleRoot + 'tasks.md')
+        $exampleList = Get-RelayChildPath $PackageRoot ($exampleRoot + 'files.txt')
+        $sources += @([IO.File]::ReadAllLines($exampleList) | ForEach-Object { $exampleRoot + $_ })
+    }
     $mapPath = Get-RelayChildPath $PackageRoot 'seed/Content/Maps/RelayStart.umap'
     if (![IO.File]::Exists($mapPath)) { throw 'Missing offline file: seed/Content/Maps/RelayStart.umap' }
     $stream = [IO.File]::OpenRead($mapPath)

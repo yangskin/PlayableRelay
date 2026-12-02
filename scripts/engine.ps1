@@ -440,8 +440,11 @@ function Invoke-RelayAutomation {
     $log = Join-Path $run 'automation.log'
     $testName = 'PlayableRelay.Seed.Play'
     $registration = Join-Path $descriptor.DirectoryName '.playablerelay/project.json'
-    if ([IO.File]::Exists($registration) -and (Read-RelayJson $registration).example -eq 'snake-3d') {
-        $testName = 'PlayableRelay.Snake3D.Play'
+    if ([IO.File]::Exists($registration)) {
+        switch ((Read-RelayJson $registration).example) {
+            'snake-3d' { $testName = 'PlayableRelay.Snake3D.Play' }
+            'drawbridge' { $testName = 'PlayableRelay.Drawbridge.Play' }
+        }
     }
     $arguments = @('"' + $descriptor.FullName + '"')
     $arguments += @('-RenderOffscreen', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',

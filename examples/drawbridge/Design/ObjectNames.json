@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "objects": [
+    {"map": "/Game/Maps/RelayStart", "label": "BP_Drawbridge", "aliases": ["吊桥", "桥", "drawbridge"]},
+    {"map": "/Game/Maps/RelayStart", "label": "Floor", "aliases": ["地面"]}
+  ]
+}

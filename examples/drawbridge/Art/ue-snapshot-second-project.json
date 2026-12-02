@@ -1,0 +1,146 @@
+{
+  "status": "passed",
+  "assets": [
+    {
+      "requested": "/Game/Bridge/Art/SM_Deck",
+      "path": "/Game/Bridge/Art/SM_Deck.SM_Deck",
+      "class": "StaticMesh",
+      "bounds": {
+        "min": [
+          -8.742277714191005e-06,
+          -100.00005340576172,
+          -16.0
+        ],
+        "max": [
+          600.0,
+          100.0,
+          21.0
+        ]
+      },
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ],
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>"
+    },
+    {
+      "requested": "/Game/Bridge/Art/SM_Deck_V1",
+      "path": "/Game/Bridge/Art/SM_Deck_V1.SM_Deck_V1",
+      "class": "StaticMesh",
+      "bounds": {
+        "min": [
+          -8.742277714191005e-06,
+          -100.00005340576172,
+          -16.0
+        ],
+        "max": [
+          600.0,
+          100.0,
+          21.0
+        ]
+      },
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ],
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>"
+    },
+    {
+      "requested": "/Game/Bridge/Art/SM_Deck_V2",
+      "path": "/Game/Bridge/Art/SM_Deck_V2.SM_Deck_V2",
+      "class": "StaticMesh",
+      "bounds": {
+        "min": [
+          -8.742277714191005e-06,
+          -100.00005340576172,
+          -16.0
+        ],
+        "max": [
+          600.0,
+          100.0,
+          21.0
+        ]
+      },
+      "materials": [
+        "/Game/Bridge/Art/M_DeckStone.M_DeckStone",
+        "/Game/Bridge/Art/M_DeckBrass.M_DeckBrass"
+      ],
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_DEFAULT: 0>"
+    },
+    {
+      "requested": "/Game/Bridge/Art/SK_Deck",
+      "path": "/Game/Bridge/Art/SK_Deck.SK_Deck",
+      "class": "SkeletalMesh",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton.SK_Deck_Skeleton",
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ]
+    },
+    {
+      "requested": "/Game/Bridge/Art/AN_Deck",
+      "path": "/Game/Bridge/Art/AN_Deck.AN_Deck",
+      "class": "AnimSequence",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton.SK_Deck_Skeleton",
+      "length_seconds": 2.4583332538604736,
+      "samples": [
+        {
+          "bone": "Hinge",
+          "time": 1.2,
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            -5.061425044810316e-24,
+            -0.38243048479252073,
+            -1.2228829270268204e-23,
+            0.9239842662628828
+          ]
+        }
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "query": "ArtFixture_Deck",
+      "label": "ArtFixture_Deck",
+      "path": "/Game/Bridge/Art/ArtFixture.ArtFixture:PersistentLevel.StaticMeshActor_0",
+      "location": [
+        123.0,
+        456.0,
+        78.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "components": [
+        {
+          "class": "StaticMeshComponent",
+          "path": "/Game/Bridge/Art/ArtFixture.ArtFixture:PersistentLevel.StaticMeshActor_0.StaticMeshComponent0",
+          "materials": [
+            "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+            "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+          ],
+          "collision_profile": "BlockAll",
+          "mesh": "/Game/Bridge/Art/SM_Deck.SM_Deck"
+        }
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "path": "/Game/Bridge/Art/ArtFixture.ArtFixture:PersistentLevel.DirectionalLight_0",
+      "class": "DirectionalLight",
+      "intensity": 10.0
+    }
+  ]
+}

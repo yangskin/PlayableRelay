@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>吊桥时机试玩</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui; background: #101c26; color: #f2f4e9; }
+    body { margin: 0; }
+    main { max-width: 1100px; margin: auto; padding: 20px; }
+    h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); }
+    p { line-height: 1.5; color: #cad7dc; }
+    .layout { display: grid; grid-template-columns: 1fr 270px; gap: 16px; }
+    canvas { width: 100%; height: auto; background: #162c38; border: 1px solid #607985; border-radius: 12px; }
+    .panel { background: #203340; border: 1px solid #526b73; border-radius: 12px; padding: 16px; }
+    button { font: inherit; background: #e8b85f; color: #192b2d; border: 0; border-radius: 6px; padding: 10px 14px; cursor: pointer; margin: 4px; }
+    button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+    .secondary { background: #c5d5d2; }
+    fieldset { border: 1px solid #789; padding: 10px; border-radius: 8px; }
+    label { display: block; padding: 6px; }
+    .status { font-size: 1.2rem; font-weight: bold; color: #ffdc91; min-height: 2em; }
+    .small { font-size: .9rem; }
+    output { display: block; overflow-wrap: anywhere; }
+    @media (max-width: 750px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>吊桥时机试玩</h1>
+    <p>走近机关按 E 放桥，桥放平后穿过。留意预警和通行时间；落水或时间耗尽后按 R 重试。</p>
+    <div class="layout">
+      <section>
+        <canvas id="view" width="900" height="440" role="img" aria-label="吊桥、玩家、河岸与终点的侧视图"></canvas>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <p>键盘：A / D 或 ← / → 移动 · E 触发 · R 重试。也可使用下方按钮。</p>
+        <div aria-label="操作按钮">
+          <button id="left" class="secondary">← 左移</button>
+          <button id="trigger">E 放桥</button>
+          <button id="right" class="secondary">右移 →</button>
+          <button id="reset" class="secondary">R 重试</button>
+        </div>
+      </section>
+      <aside class="panel">
+        <h2>比较时机</h2>
+        <fieldset>
+          <legend>试玩方案</legend>
+          <label><input type="radio" name="variant" value="A"> A：预警 0.35 秒，通行 1.6 秒</label>
+          <label><input type="radio" name="variant" value="B" checked> B：预警 0.9 秒，通行 3 秒</label>
+        </fieldset>
+        <p class="small">两方案下放、抬起均为 0.6 秒。默认选择 B。</p>
+        <label>桥面模型
+          <select id="model">
+            <option value="v1">木铁 V1</option>
+            <option value="v2">石材与黄铜 V2</option>
+          </select>
+        </label>
+        <button id="replay">重放导入记录</button>
+        <input id="import" type="file" accept="application/json,.json" aria-label="导入记录" hidden>
+        <button id="export">导出选择与操作记录</button>
+        <output id="summary"></output>
+        <p class="small">记录保存在当前页面会话；关闭页面前导出 JSON，可交给下一位客户端重放和讨论。</p>
+      </aside>
+    </div>
+  </main>
+  <script src="model-data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

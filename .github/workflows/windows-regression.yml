@@ -22,6 +22,8 @@ jobs:
         run: python tools/package.py
       - name: Verify reproducible release and standalone skill contents
         run: python tests/release_bundle.py
+      - name: Verify standalone delivery revision selection and archive manifest
+        run: python tests/playtest_delivery.py
       - name: Build the standalone remote deployment skill and SOP
         run: python tools/package_remote_skill.py
       - name: Upload the reproducible candidate for hardware tests
@@ -55,7 +57,19 @@ jobs:
       - name: Provision and resume a standalone project
         run: |
           $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
-          .\tests\project_bootstrap.ps1 -Archive $skill -InstallerDirectory dist\installers
+          .\tests\project_bootstrap.ps1 -Archive $skill -InstallerDirectory dist\installers -EvidencePath (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json')
+      - name: Verify native Memory and Lisp task recovery across clients
+        run: |
+          $evidence = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json') | ConvertFrom-Json
+          $env:LOCALAPPDATA = Join-Path $evidence.fixture 'profile'
+          $python = Join-Path $env:LOCALAPPDATA 'PlayableRelay/runtimes/python-3.11.9/python.exe'
+          $mcp = Join-Path $evidence.fixture 'game/.playablerelay/mcp'
+          $revision = (Get-Content -Raw offline/dev-mcp.lock.json | ConvertFrom-Json).memory.revision
+          $source = Join-Path $mcp ('memory-' + $revision)
+          $packages = Join-Path $mcp 'python-packages'
+          python tests/task_memory_integration.py --source $source --packages $packages --server-python $python
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/sop_integration.py --source $source --packages $packages
       - name: Bootstrap uv and Python without system installs
         run: .\tests\agent_uv.ps1 -InstallerDirectory dist\installers
       - name: Push, back up, restore and clone a private Git LFS repository

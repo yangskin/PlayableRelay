@@ -182,6 +182,7 @@ $editorPath = TomlString $editorPython
 $depsArg = TomlString $deps
 $launcher = Get-McpChild 'launcher.py'
 Copy-Item -LiteralPath (Join-Path $root 'tools/dev_mcp_launcher.py') -Destination $launcher -Force
+Copy-Item -LiteralPath (Join-Path $root 'tools/task_memory_identity.py') -Destination (Get-McpChild 'task_memory_identity.py') -Force
 $launcherArg = TomlString $launcher
 $block = @"
 

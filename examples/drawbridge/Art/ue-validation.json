@@ -1,0 +1,151 @@
+{
+  "status": "passed",
+  "engine_version": "5.9.0-60738873+++UE5+Release-5.9",
+  "steps": [
+    {
+      "step": "import",
+      "source": "deck-v1-static.fbx",
+      "requested": "SM_Deck_V1",
+      "kind": "static",
+      "paths": [
+        "/Game/Bridge/Art/SM_Deck_V1.SM_Deck_V1"
+      ]
+    },
+    {
+      "step": "import",
+      "source": "deck-v2-static.fbx",
+      "requested": "SM_Deck_V2",
+      "kind": "static",
+      "paths": [
+        "/Game/Bridge/Art/SM_Deck_V2.SM_Deck_V2"
+      ]
+    },
+    {
+      "step": "import",
+      "source": "deck-v1-static.fbx",
+      "requested": "SM_Deck",
+      "kind": "static",
+      "paths": [
+        "/Game/Bridge/Art/SM_Deck.SM_Deck"
+      ]
+    },
+    {
+      "step": "bounds",
+      "minimum": [
+        -8.742277714191005e-06,
+        -100.00005340576172,
+        -16.0
+      ],
+      "maximum": [
+        600.0,
+        100.0,
+        21.0
+      ]
+    },
+    {
+      "step": "tuned_before",
+      "asset": "/Game/Bridge/Art/SM_Deck.SM_Deck",
+      "triangles": 240,
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "material": "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "position": [
+        123.0,
+        456.0,
+        78.0
+      ]
+    },
+    {
+      "step": "import",
+      "source": "deck-v2-static.fbx",
+      "requested": "SM_Deck",
+      "kind": "static",
+      "paths": [
+        "/Game/Bridge/Art/SM_Deck.SM_Deck"
+      ]
+    },
+    {
+      "step": "mesh_reimport",
+      "asset": "/Game/Bridge/Art/SM_Deck.SM_Deck",
+      "triangles": 288,
+      "collision_mode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "material": "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "position": [
+        123.0,
+        456.0,
+        78.0
+      ],
+      "instance_mesh": "/Game/Bridge/Art/SM_Deck.SM_Deck",
+      "instance_material": "/Game/Bridge/Art/M_DeckWood.M_DeckWood"
+    },
+    {
+      "step": "import",
+      "source": "deck-v1-skeletal.fbx",
+      "requested": "SK_Deck",
+      "kind": "skeletal",
+      "paths": [
+        "/Game/Bridge/Art/SK_Deck.SK_Deck"
+      ]
+    },
+    {
+      "step": "skeletal_bounds",
+      "minimum": [
+        -8.742277714191005e-06,
+        -100.00005340576172,
+        -16.0
+      ],
+      "maximum": [
+        600.0,
+        100.0,
+        21.0
+      ]
+    },
+    {
+      "step": "import",
+      "source": "deck-action.fbx",
+      "requested": "AN_Deck",
+      "kind": "animation",
+      "paths": [
+        "/Game/Bridge/Art/AN_Deck.AN_Deck"
+      ]
+    },
+    {
+      "step": "import",
+      "source": "deck-action-v2.fbx",
+      "requested": "AN_Deck",
+      "kind": "animation",
+      "paths": [
+        "/Game/Bridge/Art/AN_Deck.AN_Deck"
+      ]
+    },
+    {
+      "step": "animation_reimport",
+      "asset": "/Game/Bridge/Art/AN_Deck.AN_Deck",
+      "skeleton": "/Game/Bridge/Art/SK_Deck_Skeleton.SK_Deck_Skeleton",
+      "mesh": "/Game/Bridge/Art/SK_Deck.SK_Deck",
+      "before_rotation": [
+        -6.6076613201192845e-24,
+        -0.4992608009850926,
+        -1.1467392933191086e-23,
+        0.8664517601111581
+      ],
+      "after_rotation": [
+        -5.0569462888458196e-24,
+        -0.38209207954111335,
+        -1.2230682034838853e-23,
+        0.9241242572035147
+      ]
+    },
+    {
+      "step": "animation_mesh_unchanged",
+      "sha256": "2620f288883dbaa572d89aeb7584584a6cab402a01635c7f8eac68faea0c9057"
+    },
+    {
+      "step": "light",
+      "kind": "DirectionalLight",
+      "intensity": 10.0
+    },
+    {
+      "step": "complete"
+    }
+  ]
+}

@@ -13,3 +13,5 @@
 - 远端验收使用 [运维 Skill](skills/playablerelay-remote-deploy/SKILL.md) 和[部署 SOP](skills/playablerelay-remote-deploy/references/deployment-sop.md)。每个真实远端故障记录到 [实测台账](skills/playablerelay-remote-deploy/references/remote-incidents.md)，保留首次失败和复验结果。`uv run --locked python tools/package_remote_skill.py` 将对应的初始化 ZIP、SOP 和验收脚本一起交付。
 - 第二阶段的工程约定放在 `seed/Design/`。查询已保存的关卡对象从 `relay.cmd find-object` 进入。改动对象命名或查询时，用 `tests/object_lookup.ps1 -Archive <待发布 ZIP>` 在独立 UE 工程检查中文别名、多候选、找不到对象、按实例路径复查和工程文件状态。
 - 工程内按任务交接从 `relay.cmd handoff` 进入。用 `tests/handoff.ps1 -Archive <待发布 ZIP>` 检查并发和跨克隆接续；要复查手调值，追加 `-TunedFixture <acceptance.ps1 生成的 Restored Game> -EngineRoot <UE 目录>`，测试会在两个新克隆中读取关卡。
+- 新建工程的任务记录、检查点和 Lisp SOP 使用项目 Memory MCP，默认配置本机用户标识并关闭 LLM。变更后用 `tests/task_memory_integration.py` 和 `tests/sop_integration.py` 验证独立进程的读写、续跑与失败恢复。远端任务同步单独验收，需要已连接的 Memory Hub。[任务记忆](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
+- 吊桥案例的新增文件要列入 `examples/drawbridge/files.txt`。网页键盘试玩、UE 视口试玩、Blender 源与 UE 重导入分别验收。Windows 试玩包从工程的已提交版本构建，记录 ZIP 摘要、版本和实际运行结果。[开发工作流](docs/unreal-workflows.md)

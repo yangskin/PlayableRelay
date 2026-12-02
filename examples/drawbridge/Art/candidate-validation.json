@@ -1,0 +1,45 @@
+{
+    "status":  "passed",
+    "cases":  [
+                  {
+                      "name":  "placeholder",
+                      "action":  "placeholder",
+                      "sha256":  "d2997f96267f8d0c5b5c856a6bedb8fcec98e06c6df1838430e3b3255e765a88",
+                      "color":  [
+                                    0.31,
+                                    0.12,
+                                    0.045
+                                ],
+                      "referenceSha256":  null
+                  },
+                  {
+                      "name":  "existing",
+                      "action":  "existing",
+                      "sha256":  "22c9642283b943ec23715e477c834b91e6c178457cd23970fe2d28fa1bcbf335",
+                      "color":  null,
+                      "referenceSha256":  null
+                  },
+                  {
+                      "name":  "text",
+                      "action":  "generated",
+                      "sha256":  "e0db6c55ba9ac6058344310c97bd7f7336c7a7056e4762d1554740b623d052b5",
+                      "color":  [
+                                    0.12,
+                                    0.09,
+                                    0.07
+                                ],
+                      "referenceSha256":  null
+                  },
+                  {
+                      "name":  "reference",
+                      "action":  "generated",
+                      "sha256":  "ca9a42131cab15a9868208507b7d4899b3eff50bdb640b5fed487fa80609f2b8",
+                      "color":  [
+                                    0.2872080100542007,
+                                    0.29456286008280586,
+                                    0.3128130888326268
+                                ],
+                      "referenceSha256":  "98d9a32ea704bc5a7d2ff6cc20a61a7b19b3a312857cd57ce818c95fa3b3f035"
+                  }
+              ]
+}

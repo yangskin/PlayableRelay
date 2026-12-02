@@ -1,8 +1,8 @@
 # PlayableRelay
 
-把 `playablerelay-init-0.2.0.dev5.zip` 交给能执行本机命令的 Windows Agent，说 **“用这个 Skill 做一个 3D 贪吃蛇”**。Agent 会在对话里确认工程目录和 SDD 空间，随后创建 UE 5.9 工程、配置开发能力并试玩。你可以说“项目放在我的文档，规格放在项目的 Design/SDD”。已有 Git、Python、uv 和 Visual Studio 均可复用；缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+把 `playablerelay-init-0.2.0.dev6.zip` 交给能执行本机命令的 Windows Agent，说 **“做一个可以放下吊桥、走到对岸的小游戏，工程放在我的文档，规格放工程里的 Design/SDD”**。也可以要求制作 3D 贪吃蛇。Agent 会创建 UE 5.9 工程、配置工具并试玩。已有 Git、Python、uv 和 Visual Studio 均可复用，缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
 
-新工程包含八项 Unreal 开发 Skills、根目录协作规则、工程级编辑器与记忆 MCP、轻量本地私有 Git/LFS。当任务是 3D 贪吃蛇，Agent 会装配专用案例，用键盘沿三个轴移动并吃食物，按 R 重开。通用种子也提供点击方块的基础试玩。想继续调整玩法、保存版本或查看测试截图，直接告诉 Agent。[开发工作流](docs/unreal-workflows.md) · [Agent 调用 API](docs/project-api.md)
+新工程包含九项 Unreal 开发 Skills、协作规则、编辑器与记忆 MCP、轻量本地私有 Git/LFS。吊桥案例自带离线网页原型，用来比较预警与通行时机。Agent 可按已保存的 Git 版本生成独立 Windows 试玩包。贪吃蛇支持三轴移动和 R 重开，通用种子提供点击方块的基础试玩。[开发工作流](docs/unreal-workflows.md) · [Agent 调用 API](docs/project-api.md)
 
 初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools、Windows SDK 和 UE 编辑器编译所需的 .NET Framework SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
 
@@ -73,7 +73,9 @@ $project = "D:\Games\MyDemo\MyDemo.uproject"
 
 ## 换一个 Agent 继续工作
 
-对 Agent 说“把机关方块的进度交给下一个客户端”。Agent 把已确认的决定、失败尝试、证据和下一步写入工程的 `.playablerelay/memory/`。下一位 Agent 可以列出任务，按名字接手。交接本身只需 Windows PowerShell。跨设备时按工程原有的 Git 或其他版本管理流程同步这份 Markdown。
+对 Agent 说“把机关方块的进度交给下一个客户端”。新工程默认用本地 Memory MCP 保存决定、失败、证据和下一步。Lisp SOP 可通过任务标识接续，用户无需配置模型密钥。跨机器时可用工程原有的 Git 传递共享记忆。团队需要任务分派、上报和远端确认时，另行连接支持任务命令的 Memory Hub。[Lisp SOP](docs/lisp-sop.md) · [工程任务记忆](docs/task-memory.md)
+
+以下入口可读取早期工程保存在 `.playablerelay/memory/` 的 Markdown 交接。
 
 ```powershell
 .\relay.cmd handoff -Project $project
@@ -102,9 +104,9 @@ $revision = Read-Host "要恢复的提交号"
 ```powershell
 git lfs pull
 uv run --locked python tools/package.py
-.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev5.zip
-.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev5.zip
-.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev5.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev6.zip
+.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev6.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev6.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
 ```
 
 一次真实试玩可单独运行 `.\relay.cmd test -Project $project`。成功时输出本次 Automation JSON 报告和 PIE 截图路径。种子地图的生成脚本为 `tools/create_map.py`，可在单独的空白工程中通过 UE 的 `-ExecutePythonScript` 和 `-EnablePlugins=PythonScriptPlugin` 运行。发布包内的 `tools/verify_map.py` 可检查默认地图、方块引用和出生点。

@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)][string]$ProjectDirectory,
     [Parameter(Mandatory)][string]$SddSpace,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
-    [ValidateSet('none','snake-3d')][string]$Example,
+    [ValidateSet('none','snake-3d','drawbridge')][string]$Example,
     [string]$EngineRoot,
     [string]$InstallerDirectory,
     [string]$SddReceipt,

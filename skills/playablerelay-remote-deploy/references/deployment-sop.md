@@ -49,6 +49,14 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 
 检查导出结果、文件存在性及可访问性。向用户报告目标工程、SDD、包摘要、各项实际结果、证据位置与剩余阻断；不泄露凭据、私有 IP 或机器专属配置。`VerifyOnly` 沿用该工程已完成的 provision 报告，与本次 verify 报告配对导出；找不到原报告时标明缺失，不能声称完整交付。
 
+## 用户指定远端 WorkBuddy 桌面时
+
+在已授权的远端控制会话核对目标设备与 WorkBuddy 窗口。通过远端 Computer Use 打开一个新的本地任务，选择空工程目录，沿用 UI 显示的默认模型。将独立初始化 Skill 放在该客户端可访问的位置，在对话中引用它并给出项目、SDD 和玩法要求。记录 Skill 读取或调用、脚本退出码、工程提交、UE 测试名与结果。设备侧的空目录、模型回复或进程启动只能说明相应步骤。若工具仍在执行，观察同一任务并读取其新报告。
+
+验证 WorkBuddy 原生安装时，进入「专家·技能·连接器」的「技能」，选择「添加技能 → 上传技能」，选取交付的本地 Skill 包。在「已安装」核对名称，在新任务中调用并记录实际执行。WorkBuddy 5.11.3 远端实测看到了「上传技能」入口和会话中的 `/` 提示。从解压目录读取 `SKILL.md` 的验收应单列。[WorkBuddy 官方技能指南](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)
+
+工程创建后，让同一客户端从项目里读取任务记忆并执行已登记的 SOP。关卡手调应从已保存资产读回。默认本地 Memory 可在无 LLM 时使用。远端 Hub 连接及 `memory_task_sync` 单独验收。遇到上游 `task_hub_required` 时保留本地检查点，向调用者返回连接状态。
+
 ## 只有聊天通道时回传证据
 
 可直接传 ZIP 时核对导出器给出的文件长度和 SHA-256。目标机与接收机之间没有共享文件夹时，Agent 可用本 Skill 的 `scripts/Transfer-RelayEvidence.ps1`。先在目标机运行 `-Action Describe -Archive <证据.zip>`，记下字节数、摘要、总片数。随后对从 1 开始的每个序号单独运行 `-Action ReadChunk -Archive <证据.zip> -Index <序号>`。每次命令会返回一行；用支持独立保留每项输出的授权通道传送，各行在接收端专属目录内分别保存为文本文件。缺少某片只补该片。

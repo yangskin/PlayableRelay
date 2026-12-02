@@ -1,0 +1,27 @@
+# 第二阶段验收记录
+
+本轮在 UE 5.9.0（CL 60738873）开发分支上实现吊桥案例。以下记录分别对应计划中的 B01–B09。标明为人工的项目需要实际参与者留下结果。[开发计划](https://chatgpt.com/space/page_d4cbe096cb2c8191ac315a946e255bfb)
+
+| 项目 | 已取得的证据 | 待补证据 |
+| --- | --- | --- |
+| B01 中文定位与共用规则 | 吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。按名称查询已保存的关卡可取得实际实例。 | 新人亲自在编辑器定位并保存一次手调。 |
+| B02 工具与任务记忆 | 远端 WorkBuddy 默认模型完成过新建方块工程。固定版本 Memory MCP 的本地跨进程写读、默认身份及无 Hub 错误均已实测。 | 从本轮吊桥工程、此次候选 Skill 接续，并核对创作者已经确认的参数。 |
+| B03 两种机关时机 | 离线浏览器中的真实输入覆盖了 A 的失败和成功、B 的成功。已保存参数、操作事件、所选 B 与复放结果。[原型](../../examples/drawbridge/Prototype/index.html) | 当前 B 是自动比较的选择，尚无创作者确认。 |
+| B04 稳定机关与原生扩展 | UE 官方 MCP 返回了 106 个可描述的工具集。UE 5.9 的 UBT 为真实工程生成编译数据库，clangd 从吊桥调用定位到引擎 `PrimitiveComponent.h` 第 2034 行的 `SetCollisionEnabled`。 | 本轮最终包复测。 |
+| B05 可见状态与逻辑 | 同一地图、同一输入下，故障注入时 HUD 显示可以过桥，画面中桥面缺失。修正后同视角可见桥面。Automation 验证受控 Pawn、移动和脚下桥面。 | 最终骨骼外观复测。 |
+| B06 三种素材入口 | 本地 PowerShell API 对占位、既有素材、中文描述和本地参考图分别执行并保存摘要。UE 实测在同一静态网格引用上从 240 三角形重导为 288，保留手调材质、碰撞和实例位置。[素材报告](../../examples/drawbridge/Art/ue-validation.json) | 同一关卡灯光下比较两版外观，复查重开后的材质。 |
+| B07 可编辑动作 | Blender 源含单铰链与动作。单独重导动作后，采样姿态改变，骨架、网格及其摘要可复核。 | 新动作与实际玩法触发、桥面碰撞的联调结果。 |
+| B08 独立 Windows 试玩 | v1 已从提交 `8b86a904c75a8c5980547b29294ad8c1473314ad` 构建。解压后在开发机启动 `RelaySeed.exe`，加载 `RelayStart` 和 `DrawbridgeGameMode`，渲染并正常退出。ZIP 为 349,785,443 字节，SHA-256 为 `52c18cf79c40123789a43e8ef317808f6767bdbd7778fce945e6ead8ade064aa`。 | 第二版及无编辑器参与者的真实反馈。 |
+| B09 能力提取 | 资产重导 Skill 和快照脚本已加入按项更新、回滚与重新应用测试。 | 最终包摘要和第二个工程中重开复查的结果。 |
+
+## 远端 WorkBuddy 基线
+
+吊桥基线中同一次自动化运行包含故障注入和恢复后的两次输入。HUD 均显示 `OPEN - CROSS NOW`，可对照视口内的桥面。[故障画面](drawbridge/open-bridge-missing.png) · [恢复后的画面](drawbridge/open-bridge-visible.png)
+
+WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-init` 并在独立新工程完成点击方块任务。独立 Skill 是 `0.2.0.dev5`，SHA-256 为 `6031081bc6524e62bd7eac8ec5e36513bbde5b85550cb8d6fbdfe072e3c24c40`。工程提交为 `b2231f56bbcfc694ad505e498a0094b2f0f2d105`。Automation 的 `PlayableRelay.Seed.Play` 成功 1 项、失败 0 项。
+
+点击前、后两张实际视口图均为 1280×722，SHA-256 分别为 `8d49df9854bbc4476e8672852edbe6c828ca4947d47b9d7b090e79bcb2a57009` 和 `2db4e81de45784d9ca56ef5c2e1083f323453f69e04ccd69c52864ddafcc1a4b`。运行库版本警告、首次防火墙提示和 UE 5.9 的编译签名问题见远端台账。此前的 3D 贪吃蛇已在两台机器独立创建和试玩。[远端故障记录](../../skills/playablerelay-remote-deploy/references/remote-incidents.md) · [贪吃蛇双机验收](ue59-snake.md)
+
+## 无 Hub 的任务记忆
+
+在隔离工程通过发布入口调用了原生 `memory_task_sync`，请求为 `{"action":"sync"}`。退出码为 1，返回 `ok=false`、`error=task_hub_required`、`hub_connection.status=disabled` 和 `task_outbox_failures=0`。同一工程的 Lisp SOP 已通过本地 Memory MCP 写入定义、步骤和检查点，由独立进程读取并核对证据。真正的远端接受需要已配置的服务端返回相应结果。[工程任务记忆](../task-memory.md) · [固定版上游实现](https://github.com/yangskin/Memory/blob/46e1a084f1099b9f7c713bf67c610971efd58be0/servers/memory_server/memory_task_sync.py)

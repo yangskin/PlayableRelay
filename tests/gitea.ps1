@@ -105,6 +105,9 @@ try {
     $canStop = $true
     Run-Step 'Start isolated loopback service from extracted release' {
         $setup = Call-Service 'setup' $options
+        $ini = [IO.File]::ReadAllText((Join-Path $instanceRoot 'app.ini'))
+        if ($ini -notmatch '(?m)^SSH_CREATE_AUTHORIZED_KEYS_FILE = false\s*$' -or
+            $ini -notmatch '(?m)^SSH_ROOT_PATH = data/ssh\s*$') { throw 'Loopback repository must isolate SSH files from the Windows account.' }
         if ($setup -notmatch '(?m)^GITEA_READY\b' -or !(Test-Path -LiteralPath $instanceRoot -PathType Container)) { throw "Service is not ready in the isolated profile. $setup" }
         $status = Call-Service 'status'
         if ($status -notmatch '(?im)^GITEA_STATUS\b[^\r\n]*running=true\b') { throw "Unexpected service status. $status" }

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory,
     [ValidateSet('plan-project','provision-project','verify-project','agent-setup')][string]$Action,
-    [ValidateSet('none','snake-3d')][string]$Example,
+    [ValidateSet('none','snake-3d','drawbridge')][string]$Example,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$ReportPath, [string]$EngineRoot, [string]$SddReceipt)
 $ErrorActionPreference = 'Stop'
 $skill = Split-Path -Parent $PSScriptRoot

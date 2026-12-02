@@ -13,21 +13,24 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def release_files(root):
     seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
-    example_dir = "examples/snake-3d"
-    overlay = (root / example_dir / "files.txt").read_text(encoding="utf-8").splitlines()
-    for name in [*seed, *overlay]:
-        path = PurePosixPath(name)
-        if not path.parts or path.is_absolute() or ".." in path.parts or ":" in name or "\\" in name:
-            raise ValueError(f"Unexpected project file path: {name}")
     files = {
         "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
         "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
-        *(f"{example_dir}/{name}" for name in [*overlay, "files.txt", "tasks.md"]),
     }
+    for example in ("snake-3d", "drawbridge"):
+        directory = f"examples/{example}"
+        entries = (root / directory / "files.txt").read_text(encoding="utf-8").splitlines()
+        files.update(f"{directory}/{name}" for name in [*entries, "files.txt", "tasks.md"])
+    for name in files:
+        path = PurePosixPath(name)
+        if path.is_absolute() or ".." in path.parts or ":" in name or "\\" in name or path.as_posix() != name:
+            raise ValueError(f"Unexpected project file path: {name}")
     for pattern in ("scripts/*.ps1", "docs/*.md", "offline/*.py", "offline/*.json",
                     "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/*mcp*.py",
-                    "skills/unreal-*/SKILL.md", "skills/unreal-*/references/*.md"):
+                    "tools/task_memory*.py", "tools/run_sop.py", "tools/sop_definition.py", "workflows/*.lisp",
+                    "skills/unreal-*/SKILL.md", "skills/unreal-*/.gitattributes",
+                    "skills/unreal-*/references/*.md", "skills/unreal-*/scripts/*.py"):
         files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
     # This maintainer report cites the final ZIP digest.
     files.discard("docs/phase-one.md")
@@ -37,6 +40,8 @@ def release_files(root):
 
 def checked_data(root, name):
     data = (root / name).read_bytes()
+    if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+        raise ValueError(f"Missing Git LFS content in {name}. Run git lfs pull.")
     if name.endswith((".umap", ".uasset")) and data[:4] != bytes.fromhex("c1 83 2a 9e"):
         raise ValueError(f"Missing UE package data in {name}. Run git lfs pull.")
     return data
