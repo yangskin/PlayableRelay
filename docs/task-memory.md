@@ -50,3 +50,11 @@ SOP 正式入口回归使用相同源码和依赖路径：
 测试在全新临时 Git 工程中运行 `relay.cmd sop-validate`、`sop-run` 和 `sop-status`，使用独立的 Memory 服务进程，无需 UE 或 LLM；其中不可达服务检查仅访问本机回环和一次性测试凭据。它检查跨进程续跑、失败记录、游戏版本变更和证据损坏，结束后清理自己的工程。
 
 跨设备复核时先同步已提交的 `memory-bank/` 中项目共享记录和运行所需工程；个人 journal 不应强行加入共享版本库，再为新克隆配置自己的本地 Memory MCP；不要复制旧机器 `.ai-memory/` 索引或设备私有凭据。运行 `sop-status` 前还要按交接记录传入并校验对应 `Saved/PlayableRelay/SopRuns/` 证据；缺失或哈希不符不得当作完成。集成测试在全新 clone 上先检查缺证据，再复制隔离测试证据并复查，结果以上游索引实际读回为准。
+
+## 真实 Hub 协议的隔离验证
+
+固定上游 [Memory 版本归档](https://github.com/yangskin/Memory/tree/46e1a084f1099b9f7c713bf67c610971efd58be0)的 `memory_hub/` 包含独立服务端；PlayableRelay 装入工程的精简 MCP 来源只包含客户端，不会自动部署该服务。上游 [Hub 说明](https://github.com/yangskin/Memory/blob/46e1a084f1099b9f7c713bf67c610971efd58be0/memory_hub/README.md)给出 PostgreSQL、设备注册和 Token 要求。任务状态由 Hub 的 Task Graph 权威维护，设备凭据必须具有 `events:write` 和 `context:read`，设备绑定及版本、assignment epoch 和 command ID 按服务端协议检查。实际团队部署需用户自行指定和授权远端服务及凭据；本地 SOP 无需 Hub。
+
+维护者可手动触发 `.github/workflows/memory-hub-integration.yml`。该专用作业在临时容器中使用独立 PostgreSQL 16 服务，不映射数据库端口；校验固定源归档 SHA-256 后启动原版 Hub API，仅监听作业容器的回环 HTTPS，使用临时证书和一次性测试凭据。测试不启动 Hub worker、不调用 LLM；原生 MCP 分别在两个进程中执行 create、幂等重试、assign、claim、task、sync 和 history，并检查服务端权威响应。测试证书只对临时子进程生效，不修改宿主信任。该作业不接入团队 Hub，不发布任何服务，也不证明实际团队远端部署或跨设备网络已配置。
+
+作业和 `tests/task_memory_hub_integration.py` 只接受专用临时数据库标识；没有相应容器和 PostgreSQL 的开发机不要将其指向现有数据库。单独的 Memory MCP 本地测试与本服务协议测试互相独立；一方通过不代表另一方也已运行。

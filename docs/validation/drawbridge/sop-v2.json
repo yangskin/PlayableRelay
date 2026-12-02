@@ -1,0 +1,34 @@
+{
+  "status": "complete",
+  "task": "drawbridge-playtest-v2",
+  "revision": "dc12c0bc1e11a01d2ad9a0b119a72ad8c5cb49b4",
+  "completed": [
+    {
+      "step": "locate",
+      "evidence": {
+        "log": "Saved/PlayableRelay/SopRuns/drawbridge-playtest-v2/locate-9b3755294ef1.log",
+        "logSha256": "e425c7c7192acc3250acb9ac5dfac6f11ffbabec60cfdc1709605982fd8a3986"
+      }
+    },
+    {
+      "step": "play",
+      "evidence": {
+        "log": "Saved/PlayableRelay/SopRuns/drawbridge-playtest-v2/play-85d50a7f0f64.log",
+        "automation": "Saved/PlayableRelay/Reports/182ee5125fd244fd89de1d60031d0c52/index.json",
+        "screenshot": "Saved/PlayableRelay/Reports/182ee5125fd244fd89de1d60031d0c52/PIE.png",
+        "logSha256": "d8a52a65a5d6e8fa8e0b2f5b7b4a643a36ece5326305e32858b7d3886c1c7e4e",
+        "automationSha256": "380dc870c42a007c328658e2d8378454b909bb1ddd3cfa47cd5e49327f55bcad",
+        "screenshotSha256": "70d2c0058e979d036463cf440e83996132725a9ccb53344ff1c21f66323542e4"
+      }
+    },
+    {
+      "step": "deliver",
+      "evidence": {
+        "log": "Saved/PlayableRelay/SopRuns/drawbridge-playtest-v2/deliver-f695894e9d80.log",
+        "archive": "Saved/PlayableRelay/SopRuns/drawbridge-playtest-v2/deliver-dc12c0bc1e11.zip",
+        "sha256": "49a4a83c3551e419c0cb767d62bb5d9d11a3b22b0d7f41785a4b916699de84e6",
+        "logSha256": "ea0b555e7e3520dec407b4c596b0fbbd34ab019221cca59d09e88df77ccee12a"
+      }
+    }
+  ]
+}

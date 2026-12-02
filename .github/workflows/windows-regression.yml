@@ -115,6 +115,12 @@ jobs:
         run: python tests/playtest_delivery.py
       - name: Build the standalone remote deployment skill and SOP
         run: python tools/package_remote_skill.py
+      - name: Verify WorkBuddy project Skill installation and reuse
+        run: |
+          python tests/workbuddy_remote_package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
+          .\tests\workbuddy_project_skill.ps1 -SkillArchive $skill
       - name: Upload the reproducible candidate for hardware tests
         uses: actions/upload-artifact@v4
         with:
