@@ -90,8 +90,14 @@ def revision(project, recorded=None):
               "Resources", "Shaders", "Art", "Prototype", "Tools", "Editor", project.name)
     dirty = git("status", "--porcelain", "--untracked-files=normal", "--", *inputs)
     if dirty:
-        raise SopError("project_changes_unsaved", "Pending game files:\n" + "\n".join(dirty.splitlines()[:20]),
-                       "Inspect the changes, save the intended revision, then start its SOP.")
+        # On Windows, a restored file can retain an M status even when its staged,
+        # working and committed bytes agree. Check content, staged edits and new files.
+        changes = set(git("diff", "--name-only", "HEAD", "--", *inputs).splitlines())
+        changes.update(git("diff", "--cached", "--name-only", "HEAD", "--", *inputs).splitlines())
+        changes.update(git("ls-files", "--others", "--exclude-standard", "--", *inputs).splitlines())
+        if changes:
+            raise SopError("project_changes_unsaved", "Pending game files:\n" + "\n".join(sorted(changes)[:20]),
+                           "Inspect the changes, save the intended revision, then start its SOP.")
     head = git("rev-parse", "--verify", "HEAD")
     if recorded and recorded != head:
         # Shipping project_shared records through Git creates a new HEAD even when

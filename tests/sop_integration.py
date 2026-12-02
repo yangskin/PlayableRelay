@@ -20,6 +20,8 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from run_sop import SopError, revision
 
 def remove_fixture(path):
     def writable(function, name, error):
@@ -112,10 +114,21 @@ class SopIntegration(unittest.TestCase):
             valid = relay('sop-validate', '-SopFile', sop)
             self.assertEqual(valid['status'], 'valid')
             dirty = root / 'Design/Gameplay.md'
+            original = dirty.read_bytes()
             dirty.write_text('Uncommitted change', encoding='utf-8')
             denied = relay('sop-run', '-Project', project, '-Name', 'dirty-fixture', '-SopFile', sop, success=False)
             self.assertEqual(denied['errorCode'], 'project_changes_unsaved')
-            git('checkout', '--', 'Design/Gameplay.md')
+            self.assertIn('Design/Gameplay.md', denied['detail'])
+            git('add', '--', 'Design/Gameplay.md')
+            dirty.write_bytes(original)
+            with self.assertRaisesRegex(SopError, 'Design/Gameplay.md'):
+                revision(project)
+            git('restore', '--source=HEAD', '--staged', '--worktree', '--', 'Design/Gameplay.md')
+            untracked = root / 'Design/NewPreference.md'
+            untracked.write_text('New preference', encoding='utf-8')
+            with self.assertRaisesRegex(SopError, 'Design/NewPreference.md'):
+                revision(project)
+            untracked.unlink()
             completed = relay('sop-run', '-Project', project, '-Name', 'successful-fixture', '-SopFile', sop)
             self.assertEqual(completed['status'], 'complete')
             logs = sorted((root / 'Saved/PlayableRelay/SopRuns/successful-fixture').glob('first-*.log'))
