@@ -1,0 +1,22 @@
+# Windows 远端部署实测问题记录
+
+记录来自专用 Windows 10 验收机的连接会话、A09 首装记录，以及 UE 5.9.0（CL 60738873）贪吃蛇工程。阶段一使用 0.1.0 系列部署包，UE 5.9 实测使用 0.2.0 系列。每条记录列出可辨认的现象、Agent 采取的动作及复验依据。
+
+| 环节 | 实际现象 | 处置与复验 |
+| --- | --- | --- |
+| 远程连接 | 桌面客户端对中继发起直连，连接停在 `SYN_SENT`，约 21 秒后出现 Windows `10060`。浏览器能联网。 | 在该机已配置的系统代理下对照测试，客户端使用系统代理后 WebSocket 返回 `101`。用户重新连接后才开始设备操作。复用时只检查用户已有的网络配置，并让客户端重载已确认的改动。 |
+| 候选包传送 | 两台机器之间没有映射共享盘。早期把 ZIP 分成四段，会话将它们记为委派工具输出，只读取普通用户消息的接收器得到 `0/4`。 | 按已授权来源收齐片段并验证长度及 SHA-256 后，0.1.0.dev2 的 44,144 字节 ZIP 运行了 28 项命令记录。后续使用限时的单个构建产物地址，先核对外层归档，再核对独立 Skill。接收端无需保存仓库凭据。 |
+| Git 与 Python 检测 | Agent 客户端自带 Git/LFS/Python，普通用户 PATH 缺 Git/LFS，Python 命令是 Store 别名，uv 不存在。常规环境的 `attach/save/restore` 退出 1。 | 分别记录常规环境和临时进程的工具来源。独立进程使用客户端 Git 完成地图恢复后，又从正常环境实测初始化，安装专用 uv/Python 并通过原生探针。可用解释器要实际运行。 |
+| Git 安装交互 | 0.1.0.dev4 调起 Git 向导，停在 Install 和 Finish，外层脚本持续等待。远端旧会话也未及时收到主会话里已给出的安装授权。 | 当时用户确认后完成安装。初始化 Skill 后续使用校验过的 Git 安装器静默运行，复跑先检查实际 Git/LFS 版本。该远端最终复用了已装的 Git/LFS；无 Git 时的静默参数另有安装器回归。 |
+| PowerShell 宿主 | 从客户端宿主启动 Windows PowerShell 5.1 时，继承的模块路径令 `Get-FileHash` 加载失败，首轮计划退出 1。独立 Git 证据脚本读取加密凭据时也遇到系统模块加载错误。 | 入口优先使用 Windows PowerShell 5.1 自带 Modules；独立脚本需要相应系统模块。0.1.0.dev5 在原始宿主环境下的计划、初始化和 doctor 均退出 0。远端从私有 Gitea 独立克隆并取回 18,461 字节地图。 |
+| 开发工具首装 | Windows 10 起点缺 uv、可用 Python、Gitea、MSVC 与 Windows SDK。仅恢复 Git 文件无法完成原生编译。 | Agent 用锁定材料初始化 uv、CPython、SQLite Gitea，静默安装微软 Build Tools 2022 和 SDK。微软安装器退出 0。实际用 MSVC 14.44 和 Windows SDK 26100 编译、链接并运行 Win64 探针。 |
+| 可选云端执行 | Cloud CLI 已登录，提交时出现 `no cloud environments are available for this workspace`，该会话的仓库 API 查询返回 404，网页版需要登录。 | 当次未创建 Cloud 任务。构建包用已授权的构建通道交付，游戏在两台 Windows 机器上运行。普通本地 Gitea 工作流无需 GitHub 或 Cloud 授权。 |
+| 引擎定位 | 早期仅从常用目录、注册表和 Launcher 清单读取，没有找到正在准备的 UE；旧包的 `check` 也曾因缺 UE 5.8 失败。 | 重新读取远端当前清单及实际安装目录，核对 `Build.version`、两个 Editor 程序和 `Build.bat`，确认 UE 5.9.0、CL 60738873。引擎安装期间可先验收 Git 和外部工具；已知路径使用 `-EngineRoot`。 |
+| 编辑器构建 | 0.2.0.dev4 的 Memory、Git 和 C++ 探针已过。UBT 在 `SwarmInterface` 报 `Could not find NetFxSDK install dir`，工程部署停在 `build`。排查时猜测的模块源码目录也不存在。 | 读取 `Saved/Logs/RelayBuild-*.log`，按已安装 UE 的 UBT 源码确认注册表查找方式。补装 `Microsoft.Net.Component.4.8.SDK` 后原工程越过该错误并真实编译成功。0.2.0.dev5 将检查加入初始化，验证 `mscoree.h` 和 x64 `mscoree.lib`。需要查看源码时先用文件搜索定位。 |
+| 微软安装参数 | 对已安装的 VS Installer 执行 `setup.exe modify ... --wait`，实际退出码 87。 | 保留 `--quiet --norestart`，从 `setup.exe modify` 参数中去掉 `--wait`，由 PowerShell `Start-Process -Wait -PassThru` 等待，退出码为 0。新装使用的 Build Tools 引导程序有自己的参数。正式安装器按产品和执行文件构造命令。 |
+
+阶段一原始报告保存在验收归档的 `0.1.0.dev4/remote-a09.json` 与 `0.1.0.dev5/remote-a09.json`。本轮每次实际使用的候选 SHA、报告、Git/LFS 恢复与 PIE 画面从该次证据目录取。真实设备指纹、完整路径以及详细日志保存在授权的验收设备上。
+
+## 添加本次新问题
+
+每次新失败保留原来的尝试目录。写下候选版本和 SHA、目标环境、失败阶段、退出码、可检索的原始错误、实际采取的操作及重跑证据。尚未复现或尚未验证的原因写成待核实。不要把另一个设备的用例、演练注入的故障、可预期的状态码写成远端事故。

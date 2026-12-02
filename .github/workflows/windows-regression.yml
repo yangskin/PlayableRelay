@@ -22,6 +22,8 @@ jobs:
         run: python tools/package.py
       - name: Verify reproducible release and standalone skill contents
         run: python tests/release_bundle.py
+      - name: Build the standalone remote deployment skill and SOP
+        run: python tools/package_remote_skill.py
       - name: Upload the reproducible candidate for hardware tests
         uses: actions/upload-artifact@v4
         with:
@@ -31,6 +33,8 @@ jobs:
             dist/*.zip.sha256
             dist/skills/*.zip
             dist/skills/*.zip.sha256
+            dist/operations/*.zip
+            dist/operations/*.zip.sha256
           if-no-files-found: error
       - name: Check standalone agent skill on a cold PATH
         run: |

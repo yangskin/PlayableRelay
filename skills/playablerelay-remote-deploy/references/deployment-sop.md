@@ -1,0 +1,50 @@
+# 远端部署操作手册
+
+## 准备与边界
+
+1. 确定远端 Windows 目标、远程执行和文件传输方式，确认授权覆盖本次工程与本机工具安装。路径必须由目标机器解释。新工程使用独立目录，复验或续跑使用已登记的同一工程。确认用户选定的 SDD 目录或线上空间；不要擅自创建或替换已有空间。
+2. 取得独立 `playablerelay-init` ZIP 及可信 SHA-256。在来源和远端分别运行 Windows PowerShell 5.1 的 `Get-FileHash -LiteralPath <ZIP> -Algorithm SHA256`，两者与预期完全一致后才解压或执行；不匹配时停止并重新取得包。不要从未核验的位置替换安装脚本。保留目标机和摘要的证据，避免输出凭据和私有网络配置。
+3. Git、开发工具、工程 Skills、SDD 和 Memory 可以先部署。进入编辑器编译和试玩之前，读取目标机的 `Engine/Build/Build.version`，核对 5.9，并确认 `UnrealEditor.exe`、`UnrealEditor-Cmd.exe` 和 `Build.bat` 同属该引擎。自动定位之外的安装用 `-EngineRoot` 指定。采用离线模式时传 `-Offline -InstallerDirectory`，机器还缺微软组件时需提供含该组件的 VS layout。已提升权限的 Agent 可直接静默执行；Windows 请求 UAC 或重启时才转交用户。
+4. NETFXSDK 是 UE 构建 SwarmInterface 的独立依赖，不等同于 Windows SDK 或 .NET 运行时。按初始化报告检查 NETFXSDK、MSVC 与 Windows SDK；缺项使用其受控安装流程补齐，包含微软 `Microsoft.Net.Component.4.8.SDK`，安装后重新检测。不要更改引擎或声称仅 C++ 探针成功即完成 UE 构建。
+
+## 执行
+
+在目标机以独立安装的本 Skill 目录为 `$skillDirectory`。脚本和 ZIP 都是目标机可访问的文件；以下变量由确认结果填写，不预设本机路径。脚本负责从核验的初始化 ZIP 调用项目 API。首次执行会计划并部署；`-VerifyOnly` 只用于已登记工程的复验。可选 `-Example snake-3d` 仅用于用户明确要求的案例。
+
+```powershell
+$ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+$remoteArchive = (Get-ChildItem -LiteralPath (Join-Path $skillDirectory 'assets') -Filter 'playablerelay-init-*.zip').FullName
+$expectedSha256 = ([IO.File]::ReadAllText($remoteArchive + '.sha256') -split '\s+')[0]
+$deploy = Join-Path $skillDirectory 'scripts/Invoke-RelayRemoteDeployment.ps1'
+& $ps -NoProfile -ExecutionPolicy Bypass -File $deploy `
+  -SkillArchive $remoteArchive -ExpectedSha256 $expectedSha256 `
+  -ProjectDirectory $confirmedProject -SddSpace $confirmedSdd `
+  -EvidenceDirectory $remoteEvidence -Example snake-3d
+```
+
+追加参数根据脚本实际参数类型传入；复验追加 `-VerifyOnly`。保留脚本返回的退出码、结构化结果、报告路径和日志。阅读 `status`、`stage`、`checks`、`nextAction` 和 `playtest`，并按所用初始化包的 `docs/project-api.md` 解释结果。`planned` 不是部署完成；`restart-required` 待重启后续跑；`engine-required` 定位正确引擎；`failed` 根据日志处理具体问题；不可盲目循环重试。
+
+部署失败后先归档原始尝试。用 `scripts/Get-RelayDeploymentIncident.ps1 -DeploymentReport <这次的报告> -EvidenceDirectory <证据目录>` 查找可核实的错误签名。在[远端问题台账](remote-incidents.md)按阶段查到对应修复，记录实际采取的动作、安装器退出码及重新验证的证据。保留首轮报告，下一次运行会创建新的尝试目录。导出失败事件时可用 `-IncidentReport` 附上诊断摘要。
+
+线上 SDD 返回 `sdd-sync-required` 时，用当前客户端对用户指定空间创建或更新规格和验收任务，读回并与本地文件核对，再按照初始化包的 API 形成包含空间、文档链接与 SHA-256 的回执并复验。连接器不可用或用户未完成授权时停在未完成状态，不伪造回执。
+
+## 验收与交接
+
+- 核对报告对应的目标机、工程、SDD、同一 ZIP SHA、引擎版本、构建结果与实际 PIE 测试和截图。打开截图检查其为目标画面而非黑帧；启动请求、编译通过、真实进入 PIE 与画面各有独立证据。
+- 检查本机私有 Git 仓库和 Git LFS 的真实推送、独立重新克隆、LFS 对象取回与一致性证据。仅有提交或 LFS 指针不证明本体可恢复。
+- 核验 Memory MCP 实际读回任务记忆，以及 Editor MCP 实际连接目标工程并查询关卡。先在当前客户端发现工具并读取动作 schema；配置文件存在不等于服务可用。记录客户端支持范围和可复查结果。
+- 用户指定 GitHub、云端空间或其他外部服务时，按其显式授权验证相应连接；这些可选项不能冒充或取代本机必需证据。
+
+从脚本运行摘要的 `provisionReport` 和 `verifyReport` 取得实际报告路径，再调用本 Skill 自带导出器；不要猜测报告文件名：
+
+```powershell
+$export = Join-Path $skillDirectory 'scripts/Export-RelayDeploymentEvidence.ps1'
+$restore = Join-Path $skillDirectory 'scripts/Test-RelayPrivateGitRestore.ps1'
+& $ps -NoProfile -ExecutionPolicy Bypass -File $restore -VerifyReport $verifyReport -EvidenceDirectory $remoteEvidence
+if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking the project ready.' }
+& $ps -NoProfile -ExecutionPolicy Bypass -File $export `
+  -ProvisionReport $provisionReport -VerifyReport $verifyReport -EvidenceDirectory $remoteEvidence `
+  -CandidateArchive $remoteArchive -ExpectedSha256 $expectedSha256
+```
+
+检查导出结果、文件存在性及可访问性。向用户报告目标工程、SDD、包摘要、各项实际结果、证据位置与剩余阻断；不泄露凭据、私有 IP 或机器专属配置。`VerifyOnly` 沿用该工程已完成的 provision 报告，与本次 verify 报告配对导出；找不到原报告时标明缺失，不能声称完整交付。
