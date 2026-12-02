@@ -2,7 +2,7 @@
 param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
-                 'test','find-object','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
+                 'test','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
     [string] $Action = 'doctor',
     [string] $Destination,
     [string] $Project,
@@ -24,6 +24,7 @@ param(
     [switch] $WithLocalService,
     [ValidateSet('setup','status','stop','repository','backup','restore')][string] $ServiceAction = 'status',
     [string] $Name,
+    [string] $NoteFile,
     [ValidateRange(1,65535)][int] $Port,
     [string] $BackupDirectory,
     [switch] $EditorSaved,
@@ -162,6 +163,7 @@ try {
         Write-Output 'relay.cmd check | create -Destination DIR | build | play | test -Project FILE (requires UE)'
         Write-Output 'relay.cmd inspect | attach -Project FILE'
         Write-Output 'relay.cmd find-object -Project FILE -Name NAME [-Map /Game/Maps/Level] [-ReportDir DIR]'
+        Write-Output 'relay.cmd handoff -Project FILE [-Name TASK [-NoteFile UTF8_MARKDOWN -Revision HASH_OR_none]]'
         Write-Output 'relay.cmd history | save | restore | plan-update | update | rollback -Project FILE'
         Write-Output 'See README.md for arguments and the deployment Skill for the onboarding sequence.'
         exit 0
@@ -171,6 +173,7 @@ try {
     if ($InstallerDirectory -and $Action -notin 'setup','install-toolchain','tool-python','prepare-offline','agent-setup','git-service') { throw 'Installer directory applies only to environment provisioning.' }
     if ($Offline -and $Action -notin 'setup','install-toolchain','tool-python','agent-setup','git-service') { throw '-Offline applies only to environment provisioning.' }
     if ($WithLocalService -and $Action -ne 'setup') { throw '-WithLocalService applies to setup.' }
+    if ($NoteFile -and $Action -ne 'handoff') { throw '-NoteFile applies only to handoff.' }
     . (Join-Path $PSScriptRoot 'package.ps1')
     . (Join-Path $PSScriptRoot 'history.ps1')
     . (Join-Path $PSScriptRoot 'engine.ps1')
@@ -225,6 +228,12 @@ try {
         exit 0
     }
     switch ($Action) {
+        'handoff' {
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            . (Join-Path $PSScriptRoot 'handoff.ps1')
+            Invoke-RelayHandoff -ProjectRoot $root -Name $Name -NoteFile $NoteFile -Revision $Revision
+            break
+        }
         'verify' { Write-Output 'VERIFIED package files and seed'; break }
         'prepare-offline' {
             if (!$InstallerDirectory) { throw 'Pass -InstallerDirectory with the directory to hold the offline files.' }

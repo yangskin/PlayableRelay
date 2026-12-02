@@ -44,6 +44,10 @@ jobs:
           .\tests\environment.ps1 -Archive $zip
       - name: Check real version history and recovery
         run: .\tests\history.ps1
+      - name: Pass a project task to an independent checkout
+        run: |
+          $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
+          .\tests\handoff.ps1 -Archive $zip
       - name: Check update conflicts, retry and rollback
         run: |
           $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName

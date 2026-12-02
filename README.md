@@ -1,6 +1,6 @@
 # PlayableRelay
 
-首次装机只需 Windows x64 和能执行本机命令的 Agent 客户端。把 `playablerelay-init-0.2.0.dev1.zip` 交给 Agent，说 **“请加载这个 Skill，帮我初始化 Unreal 开发环境和本地 Git 服务”**。Agent 可用 Windows 自带的解压功能打开包并读取顶层 `playablerelay-init/SKILL.md`，也可将整个 Skill 目录导入客户端。机器上可以没有 Python、uv、Git、Visual Studio 或 UE。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+首次装机只需 Windows x64 和能执行本机命令的 Agent 客户端。把 `playablerelay-init-0.2.0.dev2.zip` 交给 Agent，说 **“请加载这个 Skill，帮我初始化 Unreal 开发环境和本地 Git 服务”**。Agent 可用 Windows 自带的解压功能打开包并读取顶层 `playablerelay-init/SKILL.md`，也可将整个 Skill 目录导入客户端。机器上可以没有 Python、uv、Git、Visual Studio 或 UE。[初始化 Skill](skills/playablerelay-init/SKILL.md)
 
 初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools 与 Windows SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
 
@@ -69,6 +69,15 @@ $project = "D:\Games\MyDemo\MyDemo.uproject"
 
 `inspect` 列出工程描述、已有规则、插件、资产数量、版本库归属和补入计划。首次接入先保存基线，再安装工程专属的 `.playablerelay` 能力。已有的 `AGENTS.md`、关卡与插件配置沿用原样。上层 Git 仓库继续管理该工程。SVN、Perforce 工程按原工作流核对恢复点。
 
+## 换一个 Agent 继续工作
+
+对 Agent 说“把机关方块的进度交给下一个客户端”。Agent 把已确认的决定、失败尝试、证据和下一步写入工程的 `.playablerelay/memory/`。下一位 Agent 可以列出任务，按名字接手。交接本身只需 Windows PowerShell。跨设备时按工程原有的 Git 或其他版本管理流程同步这份 Markdown。
+
+```powershell
+.\relay.cmd handoff -Project $project
+.\relay.cmd handoff -Project $project -Name "机关方块"
+```
+
 ## 存档与恢复
 
 ```powershell
@@ -91,8 +100,9 @@ $revision = Read-Host "要恢复的提交号"
 ```powershell
 git lfs pull
 uv run --locked python tools/package.py
-.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev1.zip
-.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev1.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.8"
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev2.zip
+.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev2.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev2.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.8"
 ```
 
 一次真实试玩可单独运行 `.\relay.cmd test -Project $project`。成功时输出本次 Automation JSON 报告和 PIE 截图路径。种子地图的生成脚本为 `tools/create_map.py`，可在单独的空白工程中通过 UE 的 `-ExecutePythonScript` 和 `-EnablePlugins=PythonScriptPlugin` 运行。发布包内的 `tools/verify_map.py` 可检查默认地图、方块引用和出生点。

@@ -49,7 +49,7 @@ function Test-RelayPackage {
     param([Parameter(Mandatory)] [string]$PackageRoot)
     $manifest = Join-Path $PackageRoot 'release-manifest.json'
     $sources = @('relay.cmd', 'scripts/deploy.ps1', 'scripts/package.ps1', 'scripts/history.ps1', 'scripts/engine.ps1', 'seed-files.txt',
-        'scripts/git-tools.ps1', 'scripts/gitea.ps1', 'scripts/gitea-backup.ps1',
+        'scripts/git-tools.ps1', 'scripts/gitea.ps1', 'scripts/gitea-backup.ps1', 'scripts/handoff.ps1',
         'offline/toolchain-git.lock.json', 'offline/toolchain-ue5.8-win64.v1.json',
         'offline/prepare-tool-python.ps1', 'offline/agent-setup.ps1', 'offline/agent-setup.py',
         'offline/uv.lock.json', 'offline/gitea.lock.json',

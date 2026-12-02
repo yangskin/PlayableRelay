@@ -1,11 +1,17 @@
 ---
 name: playablerelay-deploy
-description: 在 Windows 上用 PlayableRelay 新建或接入 Unreal 工程，识别版本控制归属，保存、恢复版本及更新工程工具。适用于“接入这个工程”“存一下”“只恢复某项改动”等请求。
+description: 在 Windows 上用 PlayableRelay 新建或接入 Unreal 工程，保存、恢复版本及更新工程工具。在切换 Agent 或设备、继续上次任务时，读取和更新工程内的任务交接。
 ---
 
 从对应版本发布包根运行 `relay.cmd`。操作工程文件时，传入创作者选定的路径。若本 Skill 位于工程的 `.playablerelay` 内，命令入口在原解压包。可用 `relay.cmd help` 查看动作。
 
 用户用中文点名关卡对象时，先读工程自己的规则和命名表，在已构建编辑器目标的工程执行 `relay.cmd find-object -Project "<工程>" -Name "<称呼>"`。可用 `-Map` 指向已保存的关卡。从结果读出实际实例、位置、网格和材质，重名时列出候选供辨认。新种子的 `Design/Names.md` 给出 World Outliner 搜索方法。
+
+接手未完成的工作时，先执行 `relay.cmd handoff -Project "<工程>"` 列出任务，再加 `-Name "<任务名>"` 读取交接正文和修订号。先核对记录中的资产、手调值和证据，再从待办继续。交班时将确认的决定、试过且失败的方案、可复查的测试证据和下一步写成一个 UTF-8 Markdown 临时文件。将保留的手调值连同对象和单位记在决定中。沿用原有内容，补入本次结果。
+
+用 `relay.cmd handoff -Project "<工程>" -Name "<任务名>" -NoteFile "<临时文件>" -Revision "<刚读到的修订号>"` 发布。新任务用 `none`。遇到冲突，重新读取并整合两份记录。需要在另一台设备继续时，用工程现有的版本管理流程保存并同步 `.playablerelay/memory/<任务名>.md`。
+
+工程已启用团队的 Memory MCP 时，用 `memory_read(operation="task_context", user_goal=..., agent_id=..., active_files=...)` 取得任务上下文，后续记忆操作复用该次返回的 `context_token`。可以把交接文件的工程相对路径作为相关文件。已有 UEEditorMCP 的工程按自身的插件配置连接编辑器。两项服务的安装方式和支持范围见各自的上游说明。[Memory MCP](https://github.com/yangskin/Memory/tree/46e1a084f1099b9f7c713bf67c610971efd58be0) · [UEEditorMCP](https://github.com/yangskin/UEEditorMCP/tree/12f8327f3fb9efc54ab99758f80febd055ae4069)
 
 首次装机使用独立的 `playablerelay-init` Skill。已有发布包时，Agent 可直接执行 `agent-setup -PlanOnly` 和 `agent-setup`。从这两个入口都能在没有系统 Python 或 uv 的机器上起步。核对本机 Gitea 状态和 Win64 编译、链接、运行结果；遇到 `RESTART_REQUIRED` 在主机重启后续跑同一命令。UE 本体由用户维护。
 
