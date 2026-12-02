@@ -142,6 +142,8 @@ jobs:
         run: |
           python tests/workflow_schema.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/actor_handoff.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/asset_host_contract.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/mcp_runtime_upgrade.py

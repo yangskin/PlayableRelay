@@ -1,6 +1,6 @@
 # PlayableRelay
 
-把 `playablerelay-init-0.2.0.dev10.zip` 交给能执行本机命令的 Windows Agent，说 **“做一个可以放下吊桥、走到对岸的小游戏，工程放在我的文档，规格放工程里的 Design/SDD”**。也可以要求制作 3D 贪吃蛇。Agent 会创建 UE 5.9 工程、配置工具并试玩。已有 Git、Python、uv 和 Visual Studio 均可复用，缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+把 `playablerelay-init-0.2.0.dev11.zip` 交给能执行本机命令的 Windows Agent，说 **“做一个可以放下吊桥、走到对岸的小游戏，工程放在我的文档，规格放工程里的 Design/SDD”**。也可以要求制作 3D 贪吃蛇。Agent 会创建 UE 5.9 工程、配置工具并试玩。已有 Git、Python、uv 和 Visual Studio 均可复用，缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
 
 新工程包含九项 Unreal 开发 Skills、协作规则、编辑器与记忆 MCP、轻量本地私有 Git/LFS。吊桥案例自带离线网页原型，用来比较预警与通行时机。Agent 可按已保存的 Git 版本生成独立 Windows 试玩包。贪吃蛇支持三轴移动和 R 重开，通用种子提供点击方块的基础试玩。[开发工作流](docs/unreal-workflows.md) · [Agent 调用 API](docs/project-api.md)
 
@@ -108,9 +108,9 @@ $revision = Read-Host "要恢复的提交号"
 ```powershell
 git lfs pull
 uv run --locked python tools/package.py
-.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev10.zip
-.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev10.zip
-.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev10.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev11.zip
+.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev11.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev11.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
 ```
 
 一次真实试玩可通过 `.\relay.cmd test -Project $project` 的 MCP 客户端入口运行。成功时输出本次 Automation JSON 报告和 PIE 截图路径；其他 UE 操作先发现工程 MCP 的可用动作，不直接运行编辑器脚本绕过缺失能力。

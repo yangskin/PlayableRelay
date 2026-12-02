@@ -10,6 +10,8 @@
 
 已初始化工程的 `sop-validate`、`sop-run` 和 `sop-status` 让客户端按定义运行同一组脚本并从 Memory MCP 续接。原生调用入口为 `task-memory -Project "<描述文件>" -MemoryTool memory_read -ArgsFile "<请求.json>"`。后端返回的错误码和任务权威状态保留给调用方。[Lisp SOP](lisp-sop.md)
 
+`record-actor-properties -Project "<描述文件>" -Name "<任务>" -ArgsFile "<请求.json>"` 将当前关卡实例的指定标量读入本地项目 Memory，返回 `recorded`。请求字段为 `map`、`actor`、`properties`。另一客户端执行 `compare-actor-properties -Project "<描述文件>" -Name "<任务>"` 后，`matched` 表示所有选中属性及类型相同；`changed` 会返回原值、现值和非零退出码。比较使用工程级记忆中的选择条件。两个入口通过绑定的 UEEditorMCP 读取已打开的关卡。[请求示例](../skills/unreal-editor/SKILL.md)
+
 部署报告中，`taskMemory.recordId` 是由另一个本地 Memory 进程读回的记录。默认部署将 `taskMemory.remoteTaskSync` 标为 `not-tested`。团队已绑定 Hub 时，可以单独发起远端验收，按上游的 `status`、`authoritative` 和远端读回结果报告。
 
 已有受管 MCP 工程升级运行时时，在候选发行包先运行 `relay.cmd plan-mcp-runtime -Project "<工程.uproject>"`，核对计划后运行 `update-mcp-runtime`；用同包的 `rollback-mcp-runtime` 撤销，并可再运行更新。仅支持第三方 MCP 锁相同的迁移；本地定制或不同锁会返回冲突并保留现场。客户端配置、插件、资产和运行时额外文件不属于本动作。更新或回滚后重新连接该工程的 UEEditorMCP stdio 会话，在新的服务进程中发现并核对动作 schema；不要关闭其他工程或用户占用的 Editor。中断时按报告重试同一操作恢复，先处理冲突。

@@ -62,6 +62,15 @@ if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT')
     import logging
     logging.basicConfig(level=logging.WARNING)
     from ue_editor_mcp import server_unified
+    # The pinned 5.9 plugin already implements these reflected-property options.
+    # Advertise them to bound clients while keeping their installed plugin and project binding.
+    actor_schema = server_unified.get_registry().get('editor.get_actor_properties').input_schema['properties']
+    actor_schema.setdefault('detailed', {'type':'boolean', 'default':False,
+                                        'description':'Include reflected property values, types, categories and editability.'})
+    actor_schema.setdefault('editable_only', {'type':'boolean', 'default':False,
+                                             'description':'With detailed=true, return only properties marked editable.'})
+    actor_schema.setdefault('category', {'type':'string',
+                                        'description':'With detailed=true, keep properties whose category contains this text.'})
     sys.path.insert(0, os.path.dirname(__file__))
     from ue_mcp_workflows import register
     register(server_unified, os.environ['UE_MCP_PROJECT'])
