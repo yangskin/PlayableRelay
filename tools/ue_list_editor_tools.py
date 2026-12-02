@@ -1,6 +1,7 @@
 """Inspect the local Epic Unreal MCP catalog without changing project state."""
 import argparse
 import json
+import os
 import pathlib
 import re
 import socket
@@ -66,6 +67,19 @@ def main():
                 if process.poll() is not None:
                     raise RuntimeError(f"Editor exited {process.returncode}; inspect {log}")
                 try:
+                    listeners = subprocess.check_output(
+                        [str(pathlib.Path(os.environ["SystemRoot"]) / "System32/netstat.exe"), "-ano", "-p", "tcp"],
+                        text=True, stderr=subprocess.DEVNULL,
+                    )
+                    owners = []
+                    for line in listeners.splitlines():
+                        fields = line.split()
+                        if len(fields) >= 5 and fields[0] == "TCP" and fields[3] == "LISTENING" and fields[1].rsplit(":", 1)[-1] == str(port):
+                            owners.append(int(fields[4]))
+                    if owners and any(owner != process.pid for owner in owners):
+                        raise RuntimeError(f"MCP port {port} belongs to another process")
+                    if not owners:
+                        raise OSError("Editor listener not ready")
                     initial, session = request(
                         url, "initialize",
                         {"protocolVersion": "2025-03-26", "capabilities": {},

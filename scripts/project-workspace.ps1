@@ -233,10 +233,7 @@ try {
         }
         $selectedEngine = if ($EngineRoot) { Get-WorkspacePath $EngineRoot } elseif ($prior) { $prior.engineRoot }
         Write-RelayJson $localSettings @{sddSpace=$report.sddSpace;engineRoot=$selectedEngine}
-        Add-RelayRules (Join-Path $projectRoot '.gitignore') @(
-            '/.playablerelay/mcp/', '/.codex/config.toml', '/.ai-memory/', '/opencode.json',
-            '/memory-bank/activeContext/', '/memory-bank/archive/record-packs/journal/personal-*/'
-        )
+        Add-RelayMcpGitRules $projectRoot
         $null=Invoke-WorkspaceStep $deploy @('attach','-Project',$descriptor)
         Install-WorkspaceRuntime $release
     }

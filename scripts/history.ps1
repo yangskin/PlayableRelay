@@ -187,6 +187,13 @@ function Invoke-RelayCheckpoint {
     Write-Output "SAVED revision=$revision message=$Message"
 }
 
+function Add-RelayMcpGitRules([string] $ProjectDirectory) {
+    Add-RelayRules (Join-Path $ProjectDirectory '.gitignore') @(
+        '/.playablerelay/mcp/', '/.codex/config.toml', '/.ai-memory/', '/opencode.json',
+        '/memory-bank/activeContext/', '/memory-bank/archive/record-packs/journal/personal-*/'
+    )
+}
+
 function Add-RelayRules {
     param([string] $Path, [string[]] $Rules)
     if (!$Rules) { return }

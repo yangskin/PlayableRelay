@@ -1,0 +1,31 @@
+{
+  "engine": "UE 5.9.0 CL 60738873",
+  "test": "PlayableRelay.Drawbridge.Play",
+  "state": "Success",
+  "failed": 0,
+  "succeeded": 1,
+  "checks": [
+    "possessed pawn and persisted BP_Drawbridge",
+    "world +X projects to screen right",
+    "B default, warning/lowering and successful crossing",
+    "raised and open skeletal animation positions differ",
+    "actual foot trace hits collision deck",
+    "hidden but collidable bridge reproduces visual defect",
+    "same input crosses visible bridge",
+    "R retry and A warning/open/raising durations"
+  ],
+  "screenshots": {
+    "skeletal-bridge-missing.png": {
+      "bytes": 134299,
+      "sha256": "8e2b6da237b1601767acae51729ce9fbdda69f63129cb2d0622cc3d41369dde9"
+    },
+    "skeletal-bridge-visible.png": {
+      "bytes": 177354,
+      "sha256": "be763fe4603732d3f0bc201a8db2e798df79619cdaf4b83353af34170e18d8a8"
+    }
+  },
+  "events": [
+    "Same real movement crossed with invisible but colliding deck: visual defect reproduced",
+    "Same player input crossed visible collidable bridge"
+  ]
+}

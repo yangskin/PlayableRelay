@@ -49,7 +49,7 @@ def run_uat(engine, project, archive, map_name, log):
     args = [str(dotnet), str(automation), "BuildCookRun", f"-project={project}",
             "-platform=Win64", "-clientconfig=Development", "-build", "-cook", "-stage",
             "-pak", "-archive", f"-archivedirectory={archive}", "-prereqs", "-nodebuginfo",
-            "-ubtargs=-PdbAltPath=%_PDB%", "-nop4", "-unattended", "-utf8output"]
+            "-ubtargs=-WaitMutex -PdbAltPath=%_PDB%", "-nop4", "-unattended", "-utf8output"]
     if map_name:
         args.append(f"-map={map_name}")
     # Cook loads the editor target even when the playable product uses the Game target.
@@ -63,6 +63,8 @@ def run_uat(engine, project, archive, map_name, log):
             subprocess.run([str(dotnet), str(build_tool), target, "Win64", "Development",
                             f"-Project={project}", "-WaitMutex", "-NoHotReloadFromIDE"],
                            cwd=build_tool.parent, env=env, stdout=output, stderr=subprocess.STDOUT, check=True)
+            # UAT now builds just the Game target, so -WaitMutex reaches the UBT process.
+            args.append("-skipbuildeditor")
         subprocess.run(args, cwd=automation.parent, env=env, stdout=output,
                        stderr=subprocess.STDOUT, check=True)
 

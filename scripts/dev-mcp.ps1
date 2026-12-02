@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'package.ps1')
+. (Join-Path $PSScriptRoot 'history.ps1')
 $lock = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'offline/dev-mcp.lock.json') | ConvertFrom-Json
 $projectFile = (Resolve-Path -LiteralPath $Project).Path
 if (-not $projectFile.EndsWith('.uproject', [StringComparison]::OrdinalIgnoreCase)) { throw 'Project must be a .uproject file.' }
@@ -17,6 +18,7 @@ if ((Get-Item -LiteralPath $projectDir -Force).Attributes -band [IO.FileAttribut
 $projectFile = Get-RelayChildPath $projectDir ([IO.Path]::GetFileName($projectFile))
 $projectDescriptor = Get-Content -Raw -Encoding UTF8 -LiteralPath $projectFile | ConvertFrom-Json
 if (@($projectDescriptor.Plugins | Where-Object { $_.Name -eq 'UEEditorMCP' -and $_.Enabled -eq $false }).Count) { throw 'This project explicitly disables UEEditorMCP. Preserve that setting and enable it deliberately before retrying.' }
+if ($Action -eq 'Configure') { Add-RelayMcpGitRules $projectDir }
 $local = Get-RelayChildPath $projectDir '.playablerelay/mcp'
 function Convert-RelayExtended([string]$Path) {
     if ($Path.StartsWith('\\?\')) { return $Path }

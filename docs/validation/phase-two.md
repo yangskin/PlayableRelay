@@ -7,10 +7,10 @@
 | B01 中文定位与共用规则 | 吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。按名称查询已保存的关卡可取得实际实例。 | 新人亲自在编辑器定位并保存一次手调。 |
 | B02 工具与任务记忆 | 远端 WorkBuddy 默认模型完成过新建方块工程。固定版本 Memory MCP 的本地跨进程写读、默认身份及无 Hub 错误均已实测。 | 从本轮吊桥工程、此次候选 Skill 接续，并核对创作者已经确认的参数。 |
 | B03 两种机关时机 | 离线浏览器中的真实输入覆盖了 A 的失败和成功、B 的成功。已保存参数、操作事件、所选 B 与复放结果。[原型](../../examples/drawbridge/Prototype/index.html) | 当前 B 是自动比较的选择，尚无创作者确认。 |
-| B04 稳定机关与原生扩展 | UE 官方 MCP 返回了 106 个可描述的工具集。UE 5.9 的 UBT 为真实工程生成编译数据库，clangd 从吊桥调用定位到引擎 `PrimitiveComponent.h` 第 2034 行的 `SetCollisionEnabled`。 | 本轮最终包复测。 |
-| B05 可见状态与逻辑 | 同一地图、同一输入下，故障注入时 HUD 显示可以过桥，画面中桥面缺失。修正后同视角可见桥面。Automation 验证受控 Pawn、移动和脚下桥面。 | 最终骨骼外观复测。 |
+| B04 稳定机关与原生扩展 | 最终工程的 Epic 原生 UE MCP 只读列出 106 个工具集，并成功描述 26 个 Editor、Blueprint 和自动化工具集；UBT 编译数据库与 clangd 实测定位到 UE 5.9 `PrimitiveComponent.h` 第 2034 行的 `SetCollisionEnabled`。[工具清单](drawbridge/native-mcp.json) | 最终发布包的独立复测。 |
+| B05 可见状态与逻辑 | 同一 PIE 中，真实 E/D 输入先走过不可见但仍有碰撞的桥，再以相同输入走过恢复可见的桥；脚下射线命中桥面。实测相机投影证实世界 +X 在屏幕向右。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [证据摘要](drawbridge/skeletal-play.json) | 独立打包程序的重放结果待核对。 |
 | B06 三种素材入口 | 本地 PowerShell API 验证了占位、已有素材、中文描述和本地参考图。UE 在同一网格引用上从 240 三角形重导为 288，并保留手调材质、碰撞和位置。另在同一实例、相机和灯光下切换两个预览网格，得到两张 1280×720 实际截图。相隔 8 像素采样的 14,400 个点中有 1,258 个超过差异阈值。独立新工程重开复查通过。[重导](../../examples/drawbridge/Art/ue-validation.json) · [木铁外观](../../examples/drawbridge/Art/ue-preview-v1.png) · [石铜外观](../../examples/drawbridge/Art/ue-preview-v2.png) · [新工程快照](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 视觉 Automation 通过 1 项，带有接口弃用、首次截图缺少基准及着色器工作进程启动慢的警告。 |
-| B07 可编辑动作 | Blender 源含单铰链与动作。单独重导动作后，采样姿态改变，骨架、网格及其摘要可复核。 | 新动作与实际玩法触发、桥面碰撞的联调结果。 |
+| B07 可编辑动作 | UE 5.9 真实 PIE 验证默认骨骼桥面的抬起与开启动画采样不同，并以同一开合进度驱动碰撞桥面；实际 Pawn 通过及 R 重试成功。[证据摘要](drawbridge/skeletal-play.json) | 独立打包程序及用户手调动作后的复验。 |
 | B08 独立 Windows 试玩 | v1 已从提交 `8b86a904c75a8c5980547b29294ad8c1473314ad` 构建。解压后在开发机启动 `RelaySeed.exe`，加载 `RelayStart` 和 `DrawbridgeGameMode`，渲染并正常退出。ZIP 为 349,785,443 字节，SHA-256 为 `52c18cf79c40123789a43e8ef317808f6767bdbd7778fce945e6ead8ade064aa`。 | 第二版及无编辑器参与者的真实反馈。 |
 | B09 能力提取 | 资产重导 Skill 和快照脚本已通过按项更新、回滚与重新应用。第二个空工程实际载入资产，并在重开后读回了碰撞及静态、骨骼网格材质槽。[复查记录](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 最终交付包的更新回归及摘要。 |
 
