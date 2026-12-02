@@ -29,6 +29,15 @@ def verify(root):
             assert filename != b"Game.pdb"
         else:
             assert filename == b"Game.pdb"
+    for encoding in ("utf-8", "utf-16le"):
+        source_name = (root / "Source/Drawbridge.cpp").as_posix().upper()
+        debug_binary.write_bytes(bytes(4 * 1024 * 1024 - 5) + source_name.encode(encoding))
+        try:
+            check_project_debug_paths(debug_binary, (root,))
+        except ValueError as exc:
+            assert "local source directory" in str(exc)
+        else:
+            raise AssertionError("Accepted a local source filename embedded outside CodeView")
     repo = root / "游戏 files"
     repo.mkdir()
     git(repo, "init", "-b", "main")

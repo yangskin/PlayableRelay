@@ -43,4 +43,6 @@
 
 调用 `relay.cmd package-playtest -Project "<描述文件>" -Revision "<Git 提交或标签>" -Destination "<新的 ZIP>"`。工具在独立临时克隆检出该提交，取回 LFS 本体，构建编辑器目标并用 UE 5.9 的 AutomationTool 构建、烘焙及打包 Win64 游戏。当前工作区可保留未提交改动。
 
+多个 Agent 同时打包时，由引擎的 UBT 和 AutomationTool 互斥量排列构建顺序。发布工具让 MSVC 在游戏日志宏中嵌入相对源文件名，调试记录中只保留 PDB 文件名。生成 ZIP 前会检查游戏 EXE 是否含当前用户、工程或临时构建目录。失败时保留 `PLAYTEST_BUILD_LOG` 给出的日志，目标 ZIP 只在检查通过后写入。
+
 每次选一个新的 ZIP 文件名。可选 `-ControlsFile "Design/Playtest.md"` 指定该提交内相对工程根的玩家说明，默认使用 `Design/Gameplay.md`。`-Map /Game/Maps/RelayStart` 指定需要烘焙的地图，默认采用工程配置。控制台先给出本次构建日志，成功后返回 ZIP 路径、SHA-256、完整提交和启动文件。接收者解压整个 ZIP 后阅读 `PLAYTEST.md` 并启动游戏。`playtest-manifest.json` 可用于核对每个运行文件。收到试玩反馈后记录对应提交、实际操作、观察与期望，再生成下一版。

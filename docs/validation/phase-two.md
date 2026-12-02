@@ -30,4 +30,6 @@ WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-i
 
 真实吊桥工程的任务 `drawbridge-playtest-v2` 绑定提交 `dc12c0bc1e11a01d2ad9a0b119a72ad8c5cb49b4`。第一步按中文查到唯一实例 `BP_Drawbridge_C_0`，第二步在 PIE 通过 `PlayableRelay.Drawbridge.Play`，第三步从该提交打包。续跑复查了前两步的原始证据。独立进程的 `sop-status` 返回 `complete`。随后启动独立游戏才发现材质问题，发行检查也在 EXE 中发现了本机构建路径。这个中间包仅保存在工程测试机。[原生 SOP 读回结果](drawbridge/sop-v2.json)
 
-固定版上游在检查 Hub 前处理 `outbox` 和 `outbox_dismiss`，它们只操作本机队列。任务板的读取、创建、分派和同步均需远端服务。远端根据设备凭据确定操作者；工程的默认 Memory 用户 ID 用于本地记忆。回归覆盖关闭同步、缺少注册资料、服务不可达三种情况。排队分支使用一次性测试凭据和合成的既有能力确认状态。本轮尚无真实 Hub 的接收回执。
+固定版上游在检查 Hub 前处理 `outbox` 和 `outbox_dismiss`，它们只操作本机队列。任务板的读取、创建、分派和同步均需远端服务。远端根据设备凭据确定操作者。工程的默认 Memory 用户 ID 用于本地记忆。回归覆盖关闭同步、缺少注册资料、服务不可达三种情况。排队分支使用一次性测试凭据和合成的既有能力确认状态。
+
+独立云端验收启动了固定版本的原版 Memory Hub 和 PostgreSQL 16。服务通过 HTTPS 接受创建、分派和领取，返回 `status=accepted`、`authoritative=true`。同一条创建命令重复提交返回幂等结果。第二个原生 MCP 进程用同一测试设备身份读回任务、同步列表和历史。测试结束后临时服务随作业回收。实际创作者工程的团队 Hub 连接仍待单独验证。[原版服务 CI 及日志](https://github.com/yangskin/PlayableRelay/actions/runs/46828207240)

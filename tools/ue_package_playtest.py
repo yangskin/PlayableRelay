@@ -46,10 +46,14 @@ def run_uat(engine, project, archive, map_name, log):
     dotnet = hosts[0]
     env = os.environ.copy()
     env.update(DOTNET_ROOT=str(dotnet.parent), PATH=str(dotnet.parent) + os.pathsep + env["PATH"])
-    args = [str(dotnet), str(automation), "BuildCookRun", f"-project={project}",
+    # UBT writes the compiler argument into its response file for local and UBA builds.
+    # Preserve both argv boundaries when UAT forwards the options to the UBT process.
+    trim_source = subprocess.list2cmdline([f"/d1trimfile:{project.parent}{os.sep}"])
+    ubt_options = subprocess.list2cmdline(["-PdbAltPath=%_PDB%", "-CompilerArguments=" + trim_source, "-WaitMutex"])
+    args = [str(dotnet), str(automation), "-WaitForUATMutex", "BuildCookRun", f"-project={project}",
             "-platform=Win64", "-clientconfig=Development", "-build", "-cook", "-stage",
             "-pak", "-archive", f"-archivedirectory={archive}", "-prereqs", "-nodebuginfo",
-            "-ubtargs=-WaitMutex -PdbAltPath=%_PDB%", "-nop4", "-unattended", "-utf8output"]
+            f"-ubtargs={ubt_options}", "-nop4", "-unattended", "-utf8output"]
     if map_name:
         args.append(f"-map={map_name}")
     # Cook loads the editor target even when the playable product uses the Game target.
@@ -79,16 +83,31 @@ def checked_controls(project, relative):
     return content
 
 
-def check_project_debug_paths(binary):
+def check_project_debug_paths(binary, local_roots=()):
     # The MSVC RSDS record stores a GUID, an age, then the NUL-terminated PDB name.
     pattern = re.compile(rb"RSDS.{20}([^\x00]{1,4096}\.pdb)\x00", re.DOTALL | re.IGNORECASE)
     with binary.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
         for match in pattern.finditer(data):
             if b"/" in match[1] or b"\\" in match[1]:
                 raise ValueError(f"{binary.name} contains a PDB directory. Rebuild with -PdbAltPath=%_PDB%.")
+        # Source filenames can also appear outside a CodeView record (e.g. UE_LOG).
+        prefixes = set()
+        for root in (Path.home(), *local_roots):
+            directory = root.resolve().as_posix().rstrip("/") + "/"
+            for prefix in (directory, directory.replace("/", "\\")):
+                for encoding in ("utf-8", "utf-16le"):
+                    prefixes.add(prefix.encode(encoding).lower())
+        # Search in blocks, retaining enough overlap for paths split by a block boundary.
+        overlap = max(map(len, prefixes)) - 1
+        tail = b""
+        while block := data.read(4 * 1024 * 1024):
+            window = tail + block.lower()
+            if any(prefix in window for prefix in prefixes):
+                raise ValueError(f"{binary.name} contains a local source directory. Check the compiler source-path settings and rebuild.")
+            tail = window[-overlap:]
 
 
-def write_delivery(folder, temporary_zip, controls, commit, engine_version, project_name):
+def write_delivery(folder, temporary_zip, controls, commit, engine_version, project_name, local_roots=()):
     launchers = list(folder.glob("*.exe"))
     if len(launchers) != 1 or not any(folder.rglob("*.pak")):
         raise ValueError("UAT archive is missing a unique Windows launcher or cooked pak.")
@@ -99,7 +118,7 @@ def write_delivery(folder, temporary_zip, controls, commit, engine_version, proj
                 continue
             name = path.relative_to(folder).as_posix()
             if name.startswith(project_name + "/Binaries/Win64/") and path.suffix.lower() == ".exe":
-                check_project_debug_paths(path)
+                check_project_debug_paths(path, local_roots)
             digest = sha256()
             with path.open("rb") as source, bundle.open(name, "w", force_zip64=True) as member:
                 while block := source.read(1024 * 1024):
@@ -152,7 +171,8 @@ def package(args):
         with NamedTemporaryFile(dir=destination.parent, suffix=".partial", delete=False) as partial:
             path = Path(partial.name)
         try:
-            manifest = write_delivery(temporary / "archive/Windows", path, controls, commit, engine_version, project.stem)
+            manifest = write_delivery(temporary / "archive/Windows", path, controls, commit,
+                                      engine_version, project.stem, (temporary, project.parent))
             # On Windows rename fails if another build has already claimed the destination.
             path.rename(destination)
         finally:

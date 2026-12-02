@@ -29,7 +29,8 @@ def require_disposable_database():
     parsed = urlsplit(url)
     if (os.environ.get('RELAY_ISOLATED_HUB_TEST') != '1' or
             parsed.scheme != 'postgresql+psycopg' or parsed.hostname != 'postgres' or
-            parsed.path != '/relay_hub_test'):
+            parsed.username != 'relay_test' or parsed.password != 'disposable-fixture-only' or
+            parsed.port not in (None, 5432) or parsed.path != '/relay_hub_test'):
         raise RuntimeError('Run only in the dedicated CI container with disposable postgres/relay_hub_test')
 
 

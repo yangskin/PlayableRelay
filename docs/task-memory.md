@@ -58,3 +58,5 @@ SOP 正式入口回归使用相同源码和依赖路径：
 维护者可手动触发 `.github/workflows/memory-hub-integration.yml`。该专用作业在临时容器中使用独立 PostgreSQL 16 服务，不映射数据库端口；校验固定源归档 SHA-256 后启动原版 Hub API，仅监听作业容器的回环 HTTPS，使用临时证书和一次性测试凭据。测试不启动 Hub worker、不调用 LLM；原生 MCP 分别在两个进程中执行 create、幂等重试、assign、claim、task、sync 和 history，并检查服务端权威响应。测试证书只对临时子进程生效，不修改宿主信任。该作业不接入团队 Hub，不发布任何服务，也不证明实际团队远端部署或跨设备网络已配置。
 
 作业和 `tests/task_memory_hub_integration.py` 只接受专用临时数据库标识；没有相应容器和 PostgreSQL 的开发机不要将其指向现有数据库。单独的 Memory MCP 本地测试与本服务协议测试互相独立；一方通过不代表另一方也已运行。
+
+2026-12-02 的 [隔离服务协议回归](https://github.com/yangskin/PlayableRelay/actions/runs/46828207240/job/143278463361)已通过：单台云端临时 runner 中，独立原版 Hub 使用临时 PostgreSQL 与回环 HTTPS，同一测试设备身份的两个 MCP 进程完成任务命令和后续读取。该结果只证明这次隔离环境中的真实服务协议；它不会配置或验证任何团队 Hub，也不改变本地 SOP 无需 Hub 的条件。
