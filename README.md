@@ -1,6 +1,8 @@
 # PlayableRelay
 
-首次装机只需 Windows x64 和能执行本机命令的 Agent 客户端。把 `playablerelay-init-0.2.0.dev2.zip` 交给 Agent，说 **“请加载这个 Skill，帮我初始化 Unreal 开发环境和本地 Git 服务”**。Agent 可用 Windows 自带的解压功能打开包并读取顶层 `playablerelay-init/SKILL.md`，也可将整个 Skill 目录导入客户端。机器上可以没有 Python、uv、Git、Visual Studio 或 UE。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+把 `playablerelay-init-0.2.0.dev3.zip` 交给能执行本机命令的 Windows Agent，说 **“用这个 Skill 帮我建一个 Unreal 小游戏”**。Agent 会在对话里确认工程目录和 SDD 空间，随后创建 UE 5.9 工程、配置开发能力并试玩。你可以说“项目放在我的文档，规格放在项目的 Design/SDD”。已有 Git、Python、uv 和 Visual Studio 均可复用；缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+
+新工程包含八项 Unreal 开发 Skills、根目录协作规则、工程级编辑器与记忆 MCP、轻量本地私有 Git/LFS，以及可直接试玩的“点击方块”案例。第一次进关卡用鼠标左键点中目标，按 R 可以再来一局。想继续调整玩法、保存版本或查看测试截图，直接告诉 Agent。[开发工作流](docs/unreal-workflows.md) · [Agent 调用 API](docs/project-api.md)
 
 初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools 与 Windows SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
 
@@ -31,7 +33,7 @@
 .\relay.cmd history -Project "..\MyFirstGame\RelaySeed.uproject"
 ```
 
-种子标记的引擎版本是 5.8。准备好对应引擎后，从下节的 `doctor` 继续。
+种子标记的引擎版本是 5.9。准备好对应引擎后，从下节的 `doctor` 继续。
 
 ## 可选的引擎联调
 
@@ -45,7 +47,7 @@
 
 ### 构建与试玩
 
-已有 UE 5.8 时可以运行附带的 C++ 种子，默认关卡含方块、地面和玩家出生点。以下示例用于新目录；已通过 `-PrepareOnly` 建好工程时直接从 `doctor` 开始。
+已有 UE 5.9 时可以运行附带的 C++ 种子，默认关卡含方块、地面和玩家出生点。以下示例用于新目录；已通过 `-PrepareOnly` 建好工程时直接从 `doctor` 开始。
 
 ```powershell
 .\relay.cmd verify
@@ -57,7 +59,7 @@ $project = "..\MyFirstGame\RelaySeed.uproject"
 .\relay.cmd play -Project $project
 ```
 
-首次编译需要兼容的 MSVC 和 Windows SDK。若 `doctor` 报缺项，可运行 `.\relay.cmd install-toolchain -Project $project` 静默补齐缺少的组件。自定义引擎安装可传 `-EngineRoot "D:\Epic\UE_5.8"`。Git 和 Git LFS 用于首次存档，若 `create` 已写出工程，补齐它们后对同一路径运行 `attach` 续接。
+首次编译需要兼容的 MSVC 和 Windows SDK。若 `doctor` 报缺项，可运行 `.\relay.cmd install-toolchain -Project $project` 静默补齐缺少的组件。自定义引擎安装可传 `-EngineRoot "D:\Epic\UE_5.9"`。Git 和 Git LFS 用于首次存档，若 `create` 已写出工程，补齐它们后对同一路径运行 `attach` 续接。
 
 ## 接入自己的工程
 
@@ -100,9 +102,9 @@ $revision = Read-Host "要恢复的提交号"
 ```powershell
 git lfs pull
 uv run --locked python tools/package.py
-.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev2.zip
-.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev2.zip
-.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev2.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.8"
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev3.zip
+.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev3.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev3.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
 ```
 
 一次真实试玩可单独运行 `.\relay.cmd test -Project $project`。成功时输出本次 Automation JSON 报告和 PIE 截图路径。种子地图的生成脚本为 `tools/create_map.py`，可在单独的空白工程中通过 UE 的 `-ExecutePythonScript` 和 `-EnablePlugins=PythonScriptPlugin` 运行。发布包内的 `tools/verify_map.py` 可检查默认地图、方块引用和出生点。

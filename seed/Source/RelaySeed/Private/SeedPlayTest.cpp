@@ -1,6 +1,9 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "RelaySample.h"
+#include "InputCoreTypes.h"
+#include "GameFramework/PlayerInput.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -31,12 +34,14 @@ bool FCheckRelayPlay::Update()
     }
     APlayerController* Player = World->GetFirstPlayerController();
     Test->TestTrue(TEXT("Player possesses a pawn"), Player && Player->GetPawn());
+    AStaticMeshActor* Cube = nullptr;
     int32 Cubes = 0;
     for (TActorIterator<AStaticMeshActor> Actor(World); Actor; ++Actor)
     {
         if (Actor->GetActorLabel() == TEXT("RelayCube"))
         {
             ++Cubes;
+            Cube = *Actor;
             const UStaticMeshComponent* Component = Actor->GetStaticMeshComponent();
             const UStaticMesh* Mesh = Component->GetStaticMesh();
             Test->TestTrue(TEXT("Play world uses the seed cube mesh"),
@@ -69,6 +74,37 @@ bool FCheckRelayPlay::Update()
     }
     return true;
 }
+
+DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(FCheckRelayInput, FAutomationTestBase*, Test);
+bool FCheckRelayInput::Update()
+{
+    static int32 Stage = 0;
+    UWorld* World = GEditor->PlayWorld;
+    ARelaySampleController* Player = World ? Cast<ARelaySampleController>(World->GetFirstPlayerController()) : nullptr;
+    AStaticMeshActor* Cube = nullptr;
+    if (World) for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+        if (It->GetActorLabel() == TEXT("RelayCube")) { Cube = *It; break; }
+    if (!Test->TestTrue(TEXT("Sample controller and cube available"), Player && Cube)) { Stage = 0; return true; }
+    if (Stage == 0)
+    {
+        FVector2D Screen;
+        if (!Test->TestTrue(TEXT("Cube projects to screen"), Player->ProjectWorldLocationToScreen(Cube->GetActorLocation(), Screen))) return true;
+        Player->SetMouseLocation(FMath::RoundToInt(Screen.X), FMath::RoundToInt(Screen.Y));
+        Player->InputKey(FInputKeyParams(EKeys::LeftMouseButton, IE_Pressed, 1.0, false));
+        Stage = 1;
+        return false;
+    }
+    if (Stage == 1)
+    {
+        Test->TestTrue(TEXT("Click wins"), Player->HasWon() && Cube->IsHidden());
+        Player->InputKey(FInputKeyParams(EKeys::R, IE_Pressed, 1.0, false));
+        Stage = 2;
+        return false;
+    }
+    Test->TestTrue(TEXT("R restarts"), !Player->HasWon() && !Cube->IsHidden());
+    Stage = 0;
+    return true;
+}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRelaySeedPlayTest, "PlayableRelay.Seed.Play",
@@ -79,6 +115,7 @@ bool FRelaySeedPlayTest::RunTest(const FString& Parameters)
     if (!AutomationOpenMap(Map)) { return false; }
     ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(2.0f));
     ADD_LATENT_AUTOMATION_COMMAND(FCheckRelayPlay(this));
+    ADD_LATENT_AUTOMATION_COMMAND(FCheckRelayInput(this));
     ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
     return true;
 }

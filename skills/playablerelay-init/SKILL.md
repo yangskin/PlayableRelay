@@ -1,18 +1,25 @@
 ---
 name: playablerelay-init
-description: 在 Windows x64 上从仅有 Agent 客户端的起点初始化 Unreal 开发环境。用于“帮我初始化”“准备本地 Git 服务”和首次装机等请求，自动准备 uv、工具 Python、Git/LFS、Gitea、MSVC 和 Windows SDK。
+description: 在 Windows 上通过对话创建可开发的 UE 5.9 工程，绑定 SDD 空间、工程 Skills、编辑器与记忆 MCP、本地 Git/LFS，并用小游戏验收。也支持只准备开发环境。
 ---
 
-定位本文件旁的 `scripts/initialize.ps1`。发行版附带所需的部署脚本和依赖清单；首次联网时会下载缺少的官方工具。使用系统自带的 Windows PowerShell 5.1 从任意目录调用。用户只需说出目标，由 Agent 执行以下操作。
+用户说“开始做一个 Unreal 游戏”时，先确认两个位置：**工程要建在哪里，需求、设计和验收记录放在哪个 SDD 空间**。给新手一个可选默认值，例如文档目录下的 `MyGame` 和工程内的 `Design/SDD`。用户已给出的路径直接沿用。SDD 可以是已有目录或用户选定的线上空间。询问通过客户端对话完成，命令、安装、报告读取与必要重试由你执行。
 
-1. 先以 `-PlanOnly` 调用脚本，读取机器缺项。用户只问现状时，到此为止。
-2. 用户要求初始化时，再调用同一脚本并去掉 `-PlanOnly`。已有组件复用，缺少的按清单静默安装。为 Windows 授权提示说明当前正在安装的组件。遇到 `RESTART_REQUIRED` 时保留现场，在用户重启后续跑同一入口。离线时传 `-Offline -InstallerDirectory "<材料目录>"`。
-3. 核对本机 Git 服务已就绪，以及 `TOOLCHAIN_VERIFIED`、`SETUP_READY`。前者是实际编译、链接、运行 Win64 程序的结果。向用户报告实际通过的项目和仍待处理的缺项。
+从本 Skill 旁的 `scripts/initialize.ps1` 调用发布工具。Windows 自带 PowerShell 5.1 足以启动。对新工程按顺序调用以下动作，两个位置在整个流程中使用相同的值。
+
+1. `plan-project` 校验目标并返回步骤。看到 `status=planned` 且路径符合用户确认的选择，就继续。
+2. `provision-project` 按需安装工具，在目标目录建立工程、项目规则、可发现的 Skills、SDD 文档、工程级 MCP 配置和本地私有 Git。它随后构建 UE 5.9 编辑器目标、读回记忆决定、查询真实关卡，并运行小游戏 PIE 验收。安装器要求 Windows 授权或重启时，把具体系统请求告诉用户；恢复后用原参数重跑。已有工程里的文件按 `inspect/attach` 的工作流处理。
+3. 读取返回 JSON 的 `status`、`checks`、`stage`、`nextAction` 和日志位置。缺引擎时核对当前机器的 UE 5.9 `Build.version` 和编辑器，再加 `-EngineRoot` 续跑。需要单独复验已创建工程时使用 `verify-project`。若用户选了线上 SDD，使用客户端对应的空间工具实际写入并读回规格与验收清单，向用户给出可打开的文档链接。
+4. 向用户说明小游戏的目标、鼠标输入与重玩键，给出真实测试结果。用户说“打开试玩”时由你从工程内的 `.playablerelay/runtime/relay.cmd` 调用 `play -Project "<描述文件>"`。后续请求根据 `AGENTS.md` 和工程的 `.agents/skills/` 接续。
+
+下面是供 Agent 调用的 API 示例。脚本入口路径随 Skill 的安装位置解析。
 
 ```powershell
-$windowsPS = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-& $windowsPS -NoProfile -ExecutionPolicy Bypass -File "<本 Skill 的绝对路径>\scripts\initialize.ps1" -PlanOnly
-& $windowsPS -NoProfile -ExecutionPolicy Bypass -File "<本 Skill 的绝对路径>\scripts\initialize.ps1"
+$ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+$entry = Join-Path $skillDirectory 'scripts/initialize.ps1'
+$inputs = @('-ProjectDirectory', $confirmedProject, '-SddSpace', $confirmedSdd)
+& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action plan-project @inputs
+& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action provision-project @inputs
 ```
 
-本地服务使用 Gitea、SQLite 和内置 LFS。通过随包 `assets/runtime/relay.cmd git-service -ServiceAction status` 查看状态。用户要为项目建立本地托管仓库时使用 `-ServiceAction repository -Name "<仓库名>"`，保留现有远端和已有 Git、SVN 或 Perforce 的仓库归属。单人工作默认在当前主干保存。
+用户明确只要求装机时，调用 `-Action agent-setup -PlanOnly`，需要安装就去掉 `-PlanOnly`。此模式可在尚未安装 UE、Git、Python 或 uv 时启动。离线材料通过 `-Offline -InstallerDirectory "<材料目录>"` 指定。[项目 API](assets/runtime/docs/project-api.md)

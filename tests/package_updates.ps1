@@ -50,7 +50,7 @@ try {
     Expect-RelayFailure { Install-RelayCapabilities $pkg $project } '*SHA256 mismatch: offline/check_runtime.py*'
     [IO.File]::WriteAllBytes($sourceTool, $originalTool)
     $plan = @(Get-RelayUpdatePlan $pkg $project)
-    Assert-RelayTest ($plan.Count -eq 6 -and @($plan | Where-Object Status -ne 'add').Count -eq 0) 'first plan'
+    Assert-RelayTest ($plan.Count -eq 15 -and @($plan | Where-Object Status -ne 'add').Count -eq 0) 'first plan including eight project skills and their byte-preserving Git rule'
     Install-RelayCapabilities $pkg $project 'offline-tools' | Out-Null
     Assert-RelayTest (!(Test-Path -LiteralPath $targetSkill)) 'selective installation'
     Install-RelayCapabilities $pkg $project 'deploy-skill' | Out-Null

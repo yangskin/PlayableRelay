@@ -37,10 +37,17 @@ try {
     Expand-Archive -LiteralPath $archive -DestinationPath $staging
     Test-ToolPython $staging
     [IO.File]::WriteAllText((Join-Path $staging $markerName), $runtime.sha256)
-    try { [IO.Directory]::Move($staging, $target) }
-    catch [IO.IOException] {
-        if (![IO.File]::Exists($marker) -or [IO.File]::ReadAllText($marker).Trim() -ne $runtime.sha256) { throw }
-        Test-ToolPython $target
+    # Windows can retain the just-executed interpreter's image handle briefly.
+    for ($attempt=0; ; $attempt++) {
+        try { [IO.Directory]::Move($staging, $target); break }
+        catch [IO.IOException], [UnauthorizedAccessException] {
+            if ([IO.File]::Exists($marker) -and [IO.File]::ReadAllText($marker).Trim() -eq $runtime.sha256) {
+                Test-ToolPython $target
+                break
+            }
+            if ($attempt -ge 9 -or [IO.Directory]::Exists($target)) { throw }
+            Start-Sleep -Milliseconds 300
+        }
     }
 } finally {
     if ([IO.Directory]::Exists($staging) -and [IO.Directory]::GetParent([IO.Path]::GetFullPath($staging)).FullName -eq $parent) {

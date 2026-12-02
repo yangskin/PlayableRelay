@@ -1,5 +1,7 @@
 # PlayableRelay 开发指南
 
+当前开发、项目创建和引擎验收基线为 UE 5.9。新手从 `skills/playablerelay-init/scripts/initialize.ps1` 的 `plan-project`、`provision-project`、`verify-project` 三个入口开始；仅环境初始化继续使用 `agent-setup`。维护代码时保持调用参数、JSON 状态与 `docs/project-api.md` 一致。测试时使用独立工程与 SDD 空间。
+
 这个仓库交付可解压运行的 Windows 部署包。第一阶段验收本地 Git/LFS 和引擎之外的开发环境，核心入口能在没有 UE 的机器上运行。创作者工程里的协作规则来自 `seed/AGENTS.md`。第一次接手时先读 [使用说明](README.md) 和 [阶段一验收记录](docs/phase-one.md)。
 
 - `relay.cmd` 调用 Windows PowerShell 5.1。保持解压入口在尚未安装 Git、Python、uv 的机器上也能报告缺项。通过参数和工程关联解析引擎。

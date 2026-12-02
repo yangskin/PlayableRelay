@@ -26,7 +26,7 @@ $evidence = [IO.Directory]::CreateDirectory($EvidenceDirectory).FullName
 $reportPath = Join-Path $evidence ("gitea-" + $id.Substring(0,8) + ".json")
 $report = [ordered]@{ package=$zip; sha256=$hash; steps=[ordered]@{} }
 $originalEnv = @{}
-foreach ($name in 'LOCALAPPDATA','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GCM_INTERACTIVE','GIT_LFS_SKIP_SMUDGE','NO_PROXY','UE_5_8_ROOT') {
+foreach ($name in 'LOCALAPPDATA','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GCM_INTERACTIVE','GIT_LFS_SKIP_SMUDGE','NO_PROXY','UE_5_9_ROOT') {
     $originalEnv[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
@@ -93,7 +93,7 @@ Write-Output "GITEA_EVIDENCE=$reportPath"
 try {
     $null = [IO.Directory]::CreateDirectory($profile)
     $env:LOCALAPPDATA = $profile
-    $env:UE_5_8_ROOT = Join-Path $fixture 'missing-engine'
+    $env:UE_5_9_ROOT = Join-Path $fixture 'missing-engine'
     $env:GIT_CONFIG_GLOBAL = Join-Path $fixture 'gitconfig'
     $env:GIT_TERMINAL_PROMPT = '0'
     $env:GCM_INTERACTIVE = 'Never'

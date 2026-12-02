@@ -28,7 +28,7 @@ if ($Provision) {
 $reportPath = Join-Path $logDir 'environment.json'
 $report = [ordered]@{ archive=$archiveFile; sha256=$sha; workspace=$work; steps=[ordered]@{} }
 $oldPath = $env:Path
-$oldEngine = $env:UE_5_8_ROOT
+$oldEngine = $env:UE_5_9_ROOT
 $invalidEngine = Join-Path $work 'no engine installed'
 $null = [IO.Directory]::CreateDirectory($work)
 for ($parent = [IO.DirectoryInfo]$work; $parent; $parent = $parent.Parent) {
@@ -96,7 +96,7 @@ function Get-InstallSnapshot {
 
 Write-Output "ENVIRONMENT_DIR=$work"
 try {
-    $env:UE_5_8_ROOT = $invalidEngine
+    $env:UE_5_9_ROOT = $invalidEngine
     try {
         $env:Path = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
         if (Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue) { throw 'Isolated PATH still resolves Git.' }
@@ -236,6 +236,6 @@ try {
     throw
 } finally {
     $env:Path = $oldPath
-    $env:UE_5_8_ROOT = $oldEngine
+    $env:UE_5_9_ROOT = $oldEngine
     [IO.File]::WriteAllText($reportPath,($report | ConvertTo-Json -Depth 5))
 }

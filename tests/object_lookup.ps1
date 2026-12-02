@@ -1,4 +1,4 @@
-# Run the packaged B01 entry point in an isolated real UE 5.8 project.
+# Run the packaged B01 entry point in an isolated real UE 5.9 project.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Archive, [string]$EngineRoot)
 $ErrorActionPreference = 'Stop'

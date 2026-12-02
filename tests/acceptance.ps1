@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Archive,
-    [string] $EngineRoot = $env:UE_5_8_ROOT,
+    [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $OutputDirectory,
     [switch] $ResumeRecovery
 )

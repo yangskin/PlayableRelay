@@ -1,4 +1,4 @@
-"""Run with UE 5.8's -ExecutePythonScript in a new scratch project."""
+"""Run with UE 5.9's -ExecutePythonScript in a new scratch project."""
 
 import unreal
 

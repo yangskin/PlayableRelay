@@ -17,12 +17,13 @@ def release_files(root):
         if path.is_absolute() or ".." in path.parts or ":" in str(path):
             raise ValueError(f"Unexpected path in seed-files.txt: {path}")
     files = {
-        "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes",
+        "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
         "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
     }
     for pattern in ("scripts/*.ps1", "docs/*.md", "offline/*.py", "offline/*.json",
-                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1"):
+                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/*mcp*.py",
+                    "skills/unreal-*/SKILL.md", "skills/unreal-*/references/*.md"):
         files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
     # This maintainer report cites the final ZIP digest.
     files.discard("docs/phase-one.md")

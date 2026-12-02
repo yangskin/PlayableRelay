@@ -2,11 +2,16 @@
 param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
-                 'test','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
+                 'test','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
+                 'plan-project','provision-project','verify-project')]
     [string] $Action = 'doctor',
     [string] $Destination,
+    [string] $ProjectDirectory,
+    [string] $SddSpace,
+    [string] $SddReceipt,
+    [string] $ReportPath,
     [string] $Project,
-    [string] $EngineRoot = $env:UE_5_8_ROOT,
+    [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
     [string] $Map,
     [string] $ReportDir,
@@ -14,7 +19,7 @@ param(
     [string] $PathsFile,
     [string] $Message,
     [string] $Revision,
-    [ValidateSet('deploy-skill','offline-tools')]
+    [ValidateSet('deploy-skill','offline-tools','unreal-skills')]
     [string[]] $Capability,
     [switch] $WholeProject,
     [switch] $PrepareOnly,
@@ -153,6 +158,7 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 
 try {
     if ($Action -eq 'help') {
+        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-EngineRoot DIR] [-ReportPath JSON]'
         Write-Output 'relay.cmd doctor | setup [-PlanOnly] | probe | install-toolchain [-PlanOnly]'
         Write-Output 'relay.cmd agent-setup [-PlanOnly] [-Offline] [-InstallerDirectory DIR]'
         Write-Output 'relay.cmd git-service -ServiceAction setup|status|stop|repository [-Name REPO] [-Port PORT]'
@@ -167,6 +173,14 @@ try {
         Write-Output 'relay.cmd history | save | restore | plan-update | update | rollback -Project FILE'
         Write-Output 'See README.md for arguments and the deployment Skill for the onboarding sequence.'
         exit 0
+    }
+    if ($Action -in 'plan-project','provision-project','verify-project') {
+        $workspaceArgs = @{ Action=$Action; ProjectDirectory=$ProjectDirectory; SddSpace=$SddSpace }
+        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt') {
+            if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
+        }
+        & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs
+        exit $LASTEXITCODE
     }
     if ($PrepareOnly -and $Action -ne 'create') { throw '-PrepareOnly applies to create. Use verify to check the package without an engine.' }
     if ($PlanOnly -and $Action -notin 'setup','install-toolchain','agent-setup','git-service') { throw '-PlanOnly applies only to environment provisioning.' }
@@ -216,7 +230,7 @@ try {
         $null = Test-RelayPackage -PackageRoot $packageRoot
     }
     if ($Action -in $environmentActions) {
-        # A standalone bootstrap uses the shipped profile, even if UE_5_8_ROOT is set.
+        # A standalone bootstrap uses the shipped profile, even if UE_5_9_ROOT is set.
         $engine = $null
         if ($PSBoundParameters.ContainsKey('EngineRoot')) {
             $engine = Get-RelayEngine @engineArgs

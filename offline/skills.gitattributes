@@ -1,0 +1,3 @@
+# The managed Unreal Skills use their release bytes for update and rollback.
+.gitattributes -text
+unreal-*/SKILL.md -text

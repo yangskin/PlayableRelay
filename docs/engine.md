@@ -10,9 +10,9 @@
 .\relay.cmd install-toolchain
 ```
 
-没有引擎和工程时，诊断采用 `offline/toolchain-ue5.8-win64.v1.json`。该配置记录 UE 5.8.0 工具链版本范围、被引擎禁用的编译器版本及 Epic 的 Windows SDK 下限。原生环境验证会用实际的编译器和 SDK 编译、链接、运行一个调用 Windows API 的 x64 程序。工程使用的引擎版本需在该引擎安装后另行编译验证。
+没有引擎和工程时，诊断采用 `offline/toolchain-ue5.9-win64.v1.json`。该配置记录 UE 5.9.0 工具链版本范围、被引擎禁用的编译器版本及 Epic 的 Windows SDK 下限。原生环境验证会用实际的编译器和 SDK 编译、链接、运行一个调用 Windows API 的 x64 程序。工程使用的引擎版本需在该引擎安装后另行编译验证。
 
-已有兼容的 Community、Professional、Enterprise 或 Build Tools 时，脚本沿用已安装产品，仅添加缺失组件。在线首次安装使用微软 Build Tools。Windows 10 客户端选择 2022，Windows 11 和 Windows Server 2019 及以上选择 2026。脚本校验微软签名，以 `--quiet --norestart` 静默运行安装器。已有管理员权限时直接执行，权限不足时通过 Windows UAC 请求一次管理员授权。[微软安装器说明](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio) · [Epic UE 5.8 工具链说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.8)
+已有兼容的 Community、Professional、Enterprise 或 Build Tools 时，脚本沿用已安装产品，仅添加缺失组件。在线首次安装使用微软 Build Tools。Windows 10 客户端选择 2022，Windows 11 和 Windows Server 2019 及以上选择 2026。脚本校验微软签名，以 `--quiet --norestart` 静默运行安装器。已有管理员权限时直接执行，权限不足时通过 Windows UAC 请求一次管理员授权。[微软安装器说明](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio) · [Epic UE 5.9 工具链说明](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.9)
 
 每次安装尝试的日志路径以 `TOOLCHAIN_INSTALL_LOG` 输出，位于 `%LOCALAPPDATA%\PlayableRelay\logs\vs-install-*.log`，记录运行参数、是否请求提权、退出码或中断原因。微软安装器的详细日志位于安装账户的 `%TEMP%\dd_*.log`。安装器忙或 UAC 被取消时，处理提示后可重跑原命令。脚本每次都会重新检测缺项。
 
@@ -34,7 +34,7 @@ $project = 'D:\Game Projects\MyFirstGame\RelaySeed.uproject'
 .\relay.cmd test -Project $project -ReportDir 'D:\Game Projects\Reports'
 ```
 
-**选择引擎。** 对使用 `5.8` 发行版标识的工程，依次检查显式路径、`UE_5_8_ROOT`、Launcher 安装清单、默认安装目录和本机注册表。使用自定义标识的工程沿用其注册路径。源码树内省略标识的工程可以从上层目录找到引擎。迁移到新电脑且注册信息缺失时，用 `-EngineRoot` 指向工程所用的构建。脚本保留工程描述文件。
+**选择引擎。** 对使用 `5.9` 发行版标识的工程，依次检查显式路径、`UE_5_9_ROOT`、Launcher 安装清单、默认安装目录和本机注册表。使用自定义标识的工程沿用其注册路径。源码树内省略标识的工程可以从上层目录找到引擎。迁移到新电脑且注册信息缺失时，用 `-EngineRoot` 指向工程所用的构建。脚本保留工程描述文件。
 
 **补齐编译环境。** `doctor` 读取引擎的 `Windows_SDK.json`，核对安装的 MSVC 编译器文件版本与禁止版本区间、Windows SDK x64 的头文件和库、引擎自带的 UBT 与 .NET 以及工程和引擎所在卷的可用空间。检测列出候选工具链，最终选用的版本见构建日志。磁盘需求随项目、插件与缓存而变化。
 

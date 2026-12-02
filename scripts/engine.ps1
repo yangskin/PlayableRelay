@@ -1,14 +1,14 @@
-# Windows PowerShell 5.1. UE 5.8 ships its own UBT, .NET and editor Python.
+# Windows PowerShell 5.1. UE 5.9 ships its own UBT, .NET and editor Python.
 function Get-RelayEngine {
     param([string] $Project, [string] $EngineRoot)
-    $association = '5.8'
+    $association = '5.9'
     $sourceRoot = $null
     if ($Project) {
         $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
         if ($descriptor.Extension -ne '.uproject') { throw "Expected a .uproject file: $Project" }
         $association = [string](Get-Content -LiteralPath $descriptor.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).EngineAssociation
-        if ($association -match '^\d+\.\d+$' -and $association -ne '5.8') {
-            throw "Project selects UE $association. This release supports 5.8. Keep the existing project association."
+        if ($association -match '^\d+\.\d+$' -and $association -ne '5.9') {
+            throw "Project selects UE $association. This release supports 5.9. Keep the existing project association."
         }
         if (!$association) {
             for ($ancestor = $descriptor.Directory; $ancestor; $ancestor = $ancestor.Parent) {
@@ -21,27 +21,28 @@ function Get-RelayEngine {
     }
     $registry = Get-Item -LiteralPath 'HKCU:/Software/Epic Games/Unreal Engine/Builds' -ErrorAction SilentlyContinue
     $registration = if ($registry -and $association) { $registry.GetValue($association) }
-    $boundRoot = if ($association -ne '5.8') { if ($registration) { $registration } else { $sourceRoot } }
+    $boundRoot = if ($association -ne '5.9') { if ($registration) { $registration } else { $sourceRoot } }
     if ($EngineRoot) {
         $EngineRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EngineRoot)
         $roots = @($EngineRoot)
         if ($boundRoot -and [IO.Path]::GetFullPath($EngineRoot).TrimEnd('\','/') -ne [IO.Path]::GetFullPath($boundRoot).TrimEnd('\','/')) {
             throw "Explicit engine root differs from the project registration: $boundRoot"
         }
-    } elseif ($association -ne '5.8') {
+    } elseif ($association -ne '5.9') {
         if (!$boundRoot) { throw "Cannot resolve project EngineAssociation '$association'. Supply its matching -EngineRoot." }
         $roots = @($boundRoot)
-    } elseif ($env:UE_5_8_ROOT) {
-        $roots = @($env:UE_5_8_ROOT)
+    } elseif ($env:UE_5_9_ROOT) {
+        $roots = @($env:UE_5_9_ROOT)
     } else {
         $roots = @()
         $manifest = Join-Path $env:ProgramData 'Epic/UnrealEngineLauncher/LauncherInstalled.dat'
         if (Test-Path -LiteralPath $manifest) {
             $catalog = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
-            $roots += @($catalog.InstallationList | Where-Object AppName -eq 'UE_5.8' | ForEach-Object InstallLocation)
+            $roots += @($catalog.InstallationList | Where-Object AppName -eq 'UE_5.9' | ForEach-Object InstallLocation)
         }
-        $roots += Join-Path $env:ProgramFiles 'Epic Games/UE_5.8'
+        $roots += Join-Path $env:ProgramFiles 'Epic Games/UE_5.9'
         $roots += $registration
+        if ($registry) { $roots += @($registry.GetValueNames() | ForEach-Object { $registry.GetValue($_) }) }
     }
     foreach ($candidate in $roots) {
         if (!$candidate) { continue }
@@ -50,21 +51,21 @@ function Get-RelayEngine {
         $editor = Join-Path $root 'Engine/Binaries/Win64/UnrealEditor.exe'
         if (!(Test-Path -LiteralPath $buildVersion -PathType Leaf) -or !(Test-Path -LiteralPath $editor -PathType Leaf)) { continue }
         $v = Get-Content -LiteralPath $buildVersion -Raw | ConvertFrom-Json
-        if ($v.MajorVersion -eq 5 -and $v.MinorVersion -eq 8) {
+        if ($v.MajorVersion -eq 5 -and $v.MinorVersion -eq 9) {
             return [pscustomobject]@{
                 Root = $root
                 Editor = $editor
                 CmdEditor = Join-Path $root 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
-                Version = "5.8.$($v.PatchVersion)"
+                Version = "5.9.$($v.PatchVersion)"
             }
         }
     }
-    throw "Missing UE 5.8 editor for '$association'. Install via Epic Games Launcher or supply the matching -EngineRoot."
+    throw "Missing UE 5.9 editor for '$association'. Install via Epic Games Launcher or supply the matching -EngineRoot."
 }
 
 function Get-RelayToolchain {
     param($Engine, [string] $Project)
-    $profileFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.8-win64.v1.json'
+    $profileFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
     $profile = Get-Content -LiteralPath $profileFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
     $policy = $profile
     if ($Engine) {

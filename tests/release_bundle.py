@@ -42,6 +42,12 @@ def check_release(directory):
                 assert (ROOT / name).read_bytes() == data, name
         for name in (ROOT / "seed-files.txt").read_text("utf-8-sig").splitlines():
             assert "seed/" + name in manifest["files"], name
+        for path in (ROOT / "skills").glob("unreal-*/SKILL.md"):
+            assert path.relative_to(ROOT).as_posix() in manifest["files"], path
+        for name in ("docs/project-api.md", "scripts/project-workspace.ps1", "scripts/dev-mcp.ps1",
+                     "tools/dev_mcp_launcher.py", "tools/dev_mcp_verify.py", "offline/dev-mcp.lock.json"):
+            assert name in manifest["files"], name
+        assert json.loads(bundle.read("seed/RelaySeed.uproject"))["EngineAssociation"] == "5.9"
         map_data = bundle.read("seed/Content/Maps/RelayStart.umap")
         assert map_data[:4] == bytes.fromhex("c1 83 2a 9e"), "LFS map payload missing"
         assert b"\r\n" in bundle.read("relay.cmd")
