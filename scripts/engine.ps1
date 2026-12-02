@@ -63,6 +63,46 @@ function Get-RelayEngine {
     throw "Missing UE 5.9 editor for '$association'. Install via Epic Games Launcher or supply the matching -EngineRoot."
 }
 
+function Get-RelayNetFxSdk {
+    # Match UBT's registry views and selection order; validate the selected SDK's actual build inputs.
+    $preferred = @('4.6.2','4.6.1','4.6')
+    $candidate = $null
+    if ($env:UE_SDKS_ROOT) {
+        foreach ($version in $preferred) {
+            $dir = Join-Path $env:UE_SDKS_ROOT "HostWin64/Win64/Windows Kits/NETFXSDK/$version"
+            if (Test-Path -LiteralPath (Join-Path $dir 'Include/um/mscoree.h') -PathType Leaf) { $candidate = $dir; break }
+        }
+    }
+    if (!$candidate) {
+        $roots = @()
+        try {
+            foreach ($view in @([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32)) {
+                foreach ($hive in @([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryHive]::LocalMachine)) {
+                    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+                    $key = $base.OpenSubKey('SOFTWARE\Microsoft\Microsoft SDKs\NETFXSDK')
+                    $roots += [pscustomobject]@{ Base = $base; Key = $key }
+                }
+            }
+            $names = @($roots | Where-Object { $_.Key } | ForEach-Object { $_.Key.GetSubKeyNames() } | Select-Object -Unique)
+            $ordered = @($preferred)
+            $max = @($names | Where-Object { $v = $null; [version]::TryParse($_, [ref]$v) } | Sort-Object { [version]$_ } -Descending | Select-Object -First 1)
+            $ordered += $max
+            foreach ($name in $ordered) {
+                foreach ($root in $roots) {
+                    if (!$root.Key) { continue }
+                    $sub = $root.Key.OpenSubKey($name)
+                    try { $value = if ($sub) { $sub.GetValue('KitsInstallationFolder') } else { $null } } finally { if ($sub) { $sub.Dispose() } }
+                    if ($value -and (Test-Path -LiteralPath $value -PathType Container)) { $candidate = $value; break }
+                }
+                if ($candidate) { break }
+            }
+        } finally { foreach ($root in $roots) { if ($root.Key) { $root.Key.Dispose() }; $root.Base.Dispose() } }
+    }
+    if ($candidate -and (Test-Path -LiteralPath (Join-Path $candidate 'Include/um/mscoree.h') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $candidate 'Lib/um/x64/mscoree.lib') -PathType Leaf)) { return $candidate }
+    return $null
+}
+
 function Get-RelayToolchain {
     param($Engine, [string] $Project)
     $profileFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
@@ -123,7 +163,7 @@ function Get-RelayToolchain {
     $os = Get-ItemProperty -LiteralPath 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion'
     [pscustomobject]@{
         Profile = $profile; Compilers = @($compilers | ForEach-Object { if ($_) { $_.Label } })
-        SDKs = $sdks; Instances = $instances; Compiler = $selectedCompiler
+        SDKs = $sdks; NetFxSdk = Get-RelayNetFxSdk; Instances = $instances; Compiler = $selectedCompiler
         KitDir = $kitDir; SdkVersion = $selectedSdk
         WindowsBuild = [int]$os.CurrentBuildNumber; WindowsType = $os.InstallationType
     }
@@ -136,6 +176,7 @@ function Write-RelayDoctor {
     else { Write-Output "TOOLCHAIN_PROFILE $($state.Profile.Profile) windows-x64" }
     Write-Output "MSVC $($state.Compilers -join ', ')"
     Write-Output "SDK $($state.SDKs -join ', ')"
+    Write-Output "NETFXSDK $($state.NetFxSdk)"
     $work = if ($Project) { (Get-Item -LiteralPath $Project -ErrorAction Stop).DirectoryName } else { $PWD.Path }
     $volumes = @([IO.Path]::GetPathRoot($work))
     if ($Engine) { $volumes += [IO.Path]::GetPathRoot($Engine.Root) }
@@ -147,6 +188,7 @@ function Write-RelayDoctor {
     }
     if (!$state.Compilers.Count) { $missing += 'compatible Visual Studio C++ x64 compiler' }
     if (!$state.SDKs.Count) { $missing += "Windows SDK x64 $($state.Profile.DocumentedMinimumWindowsSdk) or newer" }
+    if (!$state.NetFxSdk) { $missing += '.NET Framework SDK (NETFXSDK x64)' }
     if ($Engine) {
         foreach ($part in @('Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll', 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe')) {
             if (!(Test-Path -LiteralPath (Join-Path $Engine.Root $part) -PathType Leaf)) {
@@ -170,7 +212,7 @@ function Test-RelayElevated {
 function Install-RelayToolchain {
     param($Engine, [string] $Project, [switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory)
     $state = Get-RelayToolchain $Engine
-    if ($state.Compilers.Count -and $state.SDKs.Count) { Write-Output 'TOOLCHAIN_REUSED'; return }
+    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) { Write-Output 'TOOLCHAIN_REUSED'; return }
     $instances = @($state.Instances | Sort-Object { [version]$_.installationVersion } -Descending)
     $instance = $instances | Select-Object -First 1
     $layoutIssue = $null
@@ -193,6 +235,7 @@ function Install-RelayToolchain {
     $components = @()
     if (!$state.Compilers.Count) { $components += $state.Profile.CompilerComponent }
     if (!$state.SDKs.Count) { $components += $state.Profile.SdkComponent }
+    if (!$state.NetFxSdk) { $components += $state.Profile.NetFxSdkComponent }
     $arguments = @()
     $download = $null
     if ($instance) {

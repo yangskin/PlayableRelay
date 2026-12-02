@@ -19,6 +19,7 @@
     "14.40.0-14.43.99999",
     "14.39.0-14.39.99999"
   ],
+  "NetFxSdkComponent": "Microsoft.Net.Component.4.8.SDK",
   "CompilerComponent": "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
   "SdkComponent": "Microsoft.VisualStudio.Component.Windows11SDK.26100",
   "BuildToolsInstaller": "https://aka.ms/vs/stable/vs_buildtools.exe",

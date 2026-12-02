@@ -43,7 +43,7 @@ try {
         $profilePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
         $fake = [pscustomobject]@{
             Profile = Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Json
-            Instances = @(); Compilers = @(); SDKs = @(); WindowsBuild = 22631; WindowsType = 'Client'
+            Instances = @(); Compilers = @(); SDKs = @(); NetFxSdk = 'fixture'; WindowsBuild = 22631; WindowsType = 'Client'
         }
         function Get-RelayToolchain { param($Engine); $fake }
         $calls = [System.Collections.Generic.List[object]]::new()
@@ -103,6 +103,13 @@ try {
         $plan = (Install-RelayToolchain -PlanOnly) -join ' '
         if (!$plan.Contains($fake.Profile.SdkComponent) -or $plan.Contains($fake.Profile.CompilerComponent)) { throw "Incorrect SDK-only plan: $plan" }
         $fake.SDKs = @('10.0.26100.0')
+        $fake.NetFxSdk = $null
+        $plan = (Install-RelayToolchain -PlanOnly) -join ' '
+        if (!$plan.Contains($fake.Profile.NetFxSdkComponent) -or $plan.Contains($fake.Profile.CompilerComponent) -or $plan.Contains($fake.Profile.SdkComponent)) { throw "Incorrect NETFXSDK-only plan: $plan" }
+        $reason = ''
+        try { Write-RelayDoctor -Engine $null -Project $null | Out-Null } catch { $reason = $_.Exception.Message }
+        if ($reason -notmatch 'NETFXSDK') { throw "Missing NETFXSDK diagnosis: $reason" }
+        $fake.NetFxSdk = 'fixture'
         if ((Install-RelayToolchain) -ne 'TOOLCHAIN_REUSED' -or $calls.Count -ne 3) { throw 'Rerun attempted to reinstall a working toolchain.' }
         if ((Install-RelayToolchain -Offline -InstallerDirectory $scratch) -ne 'TOOLCHAIN_REUSED') { throw 'Healthy offline installation requested a layout.' }
         $fake.SDKs = @()
@@ -146,6 +153,14 @@ try {
         if ($reason -notmatch 'busy.*1618.*Log: (.+)$' -or (Get-Content -LiteralPath $Matches[1] -Raw) -notmatch 'exitCode=1618') {
             throw 'Retryable installer collision was not recorded.'
         }
+        $fake.Instances = @([pscustomobject]@{installationVersion='18.1';installationPath='C:\Licensed VS';productId='Microsoft.VisualStudio.Product.Professional'})
+        $fake.Compilers = @('14.44.35230'); $fake.SDKs = @('10.0.26100.0'); $fake.NetFxSdk = $null
+        $simulate.Elevated = $true; $simulate.Exit = 3010
+        $before = $calls.Count
+        $rows = @(Install-RelayToolchain -Engine $null)
+        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls.Count -ne ($before + 1) -or $calls[$before].Args -notlike "*--add $($fake.Profile.NetFxSdkComponent)" -or $calls[$before].Args -like "*--add $($fake.Profile.SdkComponent)*") { throw 'NETFXSDK-only installation did not request precisely the missing component.' }
+        $fake.NetFxSdk = 'fixture'
+        if ((Install-RelayToolchain -Engine $null) -ne 'TOOLCHAIN_REUSED') { throw 'NETFXSDK retry did not reuse the repaired installation.' }
     }
     Write-Output 'TOOLCHAIN_SETUP_OK quiet Build Tools, OS-specific plans, component reuse, offline IDE layout, UAC, retry and reboot logs'
 } finally {
