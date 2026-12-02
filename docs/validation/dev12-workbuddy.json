@@ -1,0 +1,26 @@
+{
+  "version": "0.2.0.dev12",
+  "sourceRevision": "8c93192335ad1c309d5ef69af9884133d5b47b1e",
+  "artifactId": 15611702872,
+  "receipt": {
+    "bytes": 9256939,
+    "sha256": "c0164d22eba866e92468659f30350b655d9386e956fa1c51ac7d5f39ac734467",
+    "components": {
+      "PlayableRelay-0.2.0.dev12.zip": "945ab2353324a9bfd222059ac403e4b6f35512fea3d8ac2ea9f4586ce4d08c64",
+      "playablerelay-remote-deploy-0.2.0.dev12.zip": "19bc950368b008d6cc2c6fd749967641dc8499f33f7eced4234e98a7d4a38259",
+      "playablerelay-init-0.2.0.dev12.zip": "b7de6940c4293c141ea5d0605f2c46f4b4b42c78b6a0d1f62bc908741ea368bd"
+    }
+  },
+  "transfer": {
+    "firstResponse": 404,
+    "recovery": "The authorized sender supplied a short-lived read-only URL for this artifact. The receiver verified the outer archive and all three component digests."
+  },
+  "workBuddy": {
+    "defaultModel": "Hy4 flash",
+    "workspace": "Independent dev12 test workspace",
+    "lastObservedDialog": "选择打开方式",
+    "nativeSkillDiscovery": "pending",
+    "defaultModelHandoff": "pending",
+    "pie": "pending"
+  }
+}
