@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "before": "8b86a904c75a8c5980547b29294ad8c1473314ad",
+  "after": "448005f0191cc9dc9b5af541ed443468c670a301",
+  "identical": [
+    {
+      "path": "Content/Maps/RelayStart.umap",
+      "gitBlob": "c3ecb64e37e113cce518631b004ba9b6fff36684"
+    },
+    {
+      "path": "Content/Bridge/BP_Drawbridge.uasset",
+      "gitBlob": "c8a6ff05373e78081a54da4074fffbe1f25c17fc"
+    },
+    {
+      "path": "Design/Names.md",
+      "gitBlob": "01c7ae34167083e3530a64f60c7f2c07a819e760"
+    },
+    {
+      "path": "Design/ObjectNames.json",
+      "gitBlob": "751023a002fd6a28e5a9ccc117d8c5ef277a91d3"
+    }
+  ]
+}

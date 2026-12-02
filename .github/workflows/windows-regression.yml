@@ -35,49 +35,76 @@ permissions:
   contents: read
 
 jobs:
-  standalone:
+  fetch-playtest:
     if: github.event_name == 'workflow_dispatch' && github.event.repository.private && inputs.playtest_asset_id != ''
-    runs-on: windows-latest
-    timeout-minutes: 30
+    # Private draft assets require push visibility. Only this download job
+    # gets that token; the archive is opaque here and the game runs elsewhere.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Run the versioned game on the hosted Windows image
+      - name: Fetch the private draft payload and check its digest
         shell: pwsh
         env:
           ASSET_ID: ${{ inputs.playtest_asset_id }}
           EXTRA_IDS: ${{ inputs.additional_asset_ids }}
           EXPECTED_SHA256: ${{ inputs.playtest_sha256 }}
           GAME_REVISION: ${{ inputs.game_revision }}
-          RENDERER: ${{ inputs.renderer }}
-          REPLAY: ${{ inputs.replay }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if ($env:ASSET_ID -notmatch '^\d+$' -or $env:EXPECTED_SHA256 -notmatch '^[0-9a-f]{64}$' -or $env:GAME_REVISION -notmatch '^[0-9a-f]{40}$') { throw 'Invalid delivery identity.' }
-          $engines = @(Get-ChildItem "${env:ProgramFiles}/Epic Games" -Filter UE_* -Directory -ErrorAction SilentlyContinue)
-          if ($engines.Count -or (Get-Command UnrealEditor.exe -ErrorAction SilentlyContinue)) { throw 'Test requires a worker without an installed Unreal Editor.' }
           $ids = @($env:ASSET_ID)
           if ($env:EXTRA_IDS) {
             if ($env:EXTRA_IDS -notmatch '^\d+(,\d+){0,126}$') { throw 'Invalid additional asset IDs.' }
             $ids += $env:EXTRA_IDS -split ','
           }
-          $archive = Join-Path $env:RUNNER_TEMP 'playtest.zip'
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'playtest.zip'
           $piece = Join-Path $env:RUNNER_TEMP 'playtest.part'
           $output = [IO.File]::Open($archive,[IO.FileMode]::CreateNew)
           try {
             foreach ($id in $ids) {
               $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$id"
-              & curl.exe --silent --show-error --fail --location --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' --output $piece $url
+              & curl --silent --show-error --fail --location --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' --output $piece $url
               if ($LASTEXITCODE) { throw "Failed to fetch private asset $id." }
               $inputStream = [IO.File]::OpenRead($piece)
               try { $inputStream.CopyTo($output) } finally { $inputStream.Dispose() }
             }
           } finally { $output.Dispose() }
-          Remove-Item Env:GH_TOKEN
+          if ((Get-FileHash -LiteralPath $archive).Hash -ine $env:EXPECTED_SHA256) { throw 'Private draft download disagrees with the expected SHA-256.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-private-playtest
+          path: playtest.zip
+          compression-level: 0
+          retention-days: 1
+  standalone:
+    needs: fetch-playtest
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-private-playtest
+          path: verified-archive
+      - name: Run the versioned game on the hosted Windows image
+        shell: pwsh
+        env:
+          EXPECTED_SHA256: ${{ inputs.playtest_sha256 }}
+          GAME_REVISION: ${{ inputs.game_revision }}
+          RENDERER: ${{ inputs.renderer }}
+          REPLAY: ${{ inputs.replay }}
+        run: |
+          $engines = @(Get-ChildItem "${env:ProgramFiles}/Epic Games" -Filter UE_* -Directory -ErrorAction SilentlyContinue)
+          if ($engines.Count -or (Get-Command UnrealEditor.exe -ErrorAction SilentlyContinue)) { throw 'Test requires a worker without an installed Unreal Editor.' }
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'verified-archive/playtest.zip'
           $argsGame = @('--archive',$archive,'--revision',$env:GAME_REVISION,'--sha256',$env:EXPECTED_SHA256,'--evidence','standalone-evidence','--renderer',$env:RENDERER)
           if ($env:REPLAY -eq 'true') { $argsGame += '--replay' }
           python tests/standalone_drawbridge.py @argsGame

@@ -1,0 +1,46 @@
+{
+  "version": "0.2.0.dev8",
+  "runtimeSha256": "ccffb553e18796511cbe44712077c29e6eddf40f2ec078d76e5b72bccb0fd54d",
+  "engineVersion": "5.9.0",
+  "acceptance": {
+    "status": "passed",
+    "stages": {
+      "verify and create first save": "passed",
+      "toolchain and C++ Editor target": "passed",
+      "offline Python in tool and editor": "passed",
+      "PIE from the released seed": "passed",
+      "separate material history and hand-tuned placement": "passed",
+      "repeat attach with uncommitted creator edits": "passed",
+      "recover independent checkout with LFS bodies": "passed"
+    },
+    "initialPieSha256": "b4bad40c61736ddee6ffc3c1a2f8b9f5881087bd6439d89d7f802a365855bbea",
+    "restoredPieSha256": "c1fd0595bdd7092626cc8c0c97c7406cdbc4c968bb1450b8c9b3322bc05494fc",
+    "warning": "UE 5.9 C4996: APlayerController::InputKey deprecated"
+  },
+  "objectLookup": {
+    "status": "passed",
+    "checks": [
+      {
+        "status": "found",
+        "count": 1,
+        "map": "/Game/Maps/RelayStart"
+      },
+      {
+        "status": "ambiguous",
+        "count": 2,
+        "map": "/Game/Maps/RelayStart"
+      },
+      {
+        "status": "missing",
+        "count": 0,
+        "map": "/Game/Maps/RelayStart"
+      },
+      {
+        "status": "found",
+        "count": 1,
+        "map": "/Game/Maps/RelayStart"
+      }
+    ],
+    "projectClean": true
+  }
+}

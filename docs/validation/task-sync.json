@@ -1,0 +1,46 @@
+{
+  "defaultProject": {
+    "release": "0.2.0.dev8",
+    "tool": "memory_task_sync",
+    "request": {
+      "action": "sync"
+    },
+    "exitCode": 1,
+    "response": {
+      "ok": false,
+      "error": "task_hub_required",
+      "message": "task commands require an enabled Hub with project_shared sync",
+      "hub_connection": {
+        "status": "disabled",
+        "task_outbox_failures": 0
+      }
+    }
+  },
+  "isolatedUpstreamService": {
+    "status": "passed",
+    "workflow": "https://github.com/yangskin/PlayableRelay/actions/runs/46828207240",
+    "runId": 46828207240,
+    "jobId": 143278463361,
+    "source": "d804feb05d32df9e05605814ae391625b2180970",
+    "upstream": "46e1a084f1099b9f7c713bf67c610971efd58be0",
+    "database": "PostgreSQL 16",
+    "endpoint": "isolated loopback HTTPS in cloud runner",
+    "devices": 1,
+    "mcpSessions": 2,
+    "teamHub": "not-configured-by-this-test",
+    "externalLlmCalls": 0,
+    "result": "REAL_UPSTREAM_HUB_TASK_SYNC_OK create, idempotent retry, assign, claim, read, sync, history"
+  },
+  "teamProjectRemoteSync": "not-tested",
+  "bootstrapDefaults": {
+    "backend": "local-memory-mcp",
+    "defaultLlmEnabled": false,
+    "defaultRenderOrder": [
+      "deterministic"
+    ],
+    "autoRebuildLlmGate": "off",
+    "teamSettlementLlmGate": "off",
+    "creatorIdGenerated": true,
+    "remoteTaskSync": "not-tested"
+  }
+}

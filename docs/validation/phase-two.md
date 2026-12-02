@@ -4,15 +4,34 @@
 
 | 项目 | 已取得的证据 | 待补证据 |
 | --- | --- | --- |
-| B01 中文定位与共用规则 | 吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。按名称查询已保存的关卡可取得实际实例。 | 新人在编辑器里找到同一个对象。 |
+| B01 中文定位与共用规则 | 吊桥的中文称呼、地图实例、蓝图和 Details 参数均已写入工程。dev8 实测中文名称命中 1 个实例、重名时返回 2 个候选、缺失时返回 0 个，再按实例路径唯一定位，测试后工程干净。[查询与恢复实测](dev8-editor.json) | 新人在编辑器里找到同一个对象。 |
 | B02 工具与任务记忆 | 远端 WorkBuddy 默认模型完成过新建方块工程。本机吊桥工程在没有 Hub 的情况下运行完整 Lisp SOP，另一进程从原生 Memory MCP 读回三个步骤及证据摘要。[吊桥 SOP 记录](drawbridge/sop-v2.json) | 在远端 WorkBuddy 用本轮 Skill 接续吊桥工程，并核对创作者确认的参数。 |
 | B03 两种机关时机 | 离线浏览器中的真实输入覆盖了 A 的失败和成功、B 的成功。已保存参数、操作事件、可复用模型和所选 B。另一位 Agent 在 UE 5.9 复现了 B 的过桥流程，同时验证了 A 的时机。[原型](../../examples/drawbridge/Prototype/index.html) · [UE 复现](drawbridge/skeletal-play.json) | 已验证计划中的演示和复现。当前 B 是自动比较的选择。 |
-| B04 稳定机关与原生扩展 | 最终工程的 Epic 原生 UE MCP 只读列出 106 个工具集，并成功描述 26 个 Editor、Blueprint 和自动化工具集；UBT 编译数据库与 clangd 实测定位到 UE 5.9 `PrimitiveComponent.h` 第 2034 行的 `SetCollisionEnabled`。[工具清单](drawbridge/native-mcp.json) | 最终发布包的独立复测。 |
-| B05 可见状态与逻辑 | 同一 PIE 中，真实 E/D 输入先走过不可见但仍有碰撞的桥，再以相同输入走过恢复可见的桥。脚下射线命中桥面，世界 +X 在屏幕向右。开发机独立 EXE 同样通过输入复放，开桥与到达对岸各有一张 1024×576 截图。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [PIE 证据](drawbridge/skeletal-play.json) | 首次独立复放发现木、铁材质缺少骨骼网格使用标志，打包画面中的桥为灰白色。 |
+| B04 稳定机关与原生扩展 | Epic 原生 UE MCP 列出 106 个工具集，其中 26 个 Editor、Blueprint 和自动化工具集已取得描述。UBT 编译数据库与 clangd 定位到 UE 5.9 的 `PrimitiveComponent.h` 第 2034 行。dev8 种子经独立恢复后再次编译并进入 PIE。吊桥的原生触发、脚下碰撞和实例参数另有工程内复放证据。[工具清单](drawbridge/native-mcp.json) · [吊桥复放](drawbridge/skeletal-play.json) | 编译日志仍有 `InputKey` 弃用警告。 |
+| B05 可见状态与逻辑 | 同一次 PIE 用相同输入先走过不可见但仍有碰撞的桥，再走过恢复可见的桥。脚下射线命中桥面。独立包另发现木、铁材质缺少骨骼网格使用标志，已保存修正并重新烘焙。开桥与到岸两张画面分别检查木色区域和玩法断言。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [独立包实测](drawbridge/standalone-v2/README.md) | 修正后的同一 ZIP 首次运行两张图的桥面仍近黑，随后默认设置下多次呈现木色。首次差异的原因尚未确定。 |
 | B06 三种素材入口 | 占位、已有素材、中文描述和本地参考图均有实测。UE 5.9 在 RelayStart 原有灯光和固定相机下，原位重导同一组件的网格，三角形从 240 变为 288。两版 FBX 的导入槽顺序变化，已按来源槽名保住木桥面和铁边框的手调材质、位置与碰撞。未知槽名在赋值前返回恢复提示。两张截图来自同一场景。[槽名与截图](drawbridge/reimport-slots/README.md) · [新工程重开](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 此项编辑器自动化成功 1 项、错误 0 项，带 5 条警告。玩法 PIE 和独立游戏画面另列 B05、B07、B08。 |
 | B07 可编辑动作 | 在同一个骨架和网格上仅重导动作，采样姿态改变。UE 5.9 真实 PIE 验证了骨骼桥面的抬起和开启，碰撞跟随桥面转动，实际 Pawn 通过及 R 重试均成功。[导入报告](../../examples/drawbridge/Art/ue-validation.json) · [玩法证据](drawbridge/skeletal-play.json) | 独立包复放结果列入 B08。 |
-| B08 独立 Windows 试玩 | 可分发的 v1 来自提交 `8b86a904c75a8c5980547b29294ad8c1473314ad`，文件名 `Drawbridge-v1-shareable.zip`，349,787,250 字节，SHA-256 为 `495db3878ae2b10fb5a0d7c8cf6f24219ea29cdc35543c313a1a5708a9bc365b`。在开发机解压并启动 `RelaySeed.exe`，实际载入 `RelayStart` 和 `DrawbridgeGameMode`，取得 1024×576 渲染截图并以 0 退出。 | 第二版及无编辑器参与者的真实反馈。 |
-| B09 能力提取 | dev5 → dev6 的按项更新、回滚及重新应用已复验，保留本地定制。独立空工程实际载入资产，重开后读回了碰撞及静态、骨骼网格材质槽。[复查记录](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | dev7 最终交付摘要。 |
+| B08 独立 Windows 试玩 | 已保留 v1 和 v2，可按下表校验。两版都在开发机解压并启动过。v2 从新目录以默认渲染器启动，通过 R/E/D 输入复放，脚下射线命中桥面，角色到达右岸，进程以 0 退出。[试玩与截图](drawbridge/standalone-v2/README.md) | 尚缺一位未安装 UE 编辑器的试玩者运行并提交真实反馈。 |
+| B09 能力提取 | 材质覆盖恢复按导入槽名匹配，已随 dev8 提供给新工程。独立空白工程重开后读回碰撞及材质槽。dev5 和 dev6 分别向 dev8 更新、回滚并重新应用，工程地图及自定义 Skill 文件的摘要保持一致。[第二工程复查](../../examples/drawbridge/Art/ue-snapshot-second-project.json) · [槽位方法](drawbridge/reimport-slots/README.md) | dev8 为私有验收候选包。 |
+
+## 本轮候选包和试玩版本
+
+候选包源码为 `e2c89bff7de0454826c25beda4aeec9abbb99889`。本机与独立云端 Windows 生成的三份 ZIP 逐一同哈希，远端实机也已接收并重新计算三份摘要。[云端构建产物](https://github.com/yangskin/PlayableRelay/actions/runs/46831560017)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `PlayableRelay-0.2.0.dev8.zip` | `ccffb553e18796511cbe44712077c29e6eddf40f2ec078d76e5b72bccb0fd54d` |
+| `playablerelay-init-0.2.0.dev8.zip` | `d6f6d6e5e100d0fcdace1b83b5b9d841778f70188ca450abfbdd9afa2a0c8869` |
+| `playablerelay-remote-deploy-0.2.0.dev8.zip` | `b6547636bfbe6b0dd515a185596e4e8e6e00a0fbe1de0b0c86d641492daed462` |
+
+| Windows 试玩 ZIP | 游戏工程提交 | SHA-256 |
+| --- | --- | --- |
+| `Drawbridge-v1-shareable.zip` | `8b86a904c75a8c5980547b29294ad8c1473314ad` | `495db3878ae2b10fb5a0d7c8cf6f24219ea29cdc35543c313a1a5708a9bc365b` |
+| `Drawbridge-v2-shareable.zip` | `448005f0191cc9dc9b5af541ed443468c670a301` | `089188dc06f78c34b56449f50479dd5c7fa9d1e792c959cbbb108c7f93d11ee5` |
+
+两版游戏提交可分别取回。第二版修正了向右的屏幕移动方向，并使可见铰链与可行走桥面同步。逐文件比较两个提交，`RelayStart` 地图、`BP_Drawbridge` 蓝图、中文命名文档和对象对照表的 Git 对象摘要逐一相等。[版本比较](drawbridge/version-comparison.json)
+
+dev8 的 PowerShell 5.1 本机回归覆盖初始化、工程 API、WorkBuddy 项目级 Skill 文件安装、Win64 编译探针、本地 Git 历史与恢复，以及从 dev5、dev6 分别升级。独立测试工程还验证了私有 Git/LFS 克隆和恢复，在缺少引擎的测试条件下保留全部已成功的环境步骤与真实提交。[云端 Windows 发布回归](https://github.com/yangskin/PlayableRelay/actions/runs/46833700473)
 
 ## 远端 WorkBuddy 基线
 
@@ -22,7 +41,11 @@ WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-i
 
 点击前、后两张实际视口图均为 1280×722，SHA-256 分别为 `8d49df9854bbc4476e8672852edbe6c828ca4947d47b9d7b090e79bcb2a57009` 和 `2db4e81de45784d9ca56ef5c2e1083f323453f69e04ccd69c52864ddafcc1a4b`。运行库版本警告、首次防火墙提示和 UE 5.9 的编译签名问题见远端台账。此前的 3D 贪吃蛇已在两台机器独立创建和试玩。[远端故障记录](../../skills/playablerelay-remote-deploy/references/remote-incidents.md) · [贪吃蛇双机验收](ue59-snake.md)
 
-## 无 Hub 的任务记忆
+后续实机已打开旧方块工程。将 dev6 放入独立工作区的项目级技能目录后，WorkBuddy 显示“选择打开方式”，说明项目配置可能自动执行。现场停留在该提示。dev8 已核验收件，WorkBuddy 原生技能发现、默认模型接续吊桥及其工程结果仍待实测。
+
+## 本地任务记忆与服务端任务同步
+
+dev8 默认生成当前 Windows 用户的匿名 Memory ID，关闭 LLM 与自动整理的 LLM 调用。Gitea 保存工程提交和纳入版本管理的共享 journal。Lisp SOP 用本地 Memory MCP 保存步骤与证据。团队任务板由单独部署的 Memory Hub 提供。[部署实测](task-sync.json) · [Lisp SOP](../lisp-sop.md)
 
 在隔离工程通过发布入口调用了原生 `memory_task_sync`，请求为 `{"action":"sync"}`。退出码为 1，返回 `ok=false`、`error=task_hub_required`、`hub_connection.status=disabled` 和 `task_outbox_failures=0`。同一工程的 Lisp SOP 已通过本地 Memory MCP 写入定义、步骤和检查点，由独立进程读取并核对证据。真正的远端接受需要已配置的服务端返回相应结果。[工程任务记忆](../task-memory.md) · [固定版上游实现](https://github.com/yangskin/Memory/blob/46e1a084f1099b9f7c713bf67c610971efd58be0/servers/memory_server/memory_task_sync.py)
 
@@ -32,4 +55,4 @@ WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-i
 
 固定版上游在检查 Hub 前处理 `outbox` 和 `outbox_dismiss`，它们只操作本机队列。任务板的读取、创建、分派和同步均需远端服务。远端根据设备凭据确定操作者。工程的默认 Memory 用户 ID 用于本地记忆。回归覆盖关闭同步、缺少注册资料、服务不可达三种情况。排队分支使用一次性测试凭据和合成的既有能力确认状态。
 
-独立云端验收启动了固定版本的原版 Memory Hub 和 PostgreSQL 16。服务通过 HTTPS 接受创建、分派和领取，返回 `status=accepted`、`authoritative=true`。同一条创建命令重复提交返回幂等结果。第二个原生 MCP 进程用同一测试设备身份读回任务、同步列表和历史。测试结束后临时服务随作业回收。实际创作者工程的团队 Hub 连接仍待单独验证。[原版服务 CI 及日志](https://github.com/yangskin/PlayableRelay/actions/runs/46828207240)
+独立云端验收启动了固定版本的原版 Memory Hub 和 PostgreSQL 16。服务通过 HTTPS 接受创建、分派和领取，返回 `status=accepted`、`authoritative=true`。同一条创建命令重复提交返回幂等结果。第二个原生 MCP 进程用同一测试设备身份读回任务、同步列表和历史。测试结束后临时服务随作业回收。实际创作者工程的团队 Hub 连接仍待单独验证。[默认工程和临时服务实测结果](task-sync.json) · [原版服务 CI 及日志](https://github.com/yangskin/PlayableRelay/actions/runs/46828207240)
