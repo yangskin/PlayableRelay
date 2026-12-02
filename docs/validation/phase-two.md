@@ -11,7 +11,7 @@
 | B05 可见状态与逻辑 | 同一次 PIE 用相同输入先走过不可见但仍有碰撞的桥，再走过恢复可见的桥。脚下射线命中桥面。独立包另发现木、铁材质缺少骨骼网格使用标志，已保存修正并重新烘焙。开桥与到岸两张画面分别检查木色区域和玩法断言。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [独立包实测](drawbridge/standalone-v2/README.md) | 修正后的同一 ZIP 首次运行两张图的桥面仍近黑，随后默认设置下多次呈现木色。首次差异的原因尚未确定。 |
 | B06 三种素材入口 | 占位、已有素材、中文描述和本地参考图均有实测。UE 5.9 在 RelayStart 原有灯光和固定相机下，原位重导同一组件的网格，三角形从 240 变为 288。两版 FBX 的导入槽顺序变化，已按来源槽名保住木桥面和铁边框的手调材质、位置与碰撞。未知槽名在赋值前返回恢复提示。两张截图来自同一场景。[槽名与截图](drawbridge/reimport-slots/README.md) · [新工程重开](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 此项编辑器自动化成功 1 项、错误 0 项，带 5 条警告。玩法 PIE 和独立游戏画面另列 B05、B07、B08。 |
 | B07 可编辑动作 | 在同一个骨架和网格上仅重导动作，采样姿态改变。UE 5.9 真实 PIE 验证了骨骼桥面的抬起和开启，碰撞跟随桥面转动，实际 Pawn 通过及 R 重试均成功。[导入报告](../../examples/drawbridge/Art/ue-validation.json) · [玩法证据](drawbridge/skeletal-play.json) | 独立包复放结果列入 B08。 |
-| B08 独立 Windows 试玩 | 已保留 v1 和 v2，可按下表校验。两版都在开发机解压并启动过。v2 从新目录以默认渲染器启动，通过 R/E/D 输入复放，脚下射线命中桥面，角色到达右岸，进程以 0 退出。[试玩与截图](drawbridge/standalone-v2/README.md) | 尚缺一位未安装 UE 编辑器的试玩者运行并提交真实反馈。 |
+| B08 独立 Windows 试玩 | 已保留 v1 和 v2，可按下表校验。两版都在开发机解压并启动过。v2 从新目录以默认渲染器启动，通过 R/E/D 输入复放，脚下射线命中桥面，角色到达右岸。v1 在无编辑器云端 Windows 载入关卡并以 0 退出，软件渲染画面检查失败。[v2 试玩](drawbridge/standalone-v2/README.md) · [v1 云端截图](drawbridge/standalone-v1/initial-hud-only.png) | 云端软件渲染的场景区全黑。尚缺一位未安装 UE 编辑器的试玩者运行并提交真实反馈。 |
 | B09 能力提取 | 材质覆盖恢复按导入槽名匹配，已随 dev8 提供给新工程。独立空白工程重开后读回碰撞及材质槽。dev5 和 dev6 分别向 dev8 更新、回滚并重新应用，工程地图及自定义 Skill 文件的摘要保持一致。[第二工程复查](../../examples/drawbridge/Art/ue-snapshot-second-project.json) · [槽位方法](drawbridge/reimport-slots/README.md) | dev8 为私有验收候选包。 |
 
 ## 本轮候选包和试玩版本
@@ -30,6 +30,14 @@
 | `Drawbridge-v2-shareable.zip` | `448005f0191cc9dc9b5af541ed443468c670a301` | `089188dc06f78c34b56449f50479dd5c7fa9d1e792c959cbbb108c7f93d11ee5` |
 
 两版游戏提交可分别取回。第二版修正了向右的屏幕移动方向，并使可见铰链与可行走桥面同步。逐文件比较两个提交，`RelayStart` 地图、`BP_Drawbridge` 蓝图、中文命名文档和对象对照表的 Git 对象摘要逐一相等。[版本比较](drawbridge/version-comparison.json)
+
+### 无编辑器 Windows 试玩台账
+
+| 现场 | 处理与实测结果 |
+| --- | --- |
+| 较大的私有草稿附件上传中断 | `tests/publish_playtest_parts.ps1` 按摘要复用服务端已接受的分片，缩小其余分片。103 片全部校验，本机逐片读回对照原始字节，云端重组后再验整包 SHA-256。 |
+| GitHub 只读作业下载私有草稿返回 HTTP 403 | 单独的下载作业只读取附件并校验摘要，再交给另一台只读 Windows 执行。实测已取回完整 v1。[取件与首次启动](https://github.com/yangskin/PlayableRelay/actions/runs/46836865117) |
+| v1 正常退出，截图仅显示 HUD | 用无编辑器 Windows 的 D3D12 WARP 运行相同 ZIP。两次都载入 `RelayStart` 和 `DrawbridgeGameMode`，提前和延后八次引擎 tick 的截图字节相同。场景区域 6,400 个采样点全部为黑，画面验收失败。本机正常显卡和本机 D3D12 WARP 同一包均有 601 个明亮采样点。云端差异的原因尚未确定。[原始结果](drawbridge/standalone-v1/clean-windows.json) · [对照数据](drawbridge/standalone-v1/render-comparison.json) · [复测作业](https://github.com/yangskin/PlayableRelay/actions/runs/46838015072) |
 
 dev8 的 PowerShell 5.1 本机回归覆盖初始化、工程 API、WorkBuddy 项目级 Skill 文件安装、Win64 编译探针、本地 Git 历史与恢复，以及从 dev5、dev6 分别升级。独立测试工程还验证了私有 Git/LFS 克隆和恢复，在缺少引擎的测试条件下保留全部已成功的环境步骤与真实提交。[云端 Windows 发布回归](https://github.com/yangskin/PlayableRelay/actions/runs/46833700473)
 

@@ -24,7 +24,7 @@ on:
       renderer:
         description: Runtime renderer on the clean Windows worker
         type: choice
-        options: [warp, 'null']
+        options: [warp, warp-d3d11, 'null']
         default: warp
       replay:
         description: Replay the bridge controls and verify both screenshots
