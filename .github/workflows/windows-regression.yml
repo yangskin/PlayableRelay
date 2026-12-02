@@ -6,7 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       playtest_asset_id:
-        description: Private repository release asset ID for a standalone Win64 game
+        description: Private release asset ID of the ZIP or its first part
+        required: false
+        type: string
+      additional_asset_ids:
+        description: Remaining part IDs in order, separated by commas
         required: false
         type: string
       playtest_sha256:
@@ -46,6 +50,7 @@ jobs:
         shell: pwsh
         env:
           ASSET_ID: ${{ inputs.playtest_asset_id }}
+          EXTRA_IDS: ${{ inputs.additional_asset_ids }}
           EXPECTED_SHA256: ${{ inputs.playtest_sha256 }}
           GAME_REVISION: ${{ inputs.game_revision }}
           RENDERER: ${{ inputs.renderer }}
@@ -55,10 +60,23 @@ jobs:
           if ($env:ASSET_ID -notmatch '^\d+$' -or $env:EXPECTED_SHA256 -notmatch '^[0-9a-f]{64}$' -or $env:GAME_REVISION -notmatch '^[0-9a-f]{40}$') { throw 'Invalid delivery identity.' }
           $engines = @(Get-ChildItem "${env:ProgramFiles}/Epic Games" -Filter UE_* -Directory -ErrorAction SilentlyContinue)
           if ($engines.Count -or (Get-Command UnrealEditor.exe -ErrorAction SilentlyContinue)) { throw 'Test requires a worker without an installed Unreal Editor.' }
-          $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET_ID"
+          $ids = @($env:ASSET_ID)
+          if ($env:EXTRA_IDS) {
+            if ($env:EXTRA_IDS -notmatch '^\d+(,\d+){0,126}$') { throw 'Invalid additional asset IDs.' }
+            $ids += $env:EXTRA_IDS -split ','
+          }
           $archive = Join-Path $env:RUNNER_TEMP 'playtest.zip'
-          & curl.exe --silent --show-error --fail --location --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' --output $archive $url
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $piece = Join-Path $env:RUNNER_TEMP 'playtest.part'
+          $output = [IO.File]::Open($archive,[IO.FileMode]::CreateNew)
+          try {
+            foreach ($id in $ids) {
+              $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$id"
+              & curl.exe --silent --show-error --fail --location --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' --output $piece $url
+              if ($LASTEXITCODE) { throw "Failed to fetch private asset $id." }
+              $inputStream = [IO.File]::OpenRead($piece)
+              try { $inputStream.CopyTo($output) } finally { $inputStream.Dispose() }
+            }
+          } finally { $output.Dispose() }
           Remove-Item Env:GH_TOKEN
           $argsGame = @('--archive',$archive,'--revision',$env:GAME_REVISION,'--sha256',$env:EXPECTED_SHA256,'--evidence','standalone-evidence','--renderer',$env:RENDERER)
           if ($env:REPLAY -eq 'true') { $argsGame += '--replay' }
