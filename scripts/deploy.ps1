@@ -7,6 +7,7 @@ param(
     [string] $Action = 'doctor',
     [string] $Destination,
     [string] $ProjectDirectory,
+    [ValidateSet('none','snake-3d')][string] $Example,
     [string] $SddSpace,
     [string] $SddReceipt,
     [string] $ReportPath,
@@ -158,7 +159,7 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 
 try {
     if ($Action -eq 'help') {
-        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-Example none|snake-3d] [-EngineRoot DIR] [-ReportPath JSON]'
         Write-Output 'relay.cmd doctor | setup [-PlanOnly] | probe | install-toolchain [-PlanOnly]'
         Write-Output 'relay.cmd agent-setup [-PlanOnly] [-Offline] [-InstallerDirectory DIR]'
         Write-Output 'relay.cmd git-service -ServiceAction setup|status|stop|repository [-Name REPO] [-Port PORT]'
@@ -176,7 +177,7 @@ try {
     }
     if ($Action -in 'plan-project','provision-project','verify-project') {
         $workspaceArgs = @{ Action=$Action; ProjectDirectory=$ProjectDirectory; SddSpace=$SddSpace }
-        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt') {
+        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example') {
             if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
         }
         & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs

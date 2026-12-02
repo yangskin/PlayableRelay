@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param([switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory,
     [ValidateSet('plan-project','provision-project','verify-project','agent-setup')][string]$Action,
+    [ValidateSet('none','snake-3d')][string]$Example,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$ReportPath, [string]$EngineRoot, [string]$SddReceipt)
 $ErrorActionPreference = 'Stop'
 $skill = Split-Path -Parent $PSScriptRoot
@@ -19,7 +20,7 @@ if (!$Action) {
 }
 if ($PlanOnly -and $Action -notin 'plan-project','agent-setup') { throw 'For a read-only project plan use -Action plan-project.' }
 $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $runtime 'scripts/deploy.ps1'),$Action)
-foreach ($key in 'ProjectDirectory','SddSpace','ReportPath','EngineRoot','SddReceipt') {
+foreach ($key in 'ProjectDirectory','SddSpace','ReportPath','EngineRoot','SddReceipt','Example') {
     if ($PSBoundParameters[$key]) { $arguments += @("-$key",$PSBoundParameters[$key]) }
 }
 if ($PlanOnly -and $Action -eq 'agent-setup') { $arguments += '-PlanOnly' }

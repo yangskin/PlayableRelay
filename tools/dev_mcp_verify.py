@@ -36,6 +36,13 @@ async def invoke(server_name, tool, arguments):
 
 
 async def main():
+    if mode == "containment":
+        result = await invoke("project-memory-mcp", "memory_read", {"operation": "get", "path": "../relay-outside-probe.txt"})
+        data = json.loads(result)
+        if data.get("ok") or data.get("error") != "path_not_allowed":
+            raise RuntimeError("Out-of-project path was not rejected: " + result)
+        print("LONG_PATH_CONTAINMENT_OK", flush=True)
+        return
     marker = "PlayableRelayMCPProjectDecision20261202"
     content = marker + "\n\n开发前阅读已确认的设计文档和工程约定；保留创作者手调值，修改前先核对现有工程状态。"
     async def search():

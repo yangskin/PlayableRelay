@@ -18,11 +18,23 @@ $projectFile = Get-RelayChildPath $projectDir ([IO.Path]::GetFileName($projectFi
 $projectDescriptor = Get-Content -Raw -Encoding UTF8 -LiteralPath $projectFile | ConvertFrom-Json
 if (@($projectDescriptor.Plugins | Where-Object { $_.Name -eq 'UEEditorMCP' -and $_.Enabled -eq $false }).Count) { throw 'This project explicitly disables UEEditorMCP. Preserve that setting and enable it deliberately before retrying.' }
 $local = Get-RelayChildPath $projectDir '.playablerelay/mcp'
-function Get-McpChild([string]$Relative) { return Get-RelayChildPath $projectDir ('.playablerelay/mcp/' + $Relative) }
+function Convert-RelayExtended([string]$Path) {
+    if ($Path.StartsWith('\\?\')) { return $Path }
+    if ($Path.StartsWith('\\')) { return '\\?\UNC\' + $Path.Substring(2) }
+    return '\\?\' + $Path
+}
+function Get-McpChild([string]$Relative) {
+    $relativePath = '.playablerelay/mcp/' + $Relative
+    $path = Get-RelayChildPath $projectDir $relativePath
+    & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir $relativePath
+    if ($LASTEXITCODE -ne 0) { throw "Unsafe MCP path: $path" }
+    return Convert-RelayExtended $path
+}
 function Move-McpAside([string]$Relative) {
     $source = Get-McpChild $Relative
     $aside = Get-McpChild ($Relative + '.incomplete-' + [guid]::NewGuid().ToString('N'))
-    Move-Item -LiteralPath $source -Destination $aside
+    & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $source $aside
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to preserve incomplete MCP cache.' }
     Write-Host "MCP_INCOMPLETE_PRESERVED path=$aside"
 }
 $uvLock = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'offline/uv.lock.json') | ConvertFrom-Json
@@ -55,10 +67,10 @@ function Get-Source($entry, $name) {
         $stage = Get-McpChild ('.stage-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path $stage | Out-Null
         try {
-            Expand-Archive -LiteralPath $archive -DestinationPath $stage
-            $source = @(Get-ChildItem -LiteralPath $stage -Directory)
-            if ($source.Count -ne 1) { throw "Unexpected archive layout: $archive" }
-            Move-Item -LiteralPath $source[0].FullName -Destination $destination
+            & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') extract $archive $stage $name | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "Unable to extract verified $name source archive." }
+            & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stage $destination
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to publish extracted MCP sources.' }
             [IO.File]::WriteAllText((Get-McpChild ($destinationName + '/.relay-complete')), $entry.revision)
         } finally { }
     }
@@ -90,7 +102,7 @@ if ($Action -eq 'Verify') {
     if ($listeners.Count) { throw 'Port 55558 is already in use; close the other editor or verify later. No existing editor will be controlled.' }
     $process = Start-Process -FilePath $exe -ArgumentList @('"' + $projectFile + '"', '-NoSplash', '-NoSound', '-Unattended') -WindowStyle Hidden -PassThru
     try {
-        $deadline = [DateTime]::UtcNow.AddMinutes(4)
+        $deadline = [DateTime]::UtcNow.AddMinutes(8)
         $ready = $false
         while ([DateTime]::UtcNow -lt $deadline) {
             $process.Refresh()
@@ -120,15 +132,18 @@ if ((Test-Path -LiteralPath $depsMarker) -and (Get-Content -Raw -LiteralPath $de
 if (!(Test-Path -LiteralPath $depsMarker)) {
     $stage = Get-McpChild ('.deps-' + [guid]::NewGuid().ToString('N'))
     try {
-        & $uv pip install --no-config --no-index --find-links (Join-Path $memory 'vendor') --python $python --target $stage "mcp==$($lock.mcp_version)"
+        & $uv pip install --no-config --no-index --find-links (Get-McpChild ('memory-' + $lock.memory.revision + '/vendor')) --python $python --target $stage "mcp==$($lock.mcp_version)"
         if ($LASTEXITCODE -ne 0) { throw 'Offline MCP dependency installation failed.' }
-        [IO.File]::WriteAllText((Join-Path $stage '.relay-complete'), $lock.memory.revision)
+        [IO.File]::WriteAllText(([IO.Path]::Combine($stage, '.relay-complete')), $lock.memory.revision)
         if (Test-Path -LiteralPath $deps) { Move-McpAside 'python-packages' }
-        Move-Item -LiteralPath $stage -Destination $deps
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stage $deps
+        if ($LASTEXITCODE -ne 0) { throw 'Unable to publish MCP dependencies.' }
     } finally { }
 }
 $plugin = Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP'
-$marker = Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP/.playablerelay-revision'
+$null = & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir 'Plugins/UEEditorMCP/.playablerelay-revision'
+if ($LASTEXITCODE -ne 0) { throw 'Unsafe UEEditorMCP plugin path.' }
+$marker = Convert-RelayExtended (Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP/.playablerelay-revision')
 $pluginRevision = $lock.editor.revision + ':ue59-compat-1'
 if (Test-Path -LiteralPath $plugin) {
     if (!(Test-Path -LiteralPath $marker) -or (Get-Content -Raw -LiteralPath $marker).Trim() -ne $pluginRevision) { throw "Existing UEEditorMCP plugin is not managed by this release: $plugin" }
@@ -138,43 +153,10 @@ if (Test-Path -LiteralPath $plugin) {
     $stagePlugin = Get-McpChild ('.relay-plugin-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $stagePlugin | Out-Null
     try {
-    foreach ($item in 'Source','UEEditorMCP.uplugin','LICENSE') { Copy-Item -LiteralPath (Join-Path $editor $item) -Destination $stagePlugin -Recurse }
-    # UE 5.8+ stores FJsonObject field names as shared strings. Convert the
-    # key explicitly for the upstream API expecting FString.
-    $graph = Join-Path $stagePlugin 'Source/UEEditorMCP/Private/Actions/GraphActions.cpp'
-    $graphText = [IO.File]::ReadAllText($graph)
-    $old = 'FMCPCommonUtils::FindPin(FuncNode, DefaultPair.Key, EGPD_Input)'
-    if (!$graphText.Contains($old)) { throw 'UEEditorMCP compatibility patch did not match the locked source.' }
-    $graphText = $graphText.Replace($old, 'FMCPCommonUtils::FindPin(FuncNode, FString(*DefaultPair.Key), EGPD_Input)')
-    [IO.File]::WriteAllText($graph, $graphText, (New-Object Text.UTF8Encoding($false)))
-    $material = Join-Path $stagePlugin 'Source/UEEditorMCP/Private/Actions/MaterialActions.cpp'
-    $materialText = [IO.File]::ReadAllText($material)
-    $oldMaterial = 'IsInvalidMaterialParameterName(Pair.Key)'
-    if (!$materialText.Contains($oldMaterial)) { throw 'UEEditorMCP material compatibility patch did not match the locked source.' }
-    $materialText = $materialText.Replace($oldMaterial, 'IsInvalidMaterialParameterName(FString(*Pair.Key))')
-    $oldProperty = 'const FString& PropName = Pair.Key;'
-    if (!$materialText.Contains($oldProperty)) { throw 'UEEditorMCP property compatibility patch did not match the locked source.' }
-    $materialText = $materialText.Replace($oldProperty, 'const FString PropName(*Pair.Key);')
-    [IO.File]::WriteAllText($material, $materialText, (New-Object Text.UTF8Encoding($false)))
-    $node = Join-Path $stagePlugin 'Source/UEEditorMCP/Private/Actions/NodeActions.cpp'
-    $nodeText = [IO.File]::ReadAllText($node)
-    $nodePatches = @(
-        @('const FString PinName = Pair.Key;', 'const FString PinName(*Pair.Key);'),
-        @('FindPin(MakeStructNode, Pair.Key, EGPD_Input)', 'FindPin(MakeStructNode, FString(*Pair.Key), EGPD_Input)'),
-        @('FindPin(AsyncNode, Pair.Key, EGPD_Input)', 'FindPin(AsyncNode, FString(*Pair.Key), EGPD_Input)'),
-        @('FindPin(NewNode, PinPair.Key, EGPD_Input)', 'FindPin(NewNode, FString(*PinPair.Key), EGPD_Input)')
-    )
-    foreach ($change in $nodePatches) {
-        if (!$nodeText.Contains($change[0])) { throw 'UEEditorMCP node compatibility patch did not match the locked source.' }
-        $nodeText = $nodeText.Replace($change[0], $change[1])
-    }
-    [IO.File]::WriteAllText($node, $nodeText, (New-Object Text.UTF8Encoding($false)))
-    $descriptor = Join-Path $stagePlugin 'UEEditorMCP.uplugin'
-    $json = Get-Content -Raw -Encoding UTF8 -LiteralPath $descriptor | ConvertFrom-Json
-    $json | Add-Member -NotePropertyName EnabledByDefault -NotePropertyValue $true -Force
-    [IO.File]::WriteAllText($descriptor, ($json | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText((Join-Path $stagePlugin '.playablerelay-revision'), $pluginRevision)
-    Move-Item -LiteralPath $stagePlugin -Destination $plugin
+    & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') plugin $editor $stagePlugin $pluginRevision | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'UEEditorMCP compatibility preparation failed.' }
+    & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stagePlugin $plugin
+    if ($LASTEXITCODE -ne 0) { throw 'Unable to publish UEEditorMCP plugin.' }
     } finally { }
 }
 $config = Get-RelayChildPath $projectDir '.codex/config.toml'
@@ -188,9 +170,15 @@ $existing = [regex]::Replace($existing, $pattern, '')
 if ($existing -match '(?m)^\[mcp_servers\.(project-memory-mcp|ue-editor-mcp)(\.|\])') { throw "Existing MCP configuration requires manual reconciliation: $config" }
 function TomlString($s) { return '"' + $s.Replace('\','\\').Replace('"','\"') + '"' }
 $p = TomlString $python
-$projectArg = TomlString $projectDir
+$memoryRoot = $projectDir
+if ($projectDir.Length -ge 150) {
+    if ($projectDir.StartsWith('\\')) { $memoryRoot = '\\?\UNC\' + $projectDir.Substring(2) }
+    else { $memoryRoot = '\\?\' + $projectDir }
+}
+$projectArg = TomlString $memoryRoot
 $memoryPath = TomlString $memory
-$editorPath = TomlString (Join-Path $editor 'Python')
+$editorPython = Get-McpChild ('editor-' + $lock.editor.revision + '/Python')
+$editorPath = TomlString $editorPython
 $depsArg = TomlString $deps
 $launcher = Get-McpChild 'launcher.py'
 Copy-Item -LiteralPath (Join-Path $root 'tools/dev_mcp_launcher.py') -Destination $launcher -Force
@@ -215,8 +203,8 @@ PYTHONUTF8 = "1"
 $openCode = [ordered]@{
     '$schema' = 'https://opencode.ai/config.json'
     mcp = [ordered]@{ servers = [ordered]@{
-        'project-memory-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,$memory,$deps,'servers.memory_server','--root',$projectDir); environment = [ordered]@{ PYTHONUTF8 = '1'; MEMORY_MCP_NO_AUTO_REPAIR = '1' } }
-        'ue-editor-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,(Join-Path $editor 'Python'),$deps,'ue_editor_mcp.server_unified'); environment = [ordered]@{ PYTHONUTF8 = '1' } }
+        'project-memory-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,$memory,$deps,'servers.memory_server','--root',$memoryRoot); environment = [ordered]@{ PYTHONUTF8 = '1'; MEMORY_MCP_NO_AUTO_REPAIR = '1' } }
+        'ue-editor-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,$editorPython,$deps,'ue_editor_mcp.server_unified'); environment = [ordered]@{ PYTHONUTF8 = '1' } }
     } }
 }
 $openCodeText = $openCode | ConvertTo-Json -Depth 12

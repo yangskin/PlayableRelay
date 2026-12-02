@@ -42,10 +42,18 @@ def check_release(directory):
                 assert (ROOT / name).read_bytes() == data, name
         for name in (ROOT / "seed-files.txt").read_text("utf-8-sig").splitlines():
             assert "seed/" + name in manifest["files"], name
+        example = "examples/snake-3d/"
+        for name in bundle.read(example + "files.txt").decode().splitlines():
+            assert example + name in manifest["files"], name
+        assert example + "tasks.md" in manifest["files"]
+        test_file = "Source/RelaySeed/Private/SeedPlayTest.cpp"
+        assert b"PlayableRelay.Snake3D.Play" in bundle.read(example + test_file)
+        assert b"PlayableRelay.Seed.Play" in bundle.read("seed/" + test_file)
         for path in (ROOT / "skills").glob("unreal-*/SKILL.md"):
             assert path.relative_to(ROOT).as_posix() in manifest["files"], path
         for name in ("docs/project-api.md", "scripts/project-workspace.ps1", "scripts/dev-mcp.ps1",
-                     "tools/dev_mcp_launcher.py", "tools/dev_mcp_verify.py", "offline/dev-mcp.lock.json"):
+                     "tools/dev_mcp_launcher.py", "tools/dev_mcp_verify.py", "tools/dev_mcp_sources.py",
+                     "offline/dev-mcp.lock.json"):
             assert name in manifest["files"], name
         assert json.loads(bundle.read("seed/RelaySeed.uproject"))["EngineAssociation"] == "5.9"
         map_data = bundle.read("seed/Content/Maps/RelayStart.umap")

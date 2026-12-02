@@ -13,13 +13,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def release_files(root):
     seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
-    for path in map(PurePosixPath, seed):
-        if path.is_absolute() or ".." in path.parts or ":" in str(path):
-            raise ValueError(f"Unexpected path in seed-files.txt: {path}")
+    example_dir = "examples/snake-3d"
+    overlay = (root / example_dir / "files.txt").read_text(encoding="utf-8").splitlines()
+    for name in [*seed, *overlay]:
+        path = PurePosixPath(name)
+        if not path.parts or path.is_absolute() or ".." in path.parts or ":" in name or "\\" in name:
+            raise ValueError(f"Unexpected project file path: {name}")
     files = {
         "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
         "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
+        *(f"{example_dir}/{name}" for name in [*overlay, "files.txt", "tasks.md"]),
     }
     for pattern in ("scripts/*.ps1", "docs/*.md", "offline/*.py", "offline/*.json",
                     "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/*mcp*.py",
@@ -27,6 +31,7 @@ def release_files(root):
         files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
     # This maintainer report cites the final ZIP digest.
     files.discard("docs/phase-one.md")
+    files.discard("offline/toolchain-ue5.8-win64.v1.json")
     return sorted(files)
 
 

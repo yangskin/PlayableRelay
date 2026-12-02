@@ -1,6 +1,7 @@
 # Public, noninteractive workspace API. Legacy environment actions stay in deploy.ps1.
 [CmdletBinding()]
 param([ValidateSet('plan-project','provision-project','verify-project')][string]$Action,
+    [ValidateSet('none','snake-3d')][string]$Example,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$EngineRoot,
     [string]$InstallerDirectory, [switch]$Offline, [string]$ReportPath, [string]$SddReceipt)
 $ErrorActionPreference = 'Stop'
@@ -99,6 +100,11 @@ try {
     $descriptor = Join-Path $projectRoot 'RelaySeed.uproject'
     $state = if ([IO.File]::Exists($statePath)) { Read-RelayJson $statePath }
     if ($state -and ($state.schema -ne 1 -or $state.id -notmatch '^[a-f0-9]{32}$')) { throw 'Unrecognized project registration.' }
+    $registeredExample = if ($state.example) { $state.example } else { 'none' }
+    if ($registeredExample -notin 'none','snake-3d') { throw 'Unknown registered project example.' }
+    if ($Example -and $state -and $registeredExample -ne $Example) { throw 'This workspace already has a different example. Choose a new game directory.' }
+    if (!$Example) { $Example = $registeredExample }
+    $report.example = $Example
     if (!$state -and (Test-Path -LiteralPath $projectRoot) -and
         (!([IO.Directory]::Exists($projectRoot)) -or @(Get-ChildItem -LiteralPath $projectRoot -Force).Count)) {
         throw 'Choose a new or empty project directory. Use inspect and attach for existing creator projects.'
@@ -155,15 +161,19 @@ try {
         if (!$state) {
             [void][IO.Directory]::CreateDirectory($projectRoot)
             if (@(Get-ChildItem -LiteralPath $projectRoot -Force).Count) { throw 'Project directory changed after planning.' }
-            $state=[pscustomobject]@{schema=1;id=[guid]::NewGuid().ToString('N');seeded=$false}
+            $state=[pscustomobject]@{schema=1;id=[guid]::NewGuid().ToString('N');seeded=$false;example=$Example}
             Write-RelayJson $statePath $state
         }
         if (!$state.seeded) {
-            foreach ($name in (@([IO.File]::ReadAllLines((Join-Path $runtime 'seed-files.txt'))) + 'AGENTS.md')) {
+            $exampleFiles = @()
+            if ($Example -ne 'none') { $exampleFiles = [IO.File]::ReadAllLines((Join-Path $runtime "examples/$Example/files.txt")) }
+            $names = @([IO.File]::ReadAllLines((Join-Path $runtime 'seed-files.txt'))) + 'AGENTS.md' + $exampleFiles
+            foreach ($name in ($names | Select-Object -Unique)) {
                 $target=Get-RelayChildPath $projectRoot $name
                 if (![IO.File]::Exists($target)) {
+                    $source = if ($name -in $exampleFiles) { "examples/$Example/$name" } else { "seed/$name" }
                     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-                    Set-RelayAtomicFile $target {param($temp) [IO.File]::Copy((Get-RelayChildPath $runtime ('seed/'+$name)),$temp)}
+                    Set-RelayAtomicFile $target {param($temp) [IO.File]::Copy((Get-RelayChildPath $runtime $source),$temp)}
                 }
             }
             $state.seeded=$true
@@ -184,7 +194,10 @@ try {
     $tasks=Join-Path $specFolder 'tasks.md'
     if ($Action -eq 'provision-project') {
         Write-NewWorkspaceFile $spec ([IO.File]::ReadAllText((Join-Path $projectRoot 'Design/Gameplay.md')))
-        Write-NewWorkspaceFile $tasks "# Acceptance`n`n- [ ] Click the cube to win in PIE.`n- [ ] Press R to replay and verify the target returns.`n"
+        $taskContent = if ($Example -eq 'none') {
+            "# Acceptance`n`n- [ ] Click the cube to win in PIE.`n- [ ] Press R to replay and verify the target returns.`n"
+        } else { [IO.File]::ReadAllText((Join-Path $runtime "examples/$Example/tasks.md")) }
+        Write-NewWorkspaceFile $tasks $taskContent
         $binding = if (!$localSdd) { $SddSpace } elseif ($specFolder.StartsWith(($projectRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) {
             $specFolder.Substring($projectRoot.Length+1).Replace('\','/')
         } else { 'See Saved/PlayableRelay/workspace.local.json on this device' }
@@ -281,6 +294,8 @@ try {
     $marker=@($play | Where-Object { $_ -match '^PLAY_VERIFIED report=' })
     if ($marker.Count -ne 1 -or $marker[0] -notmatch '^PLAY_VERIFIED report=(.+?) screenshot=(.+)$') { throw 'Missing PIE report and screenshot.' }
     $report.playtest=[ordered]@{report=$Matches[1];screenshot=$Matches[2]}
+    $playSummary = Read-RelayJson $report.playtest.report
+    $report.playtest.test = @($playSummary.tests | Where-Object state -eq 'Success')[0].fullTestPath
     $report.checks.playtest='passed'
     if ($report.checks.sdd -eq 'connector-readback-required') {
         $report.stage='sdd'; $report.status='sdd-sync-required'; $report.nextAction='verify-project'; $exitCode=2; return

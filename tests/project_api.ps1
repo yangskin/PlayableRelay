@@ -12,9 +12,11 @@ $sdd = Join-Path $base 'Specifications'
 $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 $results = New-Object System.Collections.ArrayList
 function Assert-That($condition, [string]$message) { if (!$condition) { throw $message } }
-function Invoke-Api([string]$label, [string]$action, [string]$target, [string]$space) {
+function Invoke-Api([string]$label, [string]$action, [string]$target, [string]$space, [string]$example) {
     $report = Join-Path $base ($label + '.json')
-    $output = @(& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action $action -ProjectDirectory $target -SddSpace $space -ReportPath $report 2>&1)
+    $extra = @()
+    if ($example) { $extra = @('-Example',$example) }
+    $output = @(& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action $action -ProjectDirectory $target -SddSpace $space -ReportPath $report @extra 2>&1)
     $code = $LASTEXITCODE
     Assert-That (Test-Path -LiteralPath $report) "$label produced no JSON report: $output"
     $json = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
@@ -28,6 +30,9 @@ try {
     Assert-That ($plan.code -eq 0 -and $plan.json.status -eq 'planned' -and $plan.json.nextAction -eq 'provision-project') 'Plan does not direct provisioning.'
     Assert-That ($plan.json.projectDirectory -eq $project -and $plan.json.sddSpace -eq $sdd -and $plan.json.sddMode -eq 'directory') 'Plan changed the confirmed locations.'
     Assert-That (!(Test-Path -LiteralPath $project) -and !(Test-Path -LiteralPath $sdd)) 'Planning changed the confirmed locations.'
+    Assert-That ($plan.json.example -eq 'none') 'Generic plan unexpectedly selected a game.'
+    $snake = Invoke-Api 'snake-plan' 'plan-project' $project $sdd 'snake-3d'
+    Assert-That ($snake.code -eq 0 -and $snake.json.example -eq 'snake-3d') 'Snake plan lost the requested game.'
     $root = [IO.Path]::GetPathRoot($base).Replace('\','/')
     $invalid = Invoke-Api 'volume-root' 'plan-project' $root $sdd
     Assert-That ($invalid.code -ne 0 -and $invalid.json.status -eq 'failed' -and $invalid.json.stage -eq 'inputs') 'Volume root was not rejected.'
