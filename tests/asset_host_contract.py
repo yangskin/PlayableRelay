@@ -44,7 +44,8 @@ with TemporaryDirectory() as tmp:
     def stop_during_save(command, **kwargs):
         config = json.loads(Path(kwargs['env']['PLAYABLERELAY_ASSET_REQUEST']).read_text())
         assert config['operation'] == 'reimport_static_mesh'
-        assert any(arg.endswith('static_mesh_reimport.py') for arg in command)
+        script_arg = next(arg for arg in command if arg.startswith('-ExecutePythonScript='))
+        assert script_arg.endswith('/static_mesh_reimport.py') and '\\' not in script_arg
         mesh.write_bytes(b'interrupted')
         sidecar.write_bytes(b'incomplete')
         raise OSError('Lost the editor during save')

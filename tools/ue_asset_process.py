@@ -214,7 +214,8 @@ def execute(project, editor, request_path):
             return pending_write(pending)
     # This is a private worker of the project MCP server. It returns its receipt
     # over a file and must not claim another interactive editor's TCP endpoint.
-    command = [str(editor), str(project), '-ExecutePythonScript='+str(backend), '-abslog='+str(log),
+    # The editor's quoted Python argument interprets backslash escapes in paths with spaces.
+    command = [str(editor), str(project), '-ExecutePythonScript='+backend.as_posix(), '-abslog='+log.as_posix(),
                '-EnablePlugins=PythonScriptPlugin','-DisablePlugins=UEEditorMCP','-unattended','-nosplash','-nullrhi','-nosound',
                '-NoLiveCoding','-NoAnalytics']
     if action == 'snapshot-asset-state':

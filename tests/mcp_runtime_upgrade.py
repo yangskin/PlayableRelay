@@ -54,6 +54,7 @@ def main():
         other = base / 'other-project' / 'Game.uproject'
         put(other, project.read_bytes())
         assert not upgrade.same_bound_file(str(other), str(project))
+        assert not upgrade.same_bound_file(str(base / 'missing.uproject'), str(project))
         assert not upgrade.same_bound_file('Game.uproject', str(project))
         assert upgrade.same_bound_file(str(project), upgrade.extended(str(project.resolve())))
         alias = base / 'same-descriptor.uproject'
