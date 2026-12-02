@@ -13,4 +13,8 @@ description: 为 Unreal 改动执行 Automation、PIE、性能分析、截图核
 
 截图任务先确认当前地图、相机和状态，采集原始图，检查黑帧、裁切和目标内容；可复现时在相同视角比较前后图。性能任务使用工程支持的 Unreal Insights 或其他实际采样入口，记录硬件、分辨率、场景、采样时长、帧耗时分布和可用线程数据；缺 GPU 事件时不写 GPU 结论。
 
-有 MCP 时先搜索测试、状态、截图和日志动作，读取完整 schema。异步任务按返回 ID 查询终态，保存证据路径与过滤条件。工程内的 Lisp SOP 通过 `sop-run` 执行、`sop-status` 读回本地记忆中的验证结果与失败。早期工程通过 `relay.cmd handoff -Project "<工程>"` 读取 Markdown 交接。视觉任务也可采集编辑器视口。缺少可用运行环境时标记未验证。
+通过工程 UEEditor MCP stdio 通道搜索测试、状态、截图和日志动作，读取完整 schema；缺失时报告不可用，不直接启动编辑器脚本绕过。异步任务按返回 ID 查询终态，保存证据路径与过滤条件。工程内的 Lisp SOP 通过 `sop-run` 执行、`sop-status` 读回本地记忆中的验证结果与失败。早期工程通过 `relay.cmd handoff -Project "<工程>"` 读取 Markdown 交接。缺少可用运行环境时标记未验证。
+
+## PlayableRelay 视觉证据
+
+用 `project.capture_editor_viewport` 截取关卡视口，用 `project.capture_gameplay` 采集 PIE 的原图、视频和同次日志。通过项目绑定的 UEEditorMCP 查询现场 schema。录像仅接受 UE 内部渲染视口输出，缺少该来源时标记不可用。检查报告、日志、实际视频解码和 PNG 内容；独立试玩自动化记录不代表人工体验。

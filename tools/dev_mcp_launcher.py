@@ -58,4 +58,13 @@ if os.name == 'nt' and module == 'servers.memory_server' and any(a.startswith('\
         return Path(value)
     memory_paths._normalize_path = _normalize_long_path
 sys.argv = [module, *arguments]
-runpy.run_module(module, run_name="__main__")
+if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT'):
+    import logging
+    logging.basicConfig(level=logging.WARNING)
+    from ue_editor_mcp import server_unified
+    sys.path.insert(0, os.path.dirname(__file__))
+    from ue_mcp_workflows import register
+    register(server_unified, os.environ['UE_MCP_PROJECT'])
+    server_unified.main()
+else:
+    runpy.run_module(module, run_name="__main__")

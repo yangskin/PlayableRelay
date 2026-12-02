@@ -199,8 +199,16 @@ function Add-RelayMcpGitRules([string] $ProjectDirectory) {
 function Add-RelayRules {
     param([string] $Path, [string[]] $Rules)
     if (!$Rules) { return }
+    # Windows PowerShell 5.1's .NET calls need extended-length paths even
+    # when the project itself is shorter than MAX_PATH: the atomic temp name
+    # can push an otherwise valid Git rules path beyond that limit.
+    $Path = [IO.Path]::GetFullPath($Path)
+    if (!$Path.StartsWith('\\?\')) {
+        if ($Path.StartsWith('\\')) { $Path = '\\?\UNC\' + $Path.Substring(2) }
+        else { $Path = '\\?\' + $Path }
+    }
     $exists = [IO.File]::Exists($Path)
-    if ($exists -and ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    if ($exists -and ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Cannot edit linked Git rules: $Path"
     }
     $existing = if ($exists) { [IO.File]::ReadAllText($Path) } else { '' }

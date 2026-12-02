@@ -1,6 +1,6 @@
 # 第二阶段验收记录
 
-本轮在 UE 5.9.0（CL 60738873）开发分支上实现吊桥案例。以下记录分别对应计划中的 B01–B09。标明为人工的项目需要实际参与者留下结果。[开发计划](https://chatgpt.com/space/page_d4cbe096cb2c8191ac315a946e255bfb)
+本轮在 UE 5.9.0（CL 60738873）开发分支上实现吊桥案例。以下记录分别对应计划中的 B01–B09。B08 以可复查的 Agent 视觉证据验收。[开发计划](https://chatgpt.com/space/page_d4cbe096cb2c8191ac315a946e255bfb)
 
 | 项目 | 已取得的证据 | 待补证据 |
 | --- | --- | --- |
@@ -11,12 +11,34 @@
 | B05 可见状态与逻辑 | 同一次 PIE 用相同输入先走过不可见但仍有碰撞的桥，再走过恢复可见的桥。脚下射线命中桥面。独立包另发现木、铁材质缺少骨骼网格使用标志，已保存修正并重新烘焙。开桥与到岸两张画面分别检查木色区域和玩法断言。[缺失画面](drawbridge/skeletal-bridge-missing.png) · [恢复画面](drawbridge/skeletal-bridge-visible.png) · [独立包实测](drawbridge/standalone-v2/README.md) | 修正后的同一 ZIP 首次运行两张图的桥面仍近黑，随后默认设置下多次呈现木色。首次差异的原因尚未确定。 |
 | B06 三种素材入口 | 占位、已有素材、中文描述和本地参考图均有实测。UE 5.9 在 RelayStart 原有灯光和固定相机下，原位重导同一组件的网格，三角形从 240 变为 288。两版 FBX 的导入槽顺序变化，已按来源槽名保住木桥面和铁边框的手调材质、位置与碰撞。未知槽名在赋值前返回恢复提示。两张截图来自同一场景。[槽名与截图](drawbridge/reimport-slots/README.md) · [新工程重开](../../examples/drawbridge/Art/ue-snapshot-second-project.json) | 此项编辑器自动化成功 1 项、错误 0 项，带 5 条警告。玩法 PIE 和独立游戏画面另列 B05、B07、B08。 |
 | B07 可编辑动作 | 在同一个骨架和网格上仅重导动作，采样姿态改变。UE 5.9 真实 PIE 验证了骨骼桥面的抬起和开启，碰撞跟随桥面转动，实际 Pawn 通过及 R 重试均成功。[导入报告](../../examples/drawbridge/Art/ue-validation.json) · [玩法证据](drawbridge/skeletal-play.json) | 独立包复放结果列入 B08。 |
-| B08 独立 Windows 试玩 | 已保留 v1 和 v2，可按下表校验。两版都在开发机解压并启动过。v2 从新目录以默认渲染器启动，通过 R/E/D 输入复放，脚下射线命中桥面，角色到达右岸。v1 在无编辑器云端 Windows 载入关卡并以 0 退出，软件渲染画面检查失败。[v2 试玩](drawbridge/standalone-v2/README.md) · [v1 云端截图](drawbridge/standalone-v1/initial-hud-only.png) | 云端软件渲染的场景区全黑。尚缺一位未安装 UE 编辑器的试玩者运行并提交真实反馈。 |
+| B08 独立试玩与 Agent 视觉验收 | 已保留 v1 和 v2，可按下表校验。两版都在开发机解压并启动过。v2 通过 R/E/D 输入复放，脚下射线命中桥面，角色到达右岸。无编辑器云端 Windows 用 D3D11 软件渲染启动 v1，场景清晰可见并以 0 退出。[v2 试玩](drawbridge/standalone-v2/README.md) · [v1 云端画面](drawbridge/standalone-v1/clean-windows-d3d11.png) | 同一云端环境使用 D3D12 软件渲染时仅显示 HUD。本机 PIE 另通过 UEEditorMCP 取得 41 帧审阅视频、同轮 4 条玩法日志，以及关卡视口截图。资产实测覆盖 FBX 导入、真实预览和重启后自定义缩略图。[视频与日志](agent-capture/README.md) · [资产证据](asset-visual-mcp/README.md)。本轮远端新包视觉联调另行记录。 |
 | B09 能力提取 | 材质覆盖恢复按导入槽名匹配，已随 dev8 提供给新工程。独立空白工程重开后读回碰撞及材质槽。dev5 和 dev6 分别向 dev8 更新、回滚并重新应用，工程地图及自定义 Skill 文件的摘要保持一致。[第二工程复查](../../examples/drawbridge/Art/ue-snapshot-second-project.json) · [槽位方法](drawbridge/reimport-slots/README.md) | dev8 为私有验收候选包。 |
 
 ## 本轮候选包和试玩版本
 
-候选包源码为 `e2c89bff7de0454826c25beda4aeec9abbb99889`。本机与独立云端 Windows 生成的三份 ZIP 逐一同哈希，远端实机也已接收并重新计算三份摘要。[云端构建产物](https://github.com/yangskin/PlayableRelay/actions/runs/46831560017)
+### UEEditorMCP 5.9 专用分支
+
+上游主线、P111 的项目分支和已安装的 UE 5.9 接口分别做了核对。公开支持分支从上游源码派生，插件按 5.9 的 JSON API 编译，并在同一 stdio 服务提供工程身份、资产导入、缩略图和采集动作。P111 的项目资产与业务模块保留在原工程。源码归档 SHA-256 为 `d3fcd819631f510cf05b11ae3a8a8d28d84645d795d964be318d31b97cca6bab`。[固定提交](https://github.com/yangskin/UEEditorMCP/commit/2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57) · [部署锁](../../offline/dev-mcp.lock.json)
+
+| 本机 Windows 实测问题 | 处理及复核 |
+| --- | --- |
+| 同步 FBX 导入触发游戏线程 TaskGraph 的递归保护 | 改为在后续帧导入。MCP 返回操作 ID，重复请求可续查，导入结束返回 240 个三角面。 |
+| 事务保存在内存时不能判断缩略图是否持久化 | 通过另一实例重开再导出，三次导出 SHA-256 相同。另通过本地 Memory MCP 在独立进程读回图片与日志摘要。[资产结果](asset-visual-mcp/README.md) · [记忆读回](asset-visual-mcp/memory-proof.json) |
+| 原生 MP4 可解码且报告零丢帧，实图仍有彩块 | 同时刻比对原生 GameViewport PNG。审阅视频使用连续 PNG 的真实采集时间，逐帧验证时间戳；滚动日志按类别分段取回，缺少预期事件会返回可处理错误。[视频和日志](agent-capture/README.md) |
+| 一次性 MCP 客户端退出后，其启动的编辑器也退出 | 通过已登录用户的 Explorer 桌面打开指定工程，校验进程和工程身份。第一客户端结束后，第二客户端读到同一 PID 及对应工程。构建来源不符时返回 BuildId 不匹配。 |
+| 采集子进程继承 MCP 的标准输入后卡住 | 给非交互后端使用独立的空标准输入，stdout 与 stderr 分别处理，返回结构化收据。旧插件缺少 capture 动作时，客户端能获得错误并保留 UE 进程。 |
+
+dev9 发布清单覆盖 172 个文件，包含本页链接的两组离线视觉样例。部署时按实际交付 ZIP 核对 SHA-256。
+
+| dev9 交付物 | SHA-256 |
+| --- | --- |
+| `PlayableRelay-0.2.0.dev9.zip` | `bff4682899f89e534bf34990ac26432de4a4e6dfa256e1e94745eb2134aa450b` |
+| `playablerelay-init-0.2.0.dev9.zip` | `1b262a23f998aa0f4982573b8c328a4774a5f397cdeda90337a0fdbd28f7270c` |
+| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `0b0dd1fef8d5a0def9af657c2d73737830044680cead601f51fd217de07e8c0b` |
+
+### dev8 历史基线
+
+下表为 dev8 历史候选包。源码为 `e2c89bff7de0454826c25beda4aeec9abbb99889`。本机与独立云端 Windows 生成的三份 ZIP 逐一同哈希，远端实机也已接收并重新计算三份摘要。[云端构建产物](https://github.com/yangskin/PlayableRelay/actions/runs/46831560017)
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -38,6 +60,7 @@
 | 较大的私有草稿附件上传中断 | `tests/publish_playtest_parts.ps1` 按摘要复用服务端已接受的分片，缩小其余分片。103 片全部校验，本机逐片读回对照原始字节，云端重组后再验整包 SHA-256。 |
 | GitHub 只读作业下载私有草稿返回 HTTP 403 | 单独的下载作业只读取附件并校验摘要，再交给另一台只读 Windows 执行。实测已取回完整 v1。[取件与首次启动](https://github.com/yangskin/PlayableRelay/actions/runs/46836865117) |
 | v1 正常退出，截图仅显示 HUD | 用无编辑器 Windows 的 D3D12 WARP 运行相同 ZIP。两次都载入 `RelayStart` 和 `DrawbridgeGameMode`，提前和延后八次引擎 tick 的截图字节相同。场景区域 6,400 个采样点全部为黑，画面验收失败。本机正常显卡和本机 D3D12 WARP 同一包均有 601 个明亮采样点。云端差异的原因尚未确定。[原始结果](drawbridge/standalone-v1/clean-windows.json) · [对照数据](drawbridge/standalone-v1/render-comparison.json) · [复测作业](https://github.com/yangskin/PlayableRelay/actions/runs/46838015072) |
+| 无编辑器云端 Windows 需要可见场景的验收路径 | 在同一自动化中选择 `renderer=warp-d3d11`，以 D3D11 SM5 和 Microsoft Basic Render Driver 运行原始 v1。43.4 秒后正常退出。1024×576 截图呈现两岸平台、角色和阴影，场景区域 6,400 个采样点中有 601 个达到亮度阈值。此项只检查启动与画面。[正式作业](https://github.com/yangskin/PlayableRelay/actions/runs/46839487566) · [实际截图](drawbridge/standalone-v1/clean-windows-d3d11.png) · [运行结果](drawbridge/standalone-v1/clean-windows-d3d11.json) |
 
 dev8 的 PowerShell 5.1 本机回归覆盖初始化、工程 API、WorkBuddy 项目级 Skill 文件安装、Win64 编译探针、本地 Git 历史与恢复，以及从 dev5、dev6 分别升级。独立测试工程还验证了私有 Git/LFS 克隆和恢复，在缺少引擎的测试条件下保留全部已成功的环境步骤与真实提交。[云端 Windows 发布回归](https://github.com/yangskin/PlayableRelay/actions/runs/46833700473)
 

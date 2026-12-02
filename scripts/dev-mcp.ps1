@@ -18,13 +18,51 @@ if ((Get-Item -LiteralPath $projectDir -Force).Attributes -band [IO.FileAttribut
 $projectFile = Get-RelayChildPath $projectDir ([IO.Path]::GetFileName($projectFile))
 $projectDescriptor = Get-Content -Raw -Encoding UTF8 -LiteralPath $projectFile | ConvertFrom-Json
 if (@($projectDescriptor.Plugins | Where-Object { $_.Name -eq 'UEEditorMCP' -and $_.Enabled -eq $false }).Count) { throw 'This project explicitly disables UEEditorMCP. Preserve that setting and enable it deliberately before retrying.' }
-if ($Action -eq 'Configure') { Add-RelayMcpGitRules $projectDir }
-$local = Get-RelayChildPath $projectDir '.playablerelay/mcp'
 function Convert-RelayExtended([string]$Path) {
     if ($Path.StartsWith('\\?\')) { return $Path }
     if ($Path.StartsWith('\\')) { return '\\?\UNC\' + $Path.Substring(2) }
     return '\\?\' + $Path
 }
+if ($Action -eq 'Configure') { Add-RelayMcpGitRules $projectDir }
+$uvLock = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'offline/uv.lock.json') | ConvertFrom-Json
+$pythonLock = (Get-Content -Raw -Encoding UTF8 (Join-Path $root 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive
+$uv = Join-Path $env:LOCALAPPDATA ("PlayableRelay/runtimes/uv-$($uvLock.version)/uv.exe")
+$python = Join-Path $env:LOCALAPPDATA ("PlayableRelay/runtimes/python-$($pythonLock.version)/python.exe")
+if (!(Test-Path -LiteralPath $uv)) { $candidate = Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue; if ($candidate) { $uv = $candidate.Source } }
+if (!(Test-Path -LiteralPath $python) -and $Action -eq 'Configure') {
+    & (Join-Path $root 'offline/prepare-tool-python.ps1') -Offline:$Offline -InstallerDirectory $InstallerDirectory | Out-Host
+}
+if (!(Test-Path -LiteralPath $python) -or ($Action -eq 'Configure' -and !(Test-Path -LiteralPath $uv))) { throw 'Run agent-setup first to prepare uv and tool Python, then rerun this command.' }
+& $python -I -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 11) else 1)'
+if ($LASTEXITCODE) { throw 'MCP runtime requires the Phase1 CPython 3.11 tool runtime; run agent-setup and retry.' }
+
+
+if ($Action -eq 'Configure') {
+    $runtime = Get-RelayChildPath $projectDir '.playablerelay/runtime'
+    & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir '.playablerelay/runtime'
+    if ($LASTEXITCODE) { throw 'Unsafe project runtime path.' }
+    if (Test-Path -LiteralPath (Join-Path $root 'release-manifest.json') -PathType Leaf) {
+        $null = Test-RelayPackage $root
+    } else { throw 'A verified release package is required to install or verify the project runtime.' }
+    if ([IO.Directory]::Exists((Convert-RelayExtended $runtime))) {
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') runtime-verify $runtime $root
+        if ($LASTEXITCODE) { throw 'Project runtime verification failed; preserve changes and use the managed update workflow.' }
+    } else {
+        $stageRelative = '.playablerelay/runtime-' + [guid]::NewGuid().ToString('N') + '.tmp'
+        $stage = Get-RelayChildPath $projectDir $stageRelative
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir $stageRelative
+        if ($LASTEXITCODE) { throw 'Unsafe runtime staging path.' }
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') runtime-copy $root $stage
+        if ($LASTEXITCODE) { throw "Runtime staging failed; the incomplete stage is preserved at $stage" }
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir '.playablerelay/runtime'
+        if ($LASTEXITCODE) { throw 'Unsafe project runtime path.' }
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stage $runtime
+        if ($LASTEXITCODE) { throw "Runtime publish failed; the stage is preserved at $stage" }
+    }
+}
+
+$local = Get-RelayChildPath $projectDir '.playablerelay/mcp'
+
 function Get-McpChild([string]$Relative) {
     $relativePath = '.playablerelay/mcp/' + $Relative
     $path = Get-RelayChildPath $projectDir $relativePath
@@ -39,17 +77,6 @@ function Move-McpAside([string]$Relative) {
     if ($LASTEXITCODE -ne 0) { throw 'Unable to preserve incomplete MCP cache.' }
     Write-Host "MCP_INCOMPLETE_PRESERVED path=$aside"
 }
-$uvLock = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'offline/uv.lock.json') | ConvertFrom-Json
-$pythonLock = (Get-Content -Raw -Encoding UTF8 (Join-Path $root 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive
-$uv = Join-Path $env:LOCALAPPDATA ("PlayableRelay/runtimes/uv-$($uvLock.version)/uv.exe")
-$python = Join-Path $env:LOCALAPPDATA ("PlayableRelay/runtimes/python-$($pythonLock.version)/python.exe")
-if (!(Test-Path -LiteralPath $uv)) { $candidate = Get-Command uv.exe -CommandType Application -ErrorAction SilentlyContinue; if ($candidate) { $uv = $candidate.Source } }
-if (!(Test-Path -LiteralPath $python) -and $Action -eq 'Configure') {
-    & (Join-Path $root 'offline/prepare-tool-python.ps1') -Offline:$Offline -InstallerDirectory $InstallerDirectory | Out-Host
-}
-if (!(Test-Path -LiteralPath $python) -or ($Action -eq 'Configure' -and !(Test-Path -LiteralPath $uv))) { throw 'Run agent-setup first to prepare uv and tool Python, then rerun this command.' }
-& $python -I -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 11) else 1)'
-if ($LASTEXITCODE) { throw 'MCP runtime requires the Phase1 CPython 3.11 tool runtime; run agent-setup and retry.' }
 
 function Get-Source($entry, $name) {
     $cache = $InstallerDirectory
@@ -100,28 +127,15 @@ if ($Action -eq 'Verify') {
     $launcher = Get-McpChild 'launcher.py'
     $null = Get-RelayChildPath $projectDir '.codex/config.toml'
     foreach ($path in $memory,$editor,$deps,$launcher) { if (!(Test-Path -LiteralPath $path)) { throw "Run Configure first; missing $path" } }
-    $listeners = @(Get-NetTCPConnection -LocalPort 55558 -State Listen -ErrorAction SilentlyContinue)
-    if ($listeners.Count) { throw 'Port 55558 is already in use; close the other editor or verify later. No existing editor will be controlled.' }
-    $process = Start-Process -FilePath $exe -ArgumentList @('"' + $projectFile + '"', '-NoSplash', '-NoSound', '-Unattended') -WindowStyle Hidden -PassThru
+    & $python (Join-Path $root 'tools/dev_mcp_verify.py') $deps $launcher $memory $editor $python $projectFile 'memory'
+    if ($LASTEXITCODE -ne 0) { throw 'Memory MCP functional verification failed.' }
+    $previousEngineRoot = $env:RELAY_VERIFY_ENGINE_ROOT
     try {
-        $deadline = [DateTime]::UtcNow.AddMinutes(8)
-        $ready = $false
-        while ([DateTime]::UtcNow -lt $deadline) {
-            $process.Refresh()
-            if ($process.HasExited) { throw "Editor exited before MCP became ready: $($process.ExitCode)" }
-            $listeners = @(Get-NetTCPConnection -LocalPort 55558 -State Listen -ErrorAction SilentlyContinue)
-            if ($listeners.Count) {
-                if (@($listeners | Where-Object { $_.OwningProcess -ne $process.Id }).Count) { throw 'Another process claimed MCP port 55558; refusing to control it.' }
-                $ready = $true; break
-            }
-            Start-Sleep -Seconds 2
-        }
-        if (!$ready) { throw 'Editor MCP did not listen on port 55558 before the timeout.' }
-        & $python (Join-Path $root 'tools/dev_mcp_verify.py') $deps $launcher $memory $editor $python $projectFile 'all'
-        if ($LASTEXITCODE -ne 0) { throw 'MCP functional verification failed.' }
+        $env:RELAY_VERIFY_ENGINE_ROOT = $EngineRoot
+        & $python (Join-Path $root 'tools/dev_mcp_verify.py') $deps $launcher $memory $editor $python $projectFile 'editor-session'
+        if ($LASTEXITCODE -ne 0) { throw 'Editor MCP functional verification failed.' }
     } finally {
-        $process.Refresh()
-        if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+        $env:RELAY_VERIFY_ENGINE_ROOT = $previousEngineRoot
     }
     return
 }
@@ -146,20 +160,34 @@ $plugin = Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP'
 $null = & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir 'Plugins/UEEditorMCP/.playablerelay-revision'
 if ($LASTEXITCODE -ne 0) { throw 'Unsafe UEEditorMCP plugin path.' }
 $marker = Convert-RelayExtended (Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP/.playablerelay-revision')
-$pluginRevision = $lock.editor.revision + ':ue59-compat-1'
+$legacyRevision = '12f8327f3fb9efc54ab99758f80febd055ae4069'
+$legacyMarker = $legacyRevision + ':ue59-compat-1'
+$pluginRevision = $lock.editor.revision + ':ue59-support'
+$installedRevision = ''
 if (Test-Path -LiteralPath $plugin) {
-    if (!(Test-Path -LiteralPath $marker) -or (Get-Content -Raw -LiteralPath $marker).Trim() -ne $pluginRevision) { throw "Existing UEEditorMCP plugin is not managed by this release: $plugin" }
-} else {
+    if (Test-Path -LiteralPath $marker) { $installedRevision = (Get-Content -Raw -LiteralPath $marker).Trim() }
+    if ($installedRevision -notin $legacyMarker,$pluginRevision) { throw "Existing UEEditorMCP plugin belongs to the project. Preserve it and reconcile with the 5.9 support version: $plugin" }
+}
+if ($installedRevision -ne $pluginRevision) {
     $pluginParent = Split-Path -Parent $plugin
     New-Item -ItemType Directory -Force -Path $pluginParent | Out-Null
     $stagePlugin = Get-McpChild ('.relay-plugin-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $stagePlugin | Out-Null
-    try {
     & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') plugin $editor $stagePlugin $pluginRevision | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'UEEditorMCP compatibility preparation failed.' }
-    & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stagePlugin $plugin
+    if ($installedRevision -eq $legacyMarker) {
+        $cache = $InstallerDirectory
+        if (!$cache) { $cache=Join-Path $env:LOCALAPPDATA 'PlayableRelay/downloads' }
+        $previousArchive=Join-Path $cache "UEEditorMCP-$legacyRevision.zip"
+        if (!(Test-Path -LiteralPath $previousArchive)) {
+            if ($Offline) { throw "Supply the prior pinned source archive to verify local plugin ownership: $previousArchive" }
+            & (Join-Path $root 'offline/fetch-release.ps1') -Uri "https://codeload.github.com/yangskin/UEEditorMCP/zip/$legacyRevision" -Sha256 'f229dede7506d98a9eb66fe35daa0344999ba42ef7e390193857e22555e18257' -Destination $previousArchive | Out-Host
+        }
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') upgrade-legacy $previousArchive $plugin $stagePlugin $local
+    } else {
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stagePlugin $plugin
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Unable to publish UEEditorMCP plugin.' }
-    } finally { }
 }
 $config = Get-RelayChildPath $projectDir '.codex/config.toml'
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $config) | Out-Null
@@ -185,6 +213,8 @@ $depsArg = TomlString $deps
 $launcher = Get-McpChild 'launcher.py'
 Copy-Item -LiteralPath (Join-Path $root 'tools/dev_mcp_launcher.py') -Destination $launcher -Force
 Copy-Item -LiteralPath (Join-Path $root 'tools/task_memory_identity.py') -Destination (Get-McpChild 'task_memory_identity.py') -Force
+Copy-Item -LiteralPath (Join-Path $root 'tools/ue_mcp_workflows.py') -Destination (Get-McpChild 'ue_mcp_workflows.py') -Force
+$descriptorArg = TomlString $projectFile
 $launcherArg = TomlString $launcher
 $block = @"
 
@@ -200,14 +230,20 @@ command = $p
 args = [$launcherArg, $editorPath, $depsArg, "ue_editor_mcp.server_unified"]
 [mcp_servers.ue-editor-mcp.env]
 PYTHONUTF8 = "1"
+UE_MCP_PROJECT = $descriptorArg
 # END PlayableRelay MCP
 "@
 [IO.File]::WriteAllText($config, $existing + $block + "`n", (New-Object Text.UTF8Encoding($false)))
+$stdio = [ordered]@{mcpServers=[ordered]@{
+    'ue-editor-mcp'=[ordered]@{command=$python;args=@($launcher,$editorPython,$deps,'ue_editor_mcp.server_unified');env=[ordered]@{UE_MCP_PROJECT=$projectFile;PYTHONUTF8='1'}}
+    'project-memory-mcp'=[ordered]@{command=$python;args=@($launcher,$memory,$deps,'servers.memory_server','--root',$memoryRoot);env=[ordered]@{PYTHONUTF8='1';MEMORY_MCP_NO_AUTO_REPAIR='1'}}
+}}
+[IO.File]::WriteAllText((Get-McpChild 'stdio.json'),($stdio | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
 $openCode = [ordered]@{
     '$schema' = 'https://opencode.ai/config.json'
     mcp = [ordered]@{ servers = [ordered]@{
         'project-memory-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,$memory,$deps,'servers.memory_server','--root',$memoryRoot); environment = [ordered]@{ PYTHONUTF8 = '1'; MEMORY_MCP_NO_AUTO_REPAIR = '1' } }
-        'ue-editor-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,$editorPython,$deps,'ue_editor_mcp.server_unified'); environment = [ordered]@{ PYTHONUTF8 = '1' } }
+        'ue-editor-mcp' = [ordered]@{ type = 'local'; command = @($python,$launcher,$editorPython,$deps,'ue_editor_mcp.server_unified'); environment = [ordered]@{ PYTHONUTF8 = '1'; UE_MCP_PROJECT = $projectFile } }
     } }
 }
 $openCodeText = $openCode | ConvertTo-Json -Depth 12

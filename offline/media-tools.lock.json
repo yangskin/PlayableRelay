@@ -1,0 +1,12 @@
+{
+  "version": "9.1",
+  "platform": "windows-amd64",
+  "file": "ffmpeg-9.1-essentials_build.zip",
+  "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+  "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+  "zipRoot": "ffmpeg-9.1-essentials_build",
+  "executables": {
+    "ffmpeg.exe": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07",
+    "ffprobe.exe": "df0199f606faa88e9ad192732a7c3987acfb647663534c297772e17730611a08"
+  }
+}

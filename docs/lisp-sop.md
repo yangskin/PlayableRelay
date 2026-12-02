@@ -2,6 +2,8 @@
 
 在已初始化的工程中，向 Agent 说“按吊桥试玩 SOP 完成这一版，记录下一位 Agent 能接续的进度”。Agent 从工程内的 `.playablerelay/runtime/relay.cmd` 调用以下动作。用户无需安装 Lisp，也无需提供 LLM 密钥。
 
+SOP 中的 UE 步骤通过工程 UEEditor MCP stdio 通道执行命名工作流；`relay.cmd` 是客户端别名，记忆读写仍由 Memory MCP 处理。先读取安装版本的动作 schema；缺动作、连接或安全关闭能力时保留失败与恢复信息，不能通过直接启动编辑器脚本绕过。迁移中以实际测试与返回为准。
+
 | 动作 | 输入 | 返回 |
 | --- | --- | --- |
 | `sop-validate` | `-SopFile <文件>` | 校验定义，列出有序步骤与参数 |

@@ -3,7 +3,8 @@ param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
                  'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
-                 'plan-project','provision-project','verify-project','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools')]
+                 'plan-project','provision-project','verify-project','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools',
+                 'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail')]
     [string] $Action = 'doctor',
     [string] $Destination,
     [string] $ProjectDirectory,
@@ -24,6 +25,8 @@ param(
     [string] $SopFile,
     [ValidateSet('memory_read','memory_write','memory_task_sync')][string] $MemoryTool,
     [string] $ArgsFile,
+    [Nullable[int]] $DurationSeconds,
+    [Nullable[int]] $FrameRate,
     [ValidateSet('deploy-skill','offline-tools','unreal-skills','asset-reimport')]
     [string[]] $Capability,
     [switch] $WholeProject,
@@ -32,6 +35,7 @@ param(
     [switch] $Offline,
     [string] $InstallerDirectory,
     [switch] $WithLocalService,
+    [switch] $WithMediaTools,
     [ValidateSet('setup','status','stop','repository','backup','restore')][string] $ServiceAction = 'status',
     [string] $Name,
     [string] $NoteFile,
@@ -169,12 +173,17 @@ try {
         Write-Output 'relay.cmd sop-validate -SopFile FILE.lisp | sop-run -Project FILE -Name TASK [-SopFile FILE.lisp] | sop-status -Project FILE -Name TASK'
         Write-Output 'relay.cmd task-memory -Project FILE -MemoryTool memory_read|memory_write|memory_task_sync -ArgsFile REQUEST.json'
         Write-Output 'relay.cmd discover-editor-tools -Project FILE [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd prepare-media-tools [-Offline -InstallerDirectory DIR]'
+        Write-Output 'relay.cmd editor-mcp -Project FILE [-Name MCP_TOOL] [-ArgsFile REQUEST.json]'
+        Write-Output 'relay.cmd capture-gameplay -Project FILE [-DurationSeconds N] [-FrameRate N] [-ReportDir DIR]'
+        Write-Output 'relay.cmd capture-editor-viewport -Project FILE [-Map /Game/Maps/NAME] [-ReportDir DIR]'
+        Write-Output 'relay.cmd import-mesh | render-asset-preview | set-asset-thumbnail | export-asset-thumbnail -Project FILE -ArgsFile REQUEST.json [-ReportDir DIR]'
         Write-Output 'relay.cmd doctor | setup [-PlanOnly] | probe | install-toolchain [-PlanOnly]'
         Write-Output 'relay.cmd agent-setup [-PlanOnly] [-Offline] [-InstallerDirectory DIR]'
         Write-Output 'relay.cmd git-service -ServiceAction setup|status|stop|repository [-Name REPO] [-Port PORT]'
         Write-Output 'relay.cmd git-service -ServiceAction backup|restore -BackupDirectory DIR'
         Write-Output 'relay.cmd tool-python [-Offline] [-InstallerDirectory DIR] [-Destination DIR]'
-        Write-Output 'relay.cmd prepare-offline -InstallerDirectory DIR'
+        Write-Output 'relay.cmd prepare-offline -InstallerDirectory DIR [-WithMediaTools]'
         Write-Output 'relay.cmd verify | create -PrepareOnly -Destination DIR'
         Write-Output 'relay.cmd check | create -Destination DIR | build | play | test -Project FILE (requires UE)'
         Write-Output 'relay.cmd inspect | attach -Project FILE'
@@ -190,6 +199,35 @@ try {
             if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
         }
         & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'build','play','test','find-object','package-playtest','discover-editor-tools') {
+        $descriptor = Resolve-RelayProject $Project
+        $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $packageRoot 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+        $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+        if (!(Test-Path -LiteralPath $python -PathType Leaf)) {
+            [Console]::WriteLine('{"status":"failed","errorCode":"tool_python_missing","recovery":"Run agent-setup and configure project MCP, then retry."}')
+            exit 2
+        }
+        $allowed = @{
+            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir');
+            'find-object'=@('EngineRoot','Name','Map','ReportDir');
+            'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
+            'discover-editor-tools'=@('EngineRoot','ReportPath')
+        }
+        $request = @{}
+        foreach ($key in $allowed[$Action]) { if ($PSBoundParameters.ContainsKey($key) -and $PSBoundParameters[$key]) { $request[$key]=[string]$PSBoundParameters[$key] } }
+        $requestFile = Join-Path ([IO.Path]::GetTempPath()) ('relay-mcp-' + [guid]::NewGuid().ToString('N') + '.json')
+        try {
+            [IO.File]::WriteAllText($requestFile, ($request | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+            & $python -I (Join-Path $packageRoot 'tools/ue_mcp_client.py') --project $descriptor --workflow $Action --args-file $requestFile
+            $code=$LASTEXITCODE
+        } finally { Remove-Item -LiteralPath $requestFile -Force -ErrorAction SilentlyContinue }
+        exit $code
+    }
+    if ($Action -in 'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail') {
+        . (Join-Path $PSScriptRoot 'visuals.ps1')
+        Invoke-RelayVisualAction
         exit $LASTEXITCODE
     }
     if ($PrepareOnly -and $Action -ne 'create') { throw '-PrepareOnly applies to create. Use verify to check the package without an engine.' }
@@ -280,7 +318,7 @@ try {
         'verify' { Write-Output 'VERIFIED package files and seed'; break }
         'prepare-offline' {
             if (!$InstallerDirectory) { throw 'Pass -InstallerDirectory with the directory to hold the offline files.' }
-            & (Join-Path $packageRoot 'offline/prepare-installers.ps1') -InstallerDirectory $InstallerDirectory
+            & (Join-Path $packageRoot 'offline/prepare-installers.ps1') -InstallerDirectory $InstallerDirectory -WithMediaTools:$WithMediaTools
             break
         }
         'tool-python' {
@@ -368,30 +406,7 @@ try {
             break
         }
         default {
-            $engine = Get-RelayEngine @engineArgs
-            $argsUE = @{ Engine = $engine; Project = $descriptor }
-            switch ($Action) {
-                'build' { if ($Target) { $argsUE.Target = $Target }; Invoke-RelayBuild @argsUE }
-                'discover-editor-tools' {
-                    if (!$ReportPath) { $ReportPath = Join-Path $root 'Saved/PlayableRelay/native-editor-tools.json' }
-                    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ReportPath)))
-                    $python = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
-                    & $python -I (Join-Path $packageRoot 'tools/ue_list_editor_tools.py') --project $descriptor --engine $engine.Root --report $ReportPath
-                    exit $LASTEXITCODE
-                }
-                'find-object' { Invoke-RelayObjectLookup @argsUE -Name $Name -Map $Map -ReportDir $ReportDir }
-                'play' { if ($Map) { $argsUE.Map = $Map }; Invoke-RelayPlay @argsUE }
-                'test' { if ($ReportDir) { $argsUE.ReportDir = $ReportDir }; Invoke-RelayAutomation @argsUE }
-                'package-playtest' {
-                    if (!$Revision -or !$Destination) { throw 'Supply -Revision and a new -Destination ZIP for this playtest.' }
-                    $packArgs = @('--project',$descriptor,'--engine',$engine.Root,'--revision',$Revision,'--destination',$Destination)
-                    if ($ControlsFile) { $packArgs += @('--controls',$ControlsFile) }
-                    if ($Map) { $packArgs += @('--map',$Map) }
-                    $python = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
-                    & $python -I (Join-Path $packageRoot 'tools/ue_package_playtest.py') @packArgs
-                    exit $LASTEXITCODE
-                }
-            }
+            throw "Unsupported action: $Action"
         }
     }
 } catch {

@@ -45,6 +45,48 @@ async def invoke(server_name, tool, arguments):
 
 
 async def main():
+    if mode == "editor-session":
+        # Keep the owning stdio server alive until the Editor has been verified
+        # and, where the installed action supports it, safely closed.
+        async with open_session("ue-editor-mcp") as call:
+            opened = None
+            try:
+                result = await call("ue_actions_run", {"action_id": "project.open_editor", "params": {
+                    "EngineRoot": os.environ["RELAY_VERIFY_ENGINE_ROOT"], "Mode": "offscreen"}})
+                if not result.get("success") or result.get("exitCode") != 0:
+                    raise RuntimeError("Editor startup failed: " + str(result))
+                opened = json.loads(result["stdout"])
+                if opened.get("status") not in ("started", "reused") or not opened.get("pid"):
+                    raise RuntimeError("Editor startup returned no process identity")
+                identity = await call("ue_actions_run", {"action_id": "editor.get_project_identity", "params": {}})
+                pid = identity.get("pid") or identity.get("data", {}).get("pid")
+                if not identity.get("success") or pid != opened["pid"]:
+                    raise RuntimeError("MCP identity does not match the listening editor")
+                parsed = await call("ue_actions_run", {"action_id": "editor.get_actors", "params": {}})
+                if not parsed.get("success") or not (parsed.get("actors") or parsed.get("data", {}).get("actors")):
+                    raise RuntimeError("UE actor query returned no instances: " + str(parsed))
+                print("UE_MCP_ACTOR_QUERY_OK " + json.dumps(parsed, ensure_ascii=False), flush=True)
+            finally:
+                if opened and opened.get("status") == "started":
+                    reason = "safe_shutdown_refused_or_unavailable"
+                    try:
+                        schema = await call("ue_actions_schema", {"action_id": "editor.request_shutdown"})
+                        props = schema.get("input_schema", {}).get("properties", {})
+                        if not schema.get("success") or not {"expected_pid", "force"} <= props.keys():
+                            raise RuntimeError("Identity-guarded shutdown unavailable")
+                        identity = await call("ue_actions_run", {"action_id": "editor.get_project_identity", "params": {}})
+                        pid = identity.get("pid") or identity.get("data", {}).get("pid")
+                        if not identity.get("success") or pid != opened["pid"]:
+                            raise RuntimeError("Editor identity changed")
+                        closed = await call("ue_actions_run", {"action_id": "editor.request_shutdown", "params": {
+                            "expected_pid": pid, "force": False}})
+                        if not closed.get("success"):
+                            raise RuntimeError("Editor shutdown refused")
+                        reason = "shutdown_requested_check_log_for_cancellation"
+                    except Exception:
+                        pass
+                    print("UE_MCP_EDITOR_CLEANUP pid=" + str(opened["pid"]) + " status=" + reason, flush=True)
+        return
     if mode == "containment":
         data = await invoke("project-memory-mcp", "memory_read", {"operation": "get", "path": "../relay-outside-probe.txt"})
         if data.get("ok") or data.get("error") != "path_not_allowed":

@@ -36,12 +36,11 @@ Content/Bridge/Art/SM_Deck.uasset
 Content/Bridge/BP_Drawbridge.uasset
 Content/Maps/RelayStart.umap
 Design/BridgePlaytest.lisp
+Design/CaptureBridge.json
 Design/Gameplay.md
 Design/Names.md
 Design/ObjectNames.json
 Design/Playtest.md
-Editor/author_bridge.py
-Editor/ensure_skeletal_material_usage.py
 Prototype/game.js
 Prototype/generate-model.cjs
 Prototype/index.html
@@ -51,10 +50,6 @@ Source/RelaySeed/Private/Drawbridge.cpp
 Source/RelaySeed/Private/Drawbridge.h
 Source/RelaySeed/Private/DrawbridgePlayTest.cpp
 Tools/Art/make_bridge.py
-Tools/Art/Invoke-BridgeImportCheck.ps1
-Tools/Art/Invoke-BridgeVisualCheck.ps1
 Tools/Art/New-BridgeCandidate.ps1
 Tools/Art/render_preview.py
-Tools/Art/test_bridge_visual.py
 Tools/Art/Test-BridgeBlender.py
-Tools/Art/ue_import_reimport.py

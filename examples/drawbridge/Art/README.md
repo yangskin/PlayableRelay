@@ -10,13 +10,13 @@ The UE asset folder `../Content/Bridge/Art/` uses stable paths `/Game/Bridge/Art
 
 `ue-preview-v1.png` and `ue-preview-v2.png` are actual UE 5.9 editor renders at 1280×720. `ue-visual-comparison.json` records the same actor, location, fixed camera and static light for both; the test switches between the already imported `SM_Deck_V1` and `SM_Deck_V2` references. This is an appearance comparison, not proof of same-reference reimport or PIE. `ue-image-validation.json` records the hashes and sampled pixel differences; `ue-visual-automation.json` records a successful test with four warnings, including two new screenshots without approved golden baselines.
 
-From a deployed example directory, run `Tools/Art/Invoke-BridgeImportCheck.ps1 -EngineRoot <UE directory>` for a cold import and reimport in a newly created temporary project, or `Tools/Art/Invoke-BridgeVisualCheck.ps1 -EngineRoot <UE directory>` for the two-view editor render and image checks. Neither operates on the user's open project. The installed `unreal-asset-reimport` Skill supplies its own general before/after snapshot script.
+The earlier import/reimport and editor render runs are historical evidence. Their maintenance scripts remain in the source repository, but are not deployed as agent execution routes. Discover supported UEEditor MCP actions and schemas for new import and visual checks; report unavailable actions rather than launching an editor script directly.
 
 All shapes, materials and actions here were produced locally; this run uploaded no source data and incurred no external service charges. Online generators are optional: before using one, inspect that service's current upload, licensing, privacy and pricing terms and obtain any required access or approval.
 
 ## Local candidate API
 
-The maintainer migration `../Editor/ensure_skeletal_material_usage.py` enables the SkeletalMesh usage flag on the shipped wood and iron base materials. Run it in the selected UE project with `-ExecutePythonScript=<absolute forward-slash script path> -EnablePlugins=PythonScriptPlugin`. It saves only materials whose flag changes. A JSON receipt records before, after, changed, and status under `Saved/PlayableRelay/Reports/material-usage/`, or at `RELAY_MATERIAL_USAGE_REPORT` when set. Failures are recorded and rethrown so the editor exits nonzero. Reopen the project to verify persistence, then recook and inspect the packaged game's warnings and image.
+The source repository retains a historical material-usage migration for maintainers. It is not an agent-facing execution route. For new changes use a supported, named UEEditor MCP action and verify saved materials after reopening; missing actions are reported as unavailable.
 
 Run `../Tools/Art/New-BridgeCandidate.ps1` with a new `-OutputDirectory` for each candidate. It refuses an existing destination and preserves any partial result for inspection. Three explicit actions are supported:
 

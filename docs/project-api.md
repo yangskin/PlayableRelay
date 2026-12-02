@@ -12,9 +12,17 @@
 
 部署报告中，`taskMemory.recordId` 是由另一个本地 Memory 进程读回的记录。默认部署将 `taskMemory.remoteTaskSync` 标为 `not-tested`。团队已绑定 Hub 时，可以单独发起远端验收，按上游的 `status`、`authoritative` 和远端读回结果报告。
 
+UE 工程操作统一通过该工程的 UEEditor MCP stdio 通道；旧 CLI 仅作为该通道的客户端别名。先发现命名动作和 schema，视觉动作正在迁移，应以安装版本和实际联调为准。缺失时报告不可用，不直接启动编辑器脚本绕过。录像仅接受 UE 内部渲染视口输出；报告与图像必须对应同次运行。[视觉证据](visual-evidence.md)
+
+`ue_actions_search` 和 `ue_actions_schema` 可发现 `project.capture_gameplay` 与 `project.capture_editor_viewport`。两者接受可选 `map` 和 `reportDir`；前者还接受整数 `duration`（2–90 秒）、`frameRate`（1–30）及内联 `inputs`、`logCategories`、`expectedLogEvents`。输入按时间排序，例如 `{"at":1.0,"key":"E","event":"press"}`；预期日志项为 `{"category":"LogExample","contains":"started"}`，类别须列入 `logCategories`。调用返回执行结果和包含收据路径的输出；失败时保留诊断。采集会使用工程绑定的同一个 UEEditorMCP 会话和已校验运行时，不接受任意命令。
+
+本机原生 MP4 编码曾出现彩块；供审阅的视频采用引擎实采 PNG 序列及其请求时间编码，收据记录帧和时间，不能将请求频率当作实际采样率。底层 `capture.*` 动作仍可单独发现和使用。
+
 每个动作接收 `-ProjectDirectory` 和 `-SddSpace`。新工程使用独立空目录。相对 SDD 目录以工程根为起点；规格及验收清单写入 SDD 空间中本工程专属的子目录，绝对路径分别由 `specification` 和 `acceptanceTasks` 返回。使用线上空间时传 `https://…` 或 `page://…`，工作副本位于 `Design/SDD`。
 
 `-EngineRoot` 指向包含 `Engine/Build/Build.version` 的 UE 5.9 安装。用 `-Offline -InstallerDirectory <目录>` 可复用离线材料。stdout 返回 UTF-8 JSON，版本为 `schema=1`。可用 `-ReportPath <文件>` 保存结果，在 `log` 指向的文件中查看详细日志。
+
+两个 UE 安装即使均为 5.9，也可能使用不同 BuildId。编辑器模块加载失败时，对照所选引擎的 `Engine/Build/Build.version` 和 `Engine/Binaries/Win64/UnrealEditor.modules`，再检查工程 `Binaries/Win64/UnrealEditor.modules` 与 UEEditorMCP 插件的对应文件。BuildId 不一致时选择原来构建这些模块的引擎，或用目标引擎重新构建工程及插件；保留工程 `Saved/Logs` 供诊断，不要仅按版本号认定二者兼容。
 
 工程记录所选案例，续跑时可省略 `-Example`。每个新案例使用单独工程目录。
 

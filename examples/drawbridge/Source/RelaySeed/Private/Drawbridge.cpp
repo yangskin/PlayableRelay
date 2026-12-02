@@ -19,6 +19,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogDrawbridge, Log, All);
+
 namespace {
 UStaticMesh *Cube() {
   return LoadObject<UStaticMesh>(nullptr,
@@ -87,6 +89,7 @@ void ADrawbridgeActor::UpdateVisualPose() {
 void ADrawbridgeActor::Trigger() {
   if (Phase == EBridgePhase::Raised) {
     Phase = EBridgePhase::Warning;
+    UE_LOG(LogDrawbridge, Display, TEXT("phase=warning"));
     PhaseTime = 0;
   }
 }
@@ -108,6 +111,7 @@ void ADrawbridgeActor::Tick(float Delta) {
   if (Phase == EBridgePhase::Warning &&
       PhaseTime >= (bModeB ? WarningB : WarningA)) {
     Phase = EBridgePhase::Lowering;
+    UE_LOG(LogDrawbridge, Display, TEXT("phase=lowering"));
     PhaseTime = 0;
   } else if (Phase == EBridgePhase::Lowering) {
     float T = FMath::Clamp(PhaseTime / TravelSeconds, 0.f, 1.f);
@@ -115,6 +119,7 @@ void ADrawbridgeActor::Tick(float Delta) {
         FRotator(FMath::Lerp(-45.f, 0.f, T), 0, 0));
     if (T >= 1) {
       Phase = EBridgePhase::Open;
+      UE_LOG(LogDrawbridge, Display, TEXT("phase=open"));
       PhaseTime = 0;
     }
   } else if (Phase == EBridgePhase::Open &&
@@ -238,8 +243,10 @@ void ADrawbridgeGameMode::Tick(float Delta) {
   APlayerController *PC = GetWorld()->GetFirstPlayerController();
   if (PC && PC->GetPawn()) {
     const FVector Pos = PC->GetPawn()->GetActorLocation();
-    if (Pos.X > 650 && Pos.Z > 0)
+    if (!bCrossed && Pos.X > 650 && Pos.Z > 0) {
       bCrossed = true;
+      UE_LOG(LogDrawbridge, Display, TEXT("player=crossed x=%.1f z=%.1f"), Pos.X, Pos.Z);
+    }
     if (Pos.Z < -150)
       bFell = true;
   }

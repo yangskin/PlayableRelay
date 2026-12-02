@@ -6,10 +6,10 @@
     "sha256": "f750e0060ba6a40d74669bdb004fa7f4cc8cdbec8fcab19ad1c3ae705c0468be"
   },
   "editor": {
-    "revision": "12f8327f3fb9efc54ab99758f80febd055ae4069",
-    "filename": "UEEditorMCP-12f8327f3fb9efc54ab99758f80febd055ae4069.zip",
-    "url": "https://codeload.github.com/yangskin/UEEditorMCP/zip/12f8327f3fb9efc54ab99758f80febd055ae4069",
-    "sha256": "f229dede7506d98a9eb66fe35daa0344999ba42ef7e390193857e22555e18257"
+    "revision": "2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+    "filename": "UEEditorMCP-2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57.zip",
+    "url": "https://codeload.github.com/yangskin/UEEditorMCP/zip/2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+    "sha256": "d3fcd819631f510cf05b11ae3a8a8d28d84645d795d964be318d31b97cca6bab"
   },
   "mcp_version": "1.29.0"
 }

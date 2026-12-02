@@ -53,10 +53,16 @@ def check_release(directory):
         for name in bundle.read(bridge + "files.txt").decode().splitlines():
             assert bridge + name in manifest["files"], name
         for name in ("Art/Drawbridge_Source.blend", "Art/blender-validation.json", "Art/ue-validation.json",
-                     "Design/BridgePlaytest.lisp", "Tools/Art/New-BridgeCandidate.ps1",
-                     "Editor/ensure_skeletal_material_usage.py", "Prototype/index.html",
+                     "Design/BridgePlaytest.lisp", "Design/CaptureBridge.json", "Tools/Art/New-BridgeCandidate.ps1",
+                     "Prototype/index.html",
                      "Content/Bridge/BP_Drawbridge.uasset", "Content/Bridge/Art/AN_Deck.uasset", "tasks.md"):
             assert bridge + name in manifest["files"], name
+        # These historical editor-driving helpers stay in the source checkout;
+        # shipped agents use the project's named UEEditorMCP actions instead.
+        for name in ("Editor/author_bridge.py", "Editor/ensure_skeletal_material_usage.py",
+                     "Tools/Art/ue_import_reimport.py", "Tools/Art/Invoke-BridgeImportCheck.ps1",
+                     "Tools/Art/test_bridge_visual.py", "Tools/Art/Invoke-BridgeVisualCheck.ps1"):
+            assert bridge + name not in manifest["files"], name
         for model in ("deck-v1.glb", "deck-v2.glb"):
             model_bytes = bundle.read(bridge + "Art/Exports/" + model)
             assert model_bytes[:8] == b"glTF\x02\x00\x00\x00"
@@ -69,7 +75,13 @@ def check_release(directory):
                      "tools/dev_mcp_launcher.py", "tools/dev_mcp_verify.py", "tools/dev_mcp_sources.py",
                      "tools/task_memory.py", "tools/task_memory_identity.py", "tools/run_sop.py",
                      "tools/sop_definition.py", "tools/ue_package_playtest.py", "tools/ue_list_editor_tools.py",
-                     "workflows/windows-playtest.lisp", "offline/dev-mcp.lock.json"):
+                     "workflows/windows-playtest.lisp", "offline/dev-mcp.lock.json",
+                     "scripts/visuals.ps1", "offline/media-tools.lock.json", "offline/prepare-media-tools.ps1",
+                     "docs/visual-evidence.md", "tools/ue_asset_request.py", "scripts/editor-workflow.ps1",
+                     "tools/ue_mcp_workflows.py", "tools/ue_mcp_client.py", "tools/project_mcp_session.py",
+                     "tools/ue_mcp_capture.py", "docs/validation/agent-capture/README.md",
+                     "docs/validation/agent-capture/video.mp4", "docs/validation/agent-capture/timeline.json",
+                     "docs/validation/asset-visual-mcp/README.md", "docs/validation/asset-visual-mcp/reopened.png"):
             assert name in manifest["files"], name
         assert json.loads(bundle.read("seed/RelaySeed.uproject"))["EngineAssociation"] == "5.9"
         map_data = bundle.read("seed/Content/Maps/RelayStart.umap")

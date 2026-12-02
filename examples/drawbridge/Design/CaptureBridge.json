@@ -1,0 +1,17 @@
+{
+  "inputs": [
+    {"at": 0.3, "key": "R", "event": "press"},
+    {"at": 0.4, "key": "R", "event": "release"},
+    {"at": 0.7, "key": "E", "event": "press"},
+    {"at": 0.8, "key": "E", "event": "release"},
+    {"at": 2.4, "key": "D", "event": "press"},
+    {"at": 5.05, "key": "D", "event": "release"}
+  ],
+  "logCategories": ["LogDrawbridge"],
+  "expectedLogEvents": [
+    {"category":"LogDrawbridge","contains":"phase=warning"},
+    {"category":"LogDrawbridge","contains":"phase=lowering"},
+    {"category":"LogDrawbridge","contains":"phase=open"},
+    {"category":"LogDrawbridge","contains":"player=crossed"}
+  ]
+}

@@ -1,8 +1,12 @@
 # PlayableRelay
 
-把 `playablerelay-init-0.2.0.dev8.zip` 交给能执行本机命令的 Windows Agent，说 **“做一个可以放下吊桥、走到对岸的小游戏，工程放在我的文档，规格放工程里的 Design/SDD”**。也可以要求制作 3D 贪吃蛇。Agent 会创建 UE 5.9 工程、配置工具并试玩。已有 Git、Python、uv 和 Visual Studio 均可复用，缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+把 `playablerelay-init-0.2.0.dev9.zip` 交给能执行本机命令的 Windows Agent，说 **“做一个可以放下吊桥、走到对岸的小游戏，工程放在我的文档，规格放工程里的 Design/SDD”**。也可以要求制作 3D 贪吃蛇。Agent 会创建 UE 5.9 工程、配置工具并试玩。已有 Git、Python、uv 和 Visual Studio 均可复用，缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
 
 新工程包含九项 Unreal 开发 Skills、协作规则、编辑器与记忆 MCP、轻量本地私有 Git/LFS。吊桥案例自带离线网页原型，用来比较预警与通行时机。Agent 可按已保存的 Git 版本生成独立 Windows 试玩包。贪吃蛇支持三轴移动和 R 重开，通用种子提供点击方块的基础试玩。[开发工作流](docs/unreal-workflows.md) · [Agent 调用 API](docs/project-api.md)
+
+Agent 对 UE 工程的操作通过本工程的 UEEditor MCP stdio 通道发现 schema 并调用命名动作。命令行入口也通过这项服务执行。Agent 先查询当前工程支持的动作，再按返回的参数调用。Git、离线环境和 Memory 继续使用各自入口。
+
+也可以对 Agent 说“录下吊桥放平和角色过桥的过程，找出画面对应的日志”，或“导入这个 FBX，显示实际预览，并用这张 PNG 作为资产缩略图”。视频录制按需准备本机编码工具。资产操作使用工程中的 UE 5.9 编辑器模块。[视觉任务与调用示例](docs/visual-evidence.md)
 
 初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools、Windows SDK 和 UE 编辑器编译所需的 .NET Framework SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
 
@@ -104,9 +108,9 @@ $revision = Read-Host "要恢复的提交号"
 ```powershell
 git lfs pull
 uv run --locked python tools/package.py
-.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev8.zip
-.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev8.zip
-.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev8.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev9.zip
+.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev9.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev9.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
 ```
 
-一次真实试玩可单独运行 `.\relay.cmd test -Project $project`。成功时输出本次 Automation JSON 报告和 PIE 截图路径。种子地图的生成脚本为 `tools/create_map.py`，可在单独的空白工程中通过 UE 的 `-ExecutePythonScript` 和 `-EnablePlugins=PythonScriptPlugin` 运行。发布包内的 `tools/verify_map.py` 可检查默认地图、方块引用和出生点。
+一次真实试玩可通过 `.\relay.cmd test -Project $project` 的 MCP 客户端入口运行。成功时输出本次 Automation JSON 报告和 PIE 截图路径；其他 UE 操作先发现工程 MCP 的可用动作，不直接运行编辑器脚本绕过缺失能力。

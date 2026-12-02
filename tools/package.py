@@ -32,6 +32,11 @@ def release_files(root):
                     "skills/unreal-*/SKILL.md", "skills/unreal-*/.gitattributes",
                     "skills/unreal-*/references/*.md", "skills/unreal-*/scripts/*.py"):
         files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
+    # The visual SOP links to these two self-contained examples in the offline distribution.
+    for case in ("agent-capture", "asset-visual-mcp"):
+        evidence = root / "docs" / "validation" / case
+        files.update(path.relative_to(root).as_posix() for path in evidence.iterdir()
+                     if path.is_file() and path.suffix in {".md", ".json", ".png", ".mp4"})
     # This maintainer report cites the final ZIP digest.
     files.discard("docs/phase-one.md")
     files.discard("offline/toolchain-ue5.8-win64.v1.json")

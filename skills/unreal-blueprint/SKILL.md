@@ -11,4 +11,4 @@ description: 创建、修改或排查 Unreal Blueprint、组件、事件图与�
 
 例如修改开关蓝图：先确认资产路径、父类和实例范围，在 Blueprint Editor 查看事件图与默认值；修改后点击 Compile、检查结果并保存，重新打开资产核对，再在目标关卡触发并记录结果。已有自动化桥时，搜索 blueprint、graph、compile、save 动作，读取当前 MCP schema 和支持的节点类型，先只读检查；仅在支持时按 schema 调用。
 
-若桥无法编辑图表，使用 Editor UI；Python 只能在版本实际暴露该操作时使用，不假设其能修改任意节点。无 Editor 时报告尚未实施或验证，不能把脚本构想当作资产变更。
+若工程 MCP 没有图表编辑动作，报告缺口，不通过 Editor UI 或直接脚本绕过。Python 只能经版本实际暴露的受约束 MCP 动作使用；无 Editor 时报告尚未实施或验证，不能把脚本构想当作资产变更。

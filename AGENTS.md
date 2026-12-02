@@ -2,6 +2,8 @@
 
 当前开发、项目创建和引擎验收基线为 UE 5.9。新手从 `skills/playablerelay-init/scripts/initialize.ps1` 的 `plan-project`、`provision-project`、`verify-project` 三个入口开始；仅环境初始化继续使用 `agent-setup`。维护代码时保持调用参数、JSON 状态与 `docs/project-api.md` 一致。测试时使用独立工程与 SDD 空间。
 
+所有 UE 工程操作通过该工程配置的 UEEditor MCP stdio 通道发现 schema 并调用命名动作；旧 CLI 入口只能作为该通道的客户端别名。动作缺失或不可用时报告缺口，不通过直接启动编辑器或执行脚本绕过。第一阶段的 Git、离线环境和 Memory 仍使用各自入口。迁移中的能力须以实际 MCP 联调结果为准。
+
 这个仓库交付可解压运行的 Windows 部署包。第一阶段验收本地 Git/LFS 和引擎之外的开发环境，核心入口能在没有 UE 的机器上运行。创作者工程里的协作规则来自 `seed/AGENTS.md`。第一次接手时先读 [使用说明](README.md) 和 [阶段一验收记录](docs/phase-one.md)。
 
 - `relay.cmd` 调用 Windows PowerShell 5.1。保持解压入口在尚未安装 Git、Python、uv 的机器上也能报告缺项。通过参数和工程关联解析引擎。

@@ -1,11 +1,17 @@
 """Extract the pinned upstream MCP sources without MAX_PATH limitations."""
 import json
+import hashlib
+import tempfile
+import uuid
 import os
 import shutil
 import stat
 import sys
 import zipfile
 from pathlib import PurePosixPath
+
+
+LEGACY_EDITOR = '12f8327f3fb9efc54ab99758f80febd055ae4069:ue59-compat-1'
 
 
 def extended(path):
@@ -90,21 +96,22 @@ def plugin(source, destination, revision):
         else:
             with open(source_path, "rb") as a, open(target_path, "xb") as b:
                 shutil.copyfileobj(a, b)
-    changes = {
-        "GraphActions.cpp": [("FMCPCommonUtils::FindPin(FuncNode, DefaultPair.Key, EGPD_Input)", "FMCPCommonUtils::FindPin(FuncNode, FString(*DefaultPair.Key), EGPD_Input)")],
-        "MaterialActions.cpp": [("IsInvalidMaterialParameterName(Pair.Key)", "IsInvalidMaterialParameterName(FString(*Pair.Key))"), ("const FString& PropName = Pair.Key;", "const FString PropName(*Pair.Key);")],
-        "NodeActions.cpp": [("const FString PinName = Pair.Key;", "const FString PinName(*Pair.Key);"), ("FindPin(MakeStructNode, Pair.Key, EGPD_Input)", "FindPin(MakeStructNode, FString(*Pair.Key), EGPD_Input)"), ("FindPin(AsyncNode, Pair.Key, EGPD_Input)", "FindPin(AsyncNode, FString(*Pair.Key), EGPD_Input)"), ("FindPin(NewNode, PinPair.Key, EGPD_Input)", "FindPin(NewNode, FString(*PinPair.Key), EGPD_Input)")],
-    }
-    for name, replacements in changes.items():
-        path = checked(dst, ["Source", "UEEditorMCP", "Private", "Actions", name])
-        with open(path, encoding="utf-8") as f:
-            data = f.read()
-        for old, new in replacements:
-            if old not in data:
-                raise ValueError("compatibility patch did not match: " + name)
-            data = data.replace(old, new)
-        with open(path, "w", encoding="utf-8", newline="") as f:
-            f.write(data)
+    if revision == LEGACY_EDITOR:
+        changes = {
+            "GraphActions.cpp": [("FMCPCommonUtils::FindPin(FuncNode, DefaultPair.Key, EGPD_Input)", "FMCPCommonUtils::FindPin(FuncNode, FString(*DefaultPair.Key), EGPD_Input)")],
+            "MaterialActions.cpp": [("IsInvalidMaterialParameterName(Pair.Key)", "IsInvalidMaterialParameterName(FString(*Pair.Key))"), ("const FString& PropName = Pair.Key;", "const FString PropName(*Pair.Key);")],
+            "NodeActions.cpp": [("const FString PinName = Pair.Key;", "const FString PinName(*Pair.Key);"), ("FindPin(MakeStructNode, Pair.Key, EGPD_Input)", "FindPin(MakeStructNode, FString(*Pair.Key), EGPD_Input)"), ("FindPin(AsyncNode, Pair.Key, EGPD_Input)", "FindPin(AsyncNode, FString(*Pair.Key), EGPD_Input)"), ("FindPin(NewNode, PinPair.Key, EGPD_Input)", "FindPin(NewNode, FString(*PinPair.Key), EGPD_Input)")],
+        }
+        for name, replacements in changes.items():
+            path = checked(dst, ["Source", "UEEditorMCP", "Private", "Actions", name])
+            with open(path, encoding="utf-8") as f:
+                data = f.read()
+            for old, new in replacements:
+                if old not in data:
+                    raise ValueError("compatibility patch did not match: " + name)
+                data = data.replace(old, new)
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(data)
     descriptor = checked(dst, ["UEEditorMCP.uplugin"])
     with open(descriptor, encoding="utf-8-sig") as f:
         data = json.load(f)
@@ -115,10 +122,106 @@ def plugin(source, destination, revision):
         f.write(revision)
 
 
+
+def runtime_manifest(root):
+    root = extended(root)
+    path = checked(root, ['release-manifest.json'])
+    with open(path, 'rb') as stream:
+        raw = stream.read()
+    manifest = json.loads(raw.decode('utf-8-sig'))
+    if not isinstance(manifest.get('files'), dict) or not manifest['files']:
+        raise ValueError('Invalid runtime manifest')
+    return root, raw, manifest
+
+
+def verify_runtime(candidate, reference):
+    candidate_root, candidate_raw, candidate_manifest = runtime_manifest(candidate)
+    reference_root, reference_raw, reference_manifest = runtime_manifest(reference)
+    if candidate_raw != reference_raw:
+        raise ValueError('Project runtime differs from the selected release; use the managed update workflow.')
+    for name, digest in candidate_manifest['files'].items():
+        parts = name.split('/')
+        file_path = checked(candidate_root, parts)
+        with open(file_path, 'rb') as stream:
+            actual = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if actual != digest:
+            raise ValueError('Runtime file differs from its release manifest: ' + name)
+    print('MCP_RUNTIME_VERIFIED', candidate_manifest.get('version', ''))
+
+
+def copy_runtime(source, destination):
+    source_root, raw, manifest = runtime_manifest(source)
+    destination_root = extended(destination)
+    reject_link(destination_root)
+    os.makedirs(destination_root, exist_ok=False)
+    for name, digest in manifest['files'].items():
+        parts = name.split('/')
+        src = checked(source_root, parts)
+        dst = checked(destination_root, parts)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(src, 'rb') as input_file, open(dst, 'xb') as output_file:
+            shutil.copyfileobj(input_file, output_file)
+        with open(dst, 'rb') as output_file:
+            if hashlib.file_digest(output_file, 'sha256').hexdigest() != digest:
+                raise ValueError('Copied runtime file did not match manifest: ' + name)
+    with open(checked(destination_root, ['release-manifest.json']), 'xb') as output_file:
+        output_file.write(raw)
+    verify_runtime(destination_root, source_root)
+
+
+def managed_files(directory):
+    """Exclude generated build products only at the root of a managed plugin."""
+    root = extended(directory)
+    result = {}
+    for base, directories, files in os.walk(root, followlinks=False):
+        reject_link(base)
+        for name in directories + files:
+            reject_link(os.path.join(base, name))
+        if base == root:
+            directories[:] = [d for d in directories if d not in ('Binaries','Intermediate','Saved','DerivedDataCache')]
+        for name in files:
+            path = os.path.join(base, name)
+            with open(path,'rb') as stream:
+                result[os.path.relpath(path,root)] = hashlib.file_digest(stream,'sha256').hexdigest()
+    return result
+
+
+def upgrade_legacy_plugin(previous_archive, current, prepared, backup_root):
+    for path in (previous_archive, current, prepared, backup_root):
+        reject_link(extended(path))
+    with open(extended(previous_archive),'rb') as stream:
+        if hashlib.file_digest(stream,'sha256').hexdigest() != 'f229dede7506d98a9eb66fe35daa0344999ba42ef7e390193857e22555e18257':
+            raise ValueError('Previous plugin archive did not match the pinned release.')
+    with tempfile.TemporaryDirectory(dir=extended(backup_root),prefix='compare-') as work:
+        source, expected = os.path.join(work,'source'), os.path.join(work,'plugin')
+        os.makedirs(source)
+        os.makedirs(expected)
+        extract(previous_archive, source, 'editor')
+        plugin(source, expected, LEGACY_EDITOR)
+        if managed_files(current) != managed_files(expected):
+            raise ValueError('Managed plugin differs from the previous release. Preserve the project changes and reconcile the plugin before updating.')
+    backup = checked(backup_root, ['previous-plugin-' + uuid.uuid4().hex])
+    current = extended(current)
+    os.rename(current,backup)
+    try:
+        os.rename(extended(prepared),current)
+    except OSError:
+        if not os.path.lexists(current):
+            os.rename(backup,current)
+        raise
+    print('MCP_PREVIOUS_PLUGIN_PRESERVED', backup)
+
+
 if sys.argv[1] == "extract":
     extract(*sys.argv[2:])
 elif sys.argv[1] == "plugin":
     plugin(*sys.argv[2:])
+elif sys.argv[1] == "runtime-copy":
+    copy_runtime(*sys.argv[2:])
+elif sys.argv[1] == "runtime-verify":
+    verify_runtime(*sys.argv[2:])
+elif sys.argv[1] == "upgrade-legacy":
+    upgrade_legacy_plugin(*sys.argv[2:])
 elif sys.argv[1] == "move":
     source, destination = map(extended, sys.argv[2:])
     reject_link(source)

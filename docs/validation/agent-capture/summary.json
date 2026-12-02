@@ -1,0 +1,144 @@
+{
+  "provider": "ue-editor-mcp",
+  "source": "Epic SceneCaptureToolset",
+  "engine": "5.9.0-60738873+++UE5+Release-5.9",
+  "map": "/Game/Maps/RelayStart",
+  "runId": "5513a68b91c4494ba691e3a4efde6c38",
+  "world": {
+    "world": {
+      "refPath": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    },
+    "worldType": "PIE",
+    "mapPath": "/Game/Maps/UEDPIE_0_RelayStart",
+    "pIEInstance": 0,
+    "bCanCapture": true
+  },
+  "inputs": [
+    {
+      "secondsFromStartAck": 0.328,
+      "key": "R",
+      "event": "press",
+      "handled": false,
+      "world": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    },
+    {
+      "secondsFromStartAck": 0.485,
+      "key": "R",
+      "event": "release",
+      "handled": true,
+      "world": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    },
+    {
+      "secondsFromStartAck": 0.797,
+      "key": "E",
+      "event": "press",
+      "handled": false,
+      "world": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    },
+    {
+      "secondsFromStartAck": 0.969,
+      "key": "E",
+      "event": "release",
+      "handled": true,
+      "world": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    },
+    {
+      "secondsFromStartAck": 2.5,
+      "key": "D",
+      "event": "press",
+      "handled": false,
+      "world": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    },
+    {
+      "secondsFromStartAck": 5.235,
+      "key": "D",
+      "event": "release",
+      "handled": true,
+      "world": "/Game/Maps/UEDPIE_0_RelayStart.RelayStart"
+    }
+  ],
+  "frameSequence": {
+    "file": "frames.json",
+    "sha256": "102d171f86702399e46f415b1b85c84ef437b5546bd579a1c94eaad7ad3d4bdc",
+    "sampleCount": 41,
+    "requestedFps": 12,
+    "durationRequestedSeconds": 7,
+    "measuredFps": 5.806,
+    "clock": "monotonic seconds from capture start; each image was collected between requestSeconds and ackSeconds"
+  },
+  "timeline": {
+    "file": "timeline.json",
+    "sha256": "287481aa37601e0638f10a4b2a2012e0e1f5060d6e884d04d6fc5f0a4e434867",
+    "observedEvents": 4
+  },
+  "video": {
+    "file": "video.mp4",
+    "sha256": "4ab60ed36d34f79fe15c350e8799246fe26d5e3d2ea02b30810a68a6872b60bf",
+    "codec": "h264",
+    "width": 960,
+    "height": 458,
+    "frames": 41,
+    "durationSeconds": 6.891,
+    "maxFrameTimingErrorSeconds": 0.0,
+    "changedSceneChannels": 987,
+    "scenePixelChangesObserved": true,
+    "keyframes": [
+      {
+        "file": "first.png",
+        "frame": 0,
+        "sha256": "348b7cdc68703217bebdb050ddc07f9327e0cd57fba91f21cd36d9542f2c2b45"
+      },
+      {
+        "file": "middle.png",
+        "frame": 20,
+        "sha256": "4e96ab48b92d2894e6b1e0a0e855d754ff2e4ac6caf4743aee94e9dd60572c76"
+      },
+      {
+        "file": "last.png",
+        "frame": 40,
+        "sha256": "94ff7542e5d54df49966babc91a033eca160182a88d4815defaff4bbd408d883"
+      }
+    ]
+  },
+  "pieScreenshot": {
+    "file": "pie-viewport.png",
+    "sha256": "a77975c237aaeda46f5df52cfd503dbff3dda7a3c2eb9eea3983dfa272ca4740",
+    "width": 960,
+    "height": 458,
+    "requestSeconds": 3.547,
+    "ackSeconds": 3.75
+  },
+  "editorCapture": {
+    "runId": "e07d8b9f2b0c47649b77f8d85cab98aa",
+    "file": "editor-viewport.png",
+    "timeline": "editor-timeline.json",
+    "width": 887,
+    "height": 585,
+    "sha256": "dd1d68c0c1fb2014029f58d64b1435c578671b88219f5ade1724655e2b3f5992"
+  },
+  "logAssertions": [
+    {
+      "category": "LogDrawbridge",
+      "contains": "phase=warning"
+    },
+    {
+      "category": "LogDrawbridge",
+      "contains": "phase=lowering"
+    },
+    {
+      "category": "LogDrawbridge",
+      "contains": "phase=open"
+    },
+    {
+      "category": "LogDrawbridge",
+      "contains": "player=crossed"
+    }
+  ],
+  "checkedInputPngs": 41,
+  "sourceFrameFiles": "Original PNGs are retained in the local run. This excerpt includes the central viewport image and the full timestamp/hash index.",
+  "limitations": [
+    "PIE GameViewport, Windows UE 5.9.0. The sample did not run in the standalone game.",
+    "Actual acquisition intervals vary. Log positions use the first native frame begin marker and host request/ack interval."
+  ],
+  "videoDerivation": "Encoded from the original 41 MCP PNGs with measured variable frame times and no B-frame reordering."
+}

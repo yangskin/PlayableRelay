@@ -9,6 +9,6 @@ description: 使用 Unreal Editor Python 查询或修改关卡、Actor 和资产
 
 ## 可执行路线
 
-启用工程已有的 Python Editor Script Plugin 和可用执行入口；先在目标 Editor 的 Python 控制台运行 `import unreal; print(unreal.SystemLibrary.get_engine_version())` 核对上下文。客户端若提供 Editor MCP，先搜索 Python 执行动作并读取其完整 schema、限制和返回格式；仅在明确支持时调用，不将普通系统 Python 当作 Editor 环境。
+通过该工程 UEEditor MCP stdio 通道发现目标动作和完整 schema，确认工程、编辑器身份及引擎版本。只有服务明确提供受约束的 Python 动作时才按其 schema 调用；不将系统 Python 当作 Editor 环境，也不使用控制台或直接启动脚本绕过缺失动作。
 
-例如读取资产：`asset = unreal.EditorAssetLibrary.load_asset('/Game/Materials/M_Example'); print(asset.get_path_name() if asset else 'missing')`。输入应换成已确认的实际资产路径，输出路径或 missing 是查询证据。编辑前读取属性，修改后使用当前版本 API 保存并重新加载核对；API 不存在时先查该版本文档或 Editor Python 控制台的 `help()`。无 Python 插件或执行入口时可使用 Editor UI 完成同一操作并保存复查，仍不可用则说明阻断。
+例如先发现资产读取动作，输入已确认的资产路径，检查返回的对象路径或 missing。编辑前读取属性，修改后经 MCP 保存并重新加载核对；动作或 API 不存在时报告阻断，查阅当前版本文档后安排支持，不以 UI 回退绕过通道。
