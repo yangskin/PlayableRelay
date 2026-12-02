@@ -50,5 +50,35 @@
     "Both captures use the same packaged game revision and default rendering in separate fresh directories.",
     "The gameplay replay passed in both; the earlier image was dark. Cause of the transient dark image is not established.",
     "Visual classification samples fixed 1024x576 deck regions and requires warm pixels at least 20%."
-  ]
+  ],
+  "materialUsageHelper": {
+    "engine": "UE 5.9.0",
+    "scope": "two independent temporary projects",
+    "idempotentExit": 0,
+    "missingExit": 1,
+    "idempotentMaterials": [
+      {
+        "path": "/Game/Bridge/Art/M_DeckWood",
+        "before": true,
+        "after": true,
+        "changed": false
+      },
+      {
+        "path": "/Game/Bridge/Art/M_DeckIron",
+        "before": true,
+        "after": true,
+        "changed": false
+      }
+    ],
+    "missingStatus": "failed",
+    "missingError": "Missing base material: /Game/Bridge/Art/M_DeckIron",
+    "materialSha256Before": {
+      "M_DeckWood.uasset": "c16d51ff90a859685769973148a2c13694afe61d65b92629213245536b5813fe",
+      "M_DeckIron.uasset": "13b591849b46e967fcec75b3863f21c2cb167df3a1a9324bb28749edcd03ad72"
+    },
+    "materialSha256After": {
+      "M_DeckWood.uasset": "c16d51ff90a859685769973148a2c13694afe61d65b92629213245536b5813fe",
+      "M_DeckIron.uasset": "13b591849b46e967fcec75b3863f21c2cb167df3a1a9324bb28749edcd03ad72"
+    }
+  }
 }
