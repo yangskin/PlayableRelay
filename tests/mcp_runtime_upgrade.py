@@ -51,6 +51,14 @@ def main():
                   '[mcp_servers.ue-editor-mcp.env]\nUE_MCP_PROJECT="' + descriptor + '"\n'
                   '[mcp_servers.project-memory-mcp]\nargs=["' + launcher + '"]\n').encode()
         put(root / '.codex/config.toml', config)
+        other = base / 'other-project' / 'Game.uproject'
+        put(other, project.read_bytes())
+        assert not upgrade.same_bound_file(str(other), str(project))
+        assert not upgrade.same_bound_file('Game.uproject', str(project))
+        assert upgrade.same_bound_file(str(project), upgrade.extended(str(project.resolve())))
+        alias = base / 'same-descriptor.uproject'
+        alias.hardlink_to(project)
+        assert upgrade.same_bound_file(str(alias), str(project))
         put(old / 'creator-extra.txt', b'keep extra')
         put(root / 'Content/user.uasset', b'keep asset')
         before = upgrade.execute(str(project), str(candidate), 'plan')

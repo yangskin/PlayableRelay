@@ -119,18 +119,27 @@ def project_lock(root):
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+def same_bound_file(configured, expected):
+    if not isinstance(configured, str) or not os.path.isabs(configured):
+        return False
+    try:
+        # An existing Windows workspace can have a long, short or redirected root path.
+        return os.path.samefile(extended(configured), extended(expected))
+    except OSError:
+        return False
+
+
 def check_binding(root, project, lock):
     config = tomllib.loads(read(root, ['.codex', 'config.toml']).decode('utf-8-sig'))
     servers = config.get('mcp_servers', {})
     editor = servers.get('ue-editor-mcp', {})
     memory = servers.get('project-memory-mcp', {})
-    project = os.path.abspath(project)
-    if os.path.normcase(os.path.abspath(editor.get('env', {}).get('UE_MCP_PROJECT', ''))) != os.path.normcase(project):
+    if not same_bound_file(editor.get('env', {}).get('UE_MCP_PROJECT'), project):
         raise ValueError('project MCP binding is missing or belongs to another project; run managed configuration first')
-    launcher = os.path.normcase(extended(os.path.join(root, '.playablerelay', 'mcp', 'launcher.py')))
+    launcher = checked(root, ['.playablerelay', 'mcp', 'launcher.py'])
     for server in (editor, memory):
         args = server.get('args', [])
-        if not args or os.path.normcase(extended(args[0])) != launcher:
+        if not isinstance(args, list) or not args or not same_bound_file(args[0], launcher):
             raise ValueError('project MCP client configuration is not managed; preserve it and reconcile manually')
     rev = lock['editor']['revision']
     marker = read(root, ['Plugins', 'UEEditorMCP', '.playablerelay-revision']).decode('utf-8-sig').strip()
