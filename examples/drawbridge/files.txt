@@ -41,6 +41,7 @@ Design/Names.md
 Design/ObjectNames.json
 Design/Playtest.md
 Editor/author_bridge.py
+Editor/ensure_skeletal_material_usage.py
 Prototype/game.js
 Prototype/generate-model.cjs
 Prototype/index.html

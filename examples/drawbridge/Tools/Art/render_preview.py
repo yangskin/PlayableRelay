@@ -2,6 +2,7 @@
 import math
 import os
 import sys
+import struct
 import bpy
 from mathutils import Vector
 
@@ -15,6 +16,32 @@ scene.render.resolution_x = 1280
 scene.render.resolution_y = 720
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = 'PNG'
+# Blender writes enabled stamps as PNG metadata even when no visible stamp is drawn.
+scene.render.use_stamp = False
+for setting in scene.render.bl_rna.properties:
+    if setting.identifier.startswith('use_stamp_'):
+        setattr(scene.render, setting.identifier, False)
+
+
+def strip_png_metadata(path):
+    # Preserve critical chunks including every original IDAT byte unchanged.
+    with open(path, 'rb') as source:
+        payload = source.read()
+    assert payload[:8] == b'\x89PNG\r\n\x1a\n'
+    output = bytearray(payload[:8])
+    offset = 8
+    while offset < len(payload):
+        size = struct.unpack('>I', payload[offset:offset + 4])[0]
+        end = offset + 12 + size
+        assert end <= len(payload)
+        kind = payload[offset + 4:offset + 8]
+        if kind not in (b'tEXt', b'zTXt', b'iTXt', b'eXIf'):
+            output.extend(payload[offset:end])
+        offset = end
+    assert offset == len(payload)
+    with open(path, 'wb') as destination:
+        destination.write(output)
+
 world = scene.world or bpy.data.worlds.new('PreviewWorld')
 scene.world = world
 world.use_nodes = True
@@ -42,4 +69,5 @@ for version in (1,2):
     bpy.data.objects['Deck_V2_StoneBrass'].hide_render = version != 2
     scene.render.filepath = os.path.join(root, 'blender-preview-v%d.png' % version)
     bpy.ops.render.render(write_still=True)
+    strip_png_metadata(scene.render.filepath)
     print('BLENDER_PREVIEW ' + scene.render.filepath)

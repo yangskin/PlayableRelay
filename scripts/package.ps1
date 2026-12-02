@@ -6,7 +6,8 @@ function Get-RelayCapabilityMap {
         'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','material','niagara','python','sdd','validation' |
             ForEach-Object { "skills/unreal-$_/SKILL.md" })
         'asset-reimport' = @('skills/unreal-asset-reimport/.gitattributes', 'skills/unreal-asset-reimport/SKILL.md',
-            'skills/unreal-asset-reimport/scripts/snapshot_assets.py')
+            'skills/unreal-asset-reimport/scripts/snapshot_assets.py',
+            'skills/unreal-asset-reimport/scripts/remap_imported_slots.py')
         'offline-tools' = @('offline/check_runtime.py', 'offline/check_editor.py',
             'offline/tool-python.lock.json', 'offline/editor-python.lock.json')
     }

@@ -29,26 +29,45 @@ $null = Invoke-RelayChecked (Join-Path $old 'relay.cmd') @('create','-PrepareOnl
 $cmd = Join-Path $new 'relay.cmd'
 $map = Join-Path $game 'Content/Maps/RelayStart.umap'
 $material = Join-Path $game '.agents/skills/unreal-material/SKILL.md'
-$helper = Join-Path $game '.agents/skills/unreal-asset-reimport/scripts/snapshot_assets.py'
-if (Test-Path -LiteralPath $helper) { throw 'Test requires a previous release without the reimport helper.' }
+$helperRoot = Join-Path $game '.agents/skills/unreal-asset-reimport/scripts'
+$candidateScripts = Join-Path $new 'skills/unreal-asset-reimport/scripts'
+$expected = @{}
+$original = @{}
+foreach ($file in (Get-ChildItem -LiteralPath $candidateScripts -Filter '*.py' -File)) {
+    $expected[$file.Name] = (Get-FileHash -LiteralPath $file.FullName).Hash
+    $target = Join-Path $helperRoot $file.Name
+    if (Test-Path -LiteralPath $target) { $original[$file.Name] = (Get-FileHash -LiteralPath $target).Hash }
+}
+$additions = @($expected.Keys | Where-Object { !$original.ContainsKey($_) })
+if (!$additions.Count) { throw 'Select a previous release that lacks at least one candidate helper.' }
 [IO.File]::AppendAllText($material, "`nUse the existing artist's material slots and painted metal finish.`n")
 $mapHash = (Get-FileHash -LiteralPath $map).Hash
 $materialHash = (Get-FileHash -LiteralPath $material).Hash
 $plan = Invoke-RelayChecked $cmd @('plan-update','-Project',$game,'-Capability','asset-reimport')
-if (!($plan -match 'PLAN add asset-reimport .+snapshot_assets\.py')) { throw 'New capability was not planned.' }
+foreach ($name in $additions) {
+    if (!($plan -match ('PLAN add asset-reimport .+' + [regex]::Escape($name)))) { throw "Missing upgrade plan for $name." }
+}
 $null = Invoke-RelayChecked $cmd @('update','-Project',$game,'-Capability','asset-reimport')
-if ((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash -LiteralPath (Join-Path $new 'skills/unreal-asset-reimport/scripts/snapshot_assets.py')).Hash) {
-    throw 'Installed helper differs from candidate.'
+foreach ($name in $expected.Keys) {
+    if ((Get-FileHash -LiteralPath (Join-Path $helperRoot $name)).Hash -ne $expected[$name]) { throw "Installed helper differs: $name" }
 }
 $null = Invoke-RelayChecked $cmd @('rollback','-Project',$game)
-if (Test-Path -LiteralPath $helper) { throw 'Rollback left the new helper behind.' }
+foreach ($name in $additions) {
+    if (Test-Path -LiteralPath (Join-Path $helperRoot $name)) { throw "Rollback left the new helper behind: $name" }
+}
+foreach ($name in $original.Keys) {
+    if ((Get-FileHash -LiteralPath (Join-Path $helperRoot $name)).Hash -ne $original[$name]) { throw "Rollback changed the existing helper: $name" }
+}
 if ((Get-FileHash -LiteralPath $material).Hash -ne $materialHash -or (Get-FileHash -LiteralPath $map).Hash -ne $mapHash) {
     throw 'Selective update or rollback changed the existing customization or map.'
 }
 $null = Invoke-RelayChecked $cmd @('update','-Project',$game,'-Capability','asset-reimport')
 & git -C $game lfs fsck
-if ($LASTEXITCODE -or !(Test-Path -LiteralPath $helper)) { throw 'Reapply or LFS integrity check failed.' }
-$result = [ordered]@{status='passed';baseArchive=$before;candidateArchive=$after;capability='asset-reimport';customizationSha256=$materialHash;mapSha256=$mapHash;rollback=$true;reapply=$true}
+if ($LASTEXITCODE) { throw 'LFS integrity check failed.' }
+foreach ($name in $expected.Keys) {
+    if ((Get-FileHash -LiteralPath (Join-Path $helperRoot $name)).Hash -ne $expected[$name]) { throw "Reapplied helper differs: $name" }
+}
+$result = [ordered]@{status='passed';baseArchive=$before;candidateArchive=$after;capability='asset-reimport';addedHelpers=$additions;customizationSha256=$materialHash;mapSha256=$mapHash;rollback=$true;reapply=$true}
 $report = Join-Path $EvidenceDirectory 'asset-upgrade.json'
 [IO.File]::WriteAllText($report, ($result | ConvertTo-Json))
 Write-Output "ASSET_UPGRADE_OK report=$report"

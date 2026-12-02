@@ -92,8 +92,11 @@ def check_project_debug_paths(binary, local_roots=()):
                 raise ValueError(f"{binary.name} contains a PDB directory. Rebuild with -PdbAltPath=%_PDB%.")
         # Source filenames can also appear outside a CodeView record (e.g. UE_LOG).
         prefixes = set()
-        for root in (Path.home(), *local_roots):
-            directory = root.resolve().as_posix().rstrip("/") + "/"
+        roots = {directory for root in (Path.home(), *local_roots)
+                 for directory in (root.absolute(), root.resolve())}
+        for root in roots:
+            # TEMP may use an 8.3 name on Windows; the compiler can preserve either spelling.
+            directory = root.as_posix().rstrip("/") + "/"
             for prefix in (directory, directory.replace("/", "\\")):
                 for encoding in ("utf-8", "utf-16le"):
                     prefixes.add(prefix.encode(encoding).lower())

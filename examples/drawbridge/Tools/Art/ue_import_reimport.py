@@ -69,7 +69,13 @@ def make_material(name, color):
     node = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
     node.set_editor_property('constant', unreal.LinearColor(*color, 1.0))
     unreal.MaterialEditingLibrary.connect_material_property(node, '', unreal.MaterialProperty.MP_BASE_COLOR)
-    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    # The same materials may be assigned to the skeletal bridge. Persist the
+    # usage flag before cooking so its skeletal shader permutation is present.
+    usage = unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH
+    unreal.MaterialEditingLibrary.set_base_material_usage(mat, usage, True)
+    if not unreal.MaterialEditingLibrary.has_material_usage(mat, usage):
+        raise RuntimeError('Skeletal mesh material usage was not enabled: ' + name)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat, only_if_is_dirty=False)
     return mat
 
 

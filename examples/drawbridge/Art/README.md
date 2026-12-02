@@ -16,6 +16,8 @@ All shapes, materials and actions here were produced locally; this run uploaded 
 
 ## Local candidate API
 
+The maintainer migration `../Editor/ensure_skeletal_material_usage.py` enables the SkeletalMesh usage flag on the shipped wood and iron base materials. Run it in the selected UE project with `-ExecutePythonScript=<absolute forward-slash script path> -EnablePlugins=PythonScriptPlugin`. It saves only materials whose flag changes. A JSON receipt records before, after, changed, and status under `Saved/PlayableRelay/Reports/material-usage/`, or at `RELAY_MATERIAL_USAGE_REPORT` when set. Failures are recorded and rethrown so the editor exits nonzero. Reopen the project to verify persistence, then recook and inspect the packaged game's warnings and image.
+
 Run `../Tools/Art/New-BridgeCandidate.ps1` with a new `-OutputDirectory` for each candidate. It refuses an existing destination and preserves any partial result for inspection. Three explicit actions are supported:
 
 - `-Action placeholder -BlenderExe <blender.exe>` produces a simple editable box proxy and interchange exports.

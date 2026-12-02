@@ -90,12 +90,12 @@
       "sha256": "22c9642283b943ec23715e477c834b91e6c178457cd23970fe2d28fa1bcbf335"
     },
     "blender-preview-v1.png": {
-      "bytes": 875717,
-      "sha256": "98d9a32ea704bc5a7d2ff6cc20a61a7b19b3a312857cd57ce818c95fa3b3f035"
+      "bytes": 875197,
+      "sha256": "8ed707c323faf17e6214ed04e225e257acd63bb062c0e8e27f1c05278d8cbd73"
     },
     "blender-preview-v2.png": {
-      "bytes": 881379,
-      "sha256": "423bb54fac345662d532fd064ddeea30562ff851f41abe58f8798e348fbeaf36"
+      "bytes": 880859,
+      "sha256": "c5665eeb56b3606e40a8563895c300134868a5a9d56fad0889755e4ec6f93c61"
     }
   }
 }

@@ -4,6 +4,7 @@ import json
 import math
 import os
 import sys
+import struct
 import bpy
 
 root = os.path.abspath(sys.argv[sys.argv.index('--') + 1])
@@ -46,6 +47,15 @@ for name in ('Drawbridge_Source.blend','blender-preview-v1.png','blender-preview
     path = os.path.join(root, name)
     if os.path.isfile(path):
         with open(path, 'rb') as f: payload = f.read()
+        if name.endswith('.png'):
+            assert payload[:8] == b'\x89PNG\r\n\x1a\n'
+            offset = 8
+            while offset < len(payload):
+                size = struct.unpack('>I', payload[offset:offset + 4])[0]
+                kind = payload[offset + 4:offset + 8]
+                assert kind not in (b'tEXt', b'zTXt', b'iTXt', b'eXIf'), 'Preview PNG contains metadata that could expose a source path: ' + name
+                offset += size + 12
+            assert offset == len(payload)
         files[name] = {'bytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest()}
 report = {'status':'passed','blender':bpy.app.version_string,'variants':variants,'angles':angles,'files':files}
 with open(os.path.join(root, 'blender-validation.json'), 'w', encoding='utf-8') as f:

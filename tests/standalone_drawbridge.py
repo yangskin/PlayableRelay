@@ -15,6 +15,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from run_sop import check_delivery
 
 
+def validate_skeletal_material_usage(content):
+    """Reject the packaged-game shader fallback observed for the bridge."""
+    lines = content.splitlines()
+    problems = [line for line in lines if (
+        "LogMaterial:" in line and "SkeletalMesh" in line
+        and ("/Game/Bridge/Art/M_DeckWood" in line or "/Game/Bridge/Art/M_DeckIron" in line)
+        and ("usage flag" in line.lower() or "missing usage" in line.lower())
+    ) or (
+        "LogSkeletalMesh:" in line and "missing usage flag" in line.lower()
+        and "/Game/Bridge/Art/SK_Deck" in line
+    )]
+    if problems:
+        raise RuntimeError(
+            "Packaged bridge materials lack the SkeletalMesh usage flag. "
+            "Enable and save it on M_DeckWood/M_DeckIron, then recook; inspect game.log."
+        )
+
+
 def run(args):
     archive = args.archive.resolve(strict=True)
     target = args.evidence.resolve()
@@ -58,6 +76,7 @@ def run(args):
     result = {"status": "passed", "revision": args.revision, "sha256": digest, "launcher": executable.name,
               "renderer": args.renderer, "exit": exit_code, "elapsedSeconds": round(time.monotonic() - start, 1)}
     if args.replay:
+        validate_skeletal_material_usage(content)
         records = list(replay_dir.glob("*/result.json"))
         if len(records) != 1:
             raise RuntimeError("Expected one result from the packaged game's replay.")

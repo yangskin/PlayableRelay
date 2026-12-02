@@ -53,7 +53,8 @@ def check_release(directory):
         for name in bundle.read(bridge + "files.txt").decode().splitlines():
             assert bridge + name in manifest["files"], name
         for name in ("Art/Drawbridge_Source.blend", "Art/blender-validation.json", "Art/ue-validation.json",
-                     "Design/BridgePlaytest.lisp", "Tools/Art/New-BridgeCandidate.ps1", "Prototype/index.html",
+                     "Design/BridgePlaytest.lisp", "Tools/Art/New-BridgeCandidate.ps1",
+                     "Editor/ensure_skeletal_material_usage.py", "Prototype/index.html",
                      "Content/Bridge/BP_Drawbridge.uasset", "Content/Bridge/Art/AN_Deck.uasset", "tasks.md"):
             assert bridge + name in manifest["files"], name
         for model in ("deck-v1.glb", "deck-v2.glb"):
