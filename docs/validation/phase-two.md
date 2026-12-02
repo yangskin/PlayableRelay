@@ -27,14 +27,15 @@
 | 原生 MP4 可解码且报告零丢帧，实图仍有彩块 | 同时刻比对原生 GameViewport PNG。审阅视频使用连续 PNG 的真实采集时间，逐帧验证时间戳；滚动日志按类别分段取回，缺少预期事件会返回可处理错误。[视频和日志](agent-capture/README.md) |
 | 一次性 MCP 客户端退出后，其启动的编辑器也退出 | 通过已登录用户的 Explorer 桌面打开指定工程，校验进程和工程身份。第一客户端结束后，第二客户端读到同一 PID 及对应工程。构建来源不符时返回 BuildId 不匹配。 |
 | 采集子进程继承 MCP 的标准输入后卡住 | 给非交互后端使用独立的空标准输入，stdout 与 stderr 分别处理，返回结构化收据。旧插件缺少 capture 动作时，客户端能获得错误并保留 UE 进程。 |
+| 长工程路径在 Windows PowerShell 5.1 写忽略规则和安装运行时时失败 | 用 235 字符的工程目录从最终 ZIP 执行两次离线 Configure，逐文件核对运行时清单；本地 Memory MCP 跨进程写读通过。另验证篡改、已有暂存目录和路径越界均返回错误并保住既有文件。 |
 
-dev9 发布清单覆盖 172 个文件，包含本页链接的两组离线视觉样例。部署时按实际交付 ZIP 核对 SHA-256。
+dev9 清单覆盖 172 个文件，包含两组离线视觉样例。早期候选在超长路径下已能安装、读写 Memory，但调用 UE 工作流时仍会遇到运行时文件路径过长。本表是修复工作流路径与冷启动重试后的构建。
 
 | dev9 交付物 | SHA-256 |
 | --- | --- |
-| `PlayableRelay-0.2.0.dev9.zip` | `bff4682899f89e534bf34990ac26432de4a4e6dfa256e1e94745eb2134aa450b` |
-| `playablerelay-init-0.2.0.dev9.zip` | `1b262a23f998aa0f4982573b8c328a4774a5f397cdeda90337a0fdbd28f7270c` |
-| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `0b0dd1fef8d5a0def9af657c2d73737830044680cead601f51fd217de07e8c0b` |
+| `PlayableRelay-0.2.0.dev9.zip` | `4ba562ee8013ae40bfe5b527156d431f079cb03dfe15573e33ab8eecbd68939c` |
+| `playablerelay-init-0.2.0.dev9.zip` | `4faeed93ef4a20abfa5cd0faec30d9987df50d46c25eea1b983eb365e6223a29` |
+| `playablerelay-remote-deploy-0.2.0.dev9.zip` | `6bf262fce4f914c9ff7b61e7077cb5cc2ec6b374be6f55c02cb919ea4620bc16` |
 
 ### dev8 历史基线
 

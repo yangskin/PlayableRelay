@@ -14,6 +14,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ue_mcp_client import call, connect
+from project_mcp_session import extended_path
 
 
 ACTIONS = {
@@ -39,9 +40,9 @@ def save_new(source, output):
 
 async def execute(opts):
     project = Path(opts.project).resolve(strict=True)
-    request = Path(opts.args_file).resolve(strict=True)
+    request = extended_path(opts.args_file).resolve(strict=True)
     run_id = uuid4().hex
-    run = (opts.report_dir or project.parent / 'Saved/PlayableRelay/AssetVisuals').resolve() / run_id
+    run = extended_path(opts.report_dir or project.parent / 'Saved/PlayableRelay/AssetVisuals') / run_id
     run.mkdir(parents=True)
     operation, fields = ACTIONS[opts.action]
     receipt = run / 'receipt.json'

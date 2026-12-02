@@ -1,0 +1,42 @@
+{
+  "discovery": {
+    "client": "Node stdio JSON-RPC",
+    "protocol": "2025-11-25",
+    "tools": 7,
+    "schemas": [
+      "project.capture_gameplay",
+      "project.capture_editor_viewport",
+      "editor.get_project_identity",
+      "editor.import_static_mesh",
+      "editor.set_asset_thumbnail",
+      "editor.export_asset_thumbnail",
+      "capture.editor_frame"
+    ],
+    "scope": "project-bound stdio discovery without a running editor",
+    "status": "passed"
+  },
+  "editor": {
+    "status": "passed",
+    "client": "Node stdio JSON-RPC",
+    "protocol": "2025-11-25",
+    "tools": 7,
+    "schemas": [
+      "project.capture_gameplay",
+      "project.capture_editor_viewport",
+      "editor.get_project_identity",
+      "editor.import_static_mesh",
+      "editor.set_asset_thumbnail",
+      "editor.export_asset_thumbnail",
+      "capture.editor_frame"
+    ],
+    "live": true,
+    "engine": "5.9.0-60738873+++UE5+Release-5.9",
+    "map": "/Game/Maps/RelayStart",
+    "pid": 492844,
+    "width": 887,
+    "height": 585,
+    "imageSha256": "e6cee04ae017685fdcc8afcb2074906843e90bda4b43c0bff48d364543b928e3"
+  },
+  "runtimeCandidateSha256": "6333ff7cbd0392d664acc561b9fa42c371371084000cdffaadb515f278c7f354",
+  "editorPluginRevision": "2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57"
+}

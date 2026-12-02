@@ -28,5 +28,18 @@ $deps = Extended (Join-Path $mcp 'python-packages')
 $launcher = Extended (Join-Path $mcp 'launcher.py')
 $result = & $python (Join-Path $package 'tools/dev_mcp_verify.py') $deps $launcher 'unused' 'unused' $python $project 'containment'
 if ($LASTEXITCODE -or !($result -match '^LONG_PATH_CONTAINMENT_OK')) { throw 'Long-path containment validation failed.' }
+$schemaRequest = Join-Path $base 'schema.json'
+$memoryRequest = Join-Path $base 'memory.json'
+[IO.File]::WriteAllText($memoryRequest, '{"operation":"search_records","query":"PlayableRelayMCPProjectDecision20261202"}')
+foreach ($action in @('project.build', 'project.capture_editor_viewport')) {
+    [IO.File]::WriteAllText($schemaRequest, ('{"action_id":"' + $action + '"}'))
+    $schema = (& (Join-Path $package 'relay.cmd') editor-mcp -Project $project -Name ue_actions_schema -ArgsFile $schemaRequest | Select-Object -Last 1) | ConvertFrom-Json
+    if ($LASTEXITCODE -or !$schema.success -or $schema.id -ne $action) { throw "Long-path CLI schema failed: $action" }
+}
+$memory = (& $python -I (Join-Path $package 'tools/task_memory.py') --project $project --tool memory_read --args-file $memoryRequest | Select-Object -Last 1) | ConvertFrom-Json
+if ($LASTEXITCODE -or !$memory.ok -or !$memory.results.Count) { throw 'Long-path Memory client read failed.' }
+& $python (Join-Path $PSScriptRoot 'dev_mcp_workflow_long.py') $project
+if ($LASTEXITCODE) { throw 'Long-path workflow negative checks failed.' }
+Write-Output 'LONG_PATH_CLI_SCHEMA_AND_MEMORY_OK'
 Write-Output "DEV_MCP_LONG_OK project_length=$($projectDir.Length) $($out | Where-Object { $_ -match '^MEMORY_MCP_DECISION_ROUNDTRIP_OK' })"
 Write-Output "DEV_MCP_LONG_EVIDENCE directory=$base"

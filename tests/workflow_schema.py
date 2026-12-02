@@ -85,6 +85,11 @@ with tempfile.TemporaryDirectory() as temp:
         return types.SimpleNamespace(returncode=0, stdout='ok')
     with patch.dict('os.environ', {'SystemRoot': 'C:/Windows'}), patch.object(workflows.subprocess, 'run', fake_workflow):
         assert server.actions['project.build'].handler({})['success']
+    pending = {'status':'failed','error':'editor_start_pending','pid':4242,'message':'Listener warming','recovery':'Retry on the same project'}
+    result = types.SimpleNamespace(returncode=1,stdout=json.dumps(pending))
+    with patch.dict('os.environ', {'SystemRoot':'C:/Windows'}), patch.object(workflows.subprocess,'run',return_value=result):
+        response = server.actions['project.open_editor'].handler({})
+        assert response['error'] == pending['error'] and response['pid'] == 4242 and response['receipt'] == pending
     (runtime / files[0]).write_text('tampered', encoding='utf-8')
     assert capture.handler({})['error'] == 'project_capture_unavailable'
 print('WORKFLOW_SCHEMA_OK')

@@ -7,15 +7,23 @@ import sys
 import tomllib
 
 
+def extended_path(path):
+    """Use Win32 extended-length paths for project-scoped filesystem I/O."""
+    value = os.path.abspath(os.fspath(path))
+    if os.name == 'nt' and not value.startswith('\\\\?\\'):
+        value = ('\\\\?\\UNC\\' + value[2:]) if value.startswith('\\\\') else ('\\\\?\\' + value)
+    return Path(value)
+
+
 @asynccontextmanager
 async def open_session(project, server_name, *, environment=None, timeout_seconds=120):
     project = Path(project).resolve(strict=True)
     if not project.is_file() or project.suffix.lower() != '.uproject':
         raise ValueError('Expected an existing .uproject descriptor.')
-    deps = project.parent / '.playablerelay/mcp/python-packages'
+    deps = extended_path(project.parent / '.playablerelay/mcp/python-packages')
     if not deps.is_dir():
         raise FileNotFoundError('Project MCP dependencies are missing. Configure the project MCP runtime.')
-    with (project.parent / '.codex/config.toml').open('rb') as stream:
+    with extended_path(project.parent / '.codex/config.toml').open('rb') as stream:
         entry = tomllib.load(stream)['mcp_servers'][server_name]
     for folder in (deps / 'win32/lib', deps / 'win32', deps):
         if str(folder) not in sys.path:

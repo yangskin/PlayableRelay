@@ -13,6 +13,9 @@ from pathlib import Path
 import sys
 import tomllib
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_mcp_session import extended_path
+
 ALLOWED_TOOLS = {'memory_task_sync', 'memory_read', 'memory_write'}
 
 @asynccontextmanager
@@ -22,7 +25,7 @@ async def connect(project):
     if project.suffix.lower() != '.uproject':
         raise ValueError('project must be an existing .uproject')
     project_root = project.parent
-    packages = project_root / '.playablerelay' / 'mcp' / 'python-packages'
+    packages = extended_path(project_root / '.playablerelay' / 'mcp' / 'python-packages')
     if not packages.is_dir():
         raise ValueError('Memory MCP dependencies are missing; configure this project first')
     for entry in reversed([str(packages), str(packages / 'win32'), str(packages / 'win32' / 'lib')]):
@@ -34,7 +37,7 @@ async def connect(project):
     try:
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
-        with (project_root / '.codex' / 'config.toml').open('rb') as file:
+        with extended_path(project_root / '.codex' / 'config.toml').open('rb') as file:
             entry = tomllib.load(file)['mcp_servers']['project-memory-mcp']
         env = dict(os.environ)
         env.update(entry.get('env', {}))
@@ -76,7 +79,7 @@ def main():
     parser.add_argument('--args-file', required=True, type=Path)
     args = parser.parse_args()
     try:
-        with args.args_file.open(encoding='utf-8-sig') as file:
+        with extended_path(args.args_file).open(encoding='utf-8-sig') as file:
             arguments = json.load(file)
         data = asyncio.run(call(args.project, args.tool, arguments))
         print(json.dumps(data, ensure_ascii=False))

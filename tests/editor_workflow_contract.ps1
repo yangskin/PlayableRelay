@@ -17,6 +17,25 @@ try {
     $output = & $exe -NoProfile -File (Join-Path $root 'scripts/editor-workflow.ps1') -Action build -Project $project -RequestPath $request 2>&1
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 1 -or ($output -join ' ') -notmatch 'Unexpected or invalid argument') { throw 'Arguments leaked between workflow schemas.' }
+    $engineDir = Join-Path $directory 'engine fixture'
+    foreach ($folder in 'Engine/Build','Engine/Binaries/Win64') {
+        [void][IO.Directory]::CreateDirectory((Join-Path $engineDir $folder))
+    }
+    [IO.File]::WriteAllText((Join-Path $engineDir 'Engine/Build/Build.version'),'{"MajorVersion":5,"MinorVersion":9,"PatchVersion":0}')
+    [IO.File]::WriteAllText((Join-Path $engineDir 'Engine/Binaries/Win64/UnrealEditor.exe'),'fixture')
+    [IO.File]::WriteAllText($request,(@{EngineRoot=$engineDir} | ConvertTo-Json))
+    $wrapper = Join-Path $directory 'pending-process.ps1'
+    [IO.File]::WriteAllText($wrapper,@'
+param($Workflow,$ProjectFile,$RequestFile)
+function Get-NetTCPConnection {}
+function Get-CimInstance {
+    [pscustomobject]@{Name='UnrealEditor.exe';CommandLine=('UnrealEditor.exe "'+$ProjectFile+'"');ProcessId=4242}
+}
+function New-Object { throw 'A second editor launch was attempted.' }
+& $Workflow -Action open-editor -Project $ProjectFile -RequestPath $RequestFile
+'@)
+    $pending = & $exe -NoProfile -NonInteractive -File $wrapper (Join-Path $root 'scripts/editor-workflow.ps1') $project $request | ConvertFrom-Json
+    if ($pending.error -ne 'editor_start_pending' -or $pending.pid -ne 4242) { throw 'The cold-start retry did not preserve its process.' }
     Write-Output 'EDITOR_WORKFLOW_CONTRACT_OK'
 } finally {
     Remove-Item -LiteralPath $directory -Recurse -Force

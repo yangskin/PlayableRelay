@@ -8,6 +8,13 @@ import subprocess
 from tempfile import NamedTemporaryFile
 
 
+def extended_path(path):
+    value = os.path.abspath(os.fspath(path))
+    if os.name == 'nt' and not value.startswith('\\\\?\\'):
+        value = ('\\\\?\\UNC\\' + value[2:]) if value.startswith('\\\\') else ('\\\\?\\' + value)
+    return Path(value)
+
+
 WORKFLOWS = {
     'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode')),
@@ -63,7 +70,7 @@ def run_capture(project, action, params):
                        and e['category'] in categories and isinstance(e['contains'], str)
                        and 0 < len(e['contains']) <= 256 for e in expected)):
         return {'success': False, 'error': 'invalid_workflow_arguments', 'field': 'logCategories/expectedLogEvents'}
-    root = project.parent / '.playablerelay/runtime'
+    root = extended_path(project.parent / '.playablerelay/runtime')
     try:
         manifest = json.loads((root / 'release-manifest.json').read_text(encoding='utf-8'))
         for rel in ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
@@ -120,7 +127,7 @@ def run_workflow(project, action, params):
     keys = WORKFLOWS[action][1]
     if not isinstance(params, dict) or any(k not in keys or not isinstance(v, str) for k,v in params.items()):
         return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': list(keys)}
-    root = project.parent / '.playablerelay/runtime'
+    root = extended_path(project.parent / '.playablerelay/runtime')
     script = root / 'scripts/editor-workflow.ps1'
     rel = script.relative_to(root).as_posix()
     try:
@@ -142,6 +149,17 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
+        if action == 'open-editor' and proc.stdout.strip():
+            try:
+                receipt = json.loads(proc.stdout.strip().splitlines()[-1])
+            except json.JSONDecodeError:
+                receipt = None
+            if isinstance(receipt, dict):
+                result['receipt'] = receipt
+                if proc.returncode:
+                    for name in ('error', 'message', 'recovery', 'pid'):
+                        if receipt.get(name) is not None:
+                            result[name] = receipt[name]
         return result
     except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         return {'success': False, 'error': 'project_workflow_unavailable', 'action': action, 'message': str(exc),

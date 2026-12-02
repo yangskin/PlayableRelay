@@ -54,3 +54,6 @@ UE 工程操作统一通过该工程的 UEEditor MCP stdio 通道；旧 CLI 仅�
 多个 Agent 同时打包时，由引擎的 UBT 和 AutomationTool 互斥量排列构建顺序。发布工具让 MSVC 在游戏日志宏中嵌入相对源文件名，调试记录中只保留 PDB 文件名。生成 ZIP 前会检查游戏 EXE 是否含当前用户、工程或临时构建目录。失败时保留 `PLAYTEST_BUILD_LOG` 给出的日志，目标 ZIP 只在检查通过后写入。
 
 每次选一个新的 ZIP 文件名。可选 `-ControlsFile "Design/Playtest.md"` 指定该提交内相对工程根的玩家说明，默认使用 `Design/Gameplay.md`。`-Map /Game/Maps/RelayStart` 指定需要烘焙的地图，默认采用工程配置。控制台先给出本次构建日志，成功后返回 ZIP 路径、SHA-256、完整提交和启动文件。接收者解压整个 ZIP 后阅读 `PLAYTEST.md` 并启动游戏。`playtest-manifest.json` 可用于核对每个运行文件。收到试玩反馈后记录对应提交、实际操作、观察与期望，再生成下一版。
+### 接续正在启动的编辑器
+
+`project.open_editor` 成功时返回编辑器 PID 和工程。多个客户端同时打开时，`editor_open_in_progress` 表示另一客户端正在启动。若 UE 进程已存在而监听尚未就绪，`editor_start_pending` 会在能唯一识别进程时返回 PID。稍后对同一工程重试该动作，并用 `editor.get_project_identity` 核对身份。`editor_port_in_use` 表示端口上已有别的工程或进程，`editor_build_id_mismatch` 提示按选定引擎重新编译对应模块。

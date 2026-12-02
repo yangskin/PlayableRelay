@@ -1,8 +1,9 @@
-# End-to-end release test. Leaves the two independent projects and evidence on disk.
+# Maintenance acceptance using fixed fixtures in disposable projects. Leaves evidence on disk.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Archive,
     [string] $EngineRoot = $env:UE_5_9_ROOT,
+    [Parameter(Mandatory)] [string] $InstallerDirectory,
     [string] $OutputDirectory,
     [switch] $ResumeRecovery
 )
@@ -71,22 +72,75 @@ function Record([string] $Name, [scriptblock] $Body) {
         [IO.File]::WriteAllText((Join-Path $work 'acceptance.json'), ($report | ConvertTo-Json -Depth 6))
     }
 }
-function Run-EditorScript([string] $Folder, [string] $Script, [string] $Marker, [string] $Name) {
-    $log = Join-Path $work ($Name + '.log')
-    $project = Join-Path $Folder $descriptor
-    $options = @(('"' + $project + '"'), ('-ExecutePythonScript="' + $Script.Replace('\','/') + '"'),
-        ('-abslog="' + $log + '"'), '-EnablePlugins=PythonScriptPlugin', '-unattended', '-nosplash', '-nullrhi',
-        '-NoAnalytics', '-NoEpicPortal', '-DisableHttp', '-NoLiveCoding')
-    $child = Start-Process -FilePath $engine.CmdEditor -ArgumentList $options -WindowStyle Hidden -PassThru
-    if (!$child.WaitForExit(600000)) { $child.Kill(); throw "UE timed out: $log" }
-    if ($child.ExitCode -ne 0 -or !(Select-String -Quiet -SimpleMatch -LiteralPath $log -Pattern $Marker)) {
-        throw "UE script did not report $Marker (exit $($child.ExitCode)): $log"
+function Install-Fixture([string] $Folder) {
+    $resolved = (Get-Item -LiteralPath $Folder).FullName
+    if ((Split-Path -Parent $resolved) -ne $work -or (Split-Path -Leaf $resolved) -notmatch '^(First Game|Restored Game( [0-9a-f]{8})?)$') { throw 'Fixture project must be a disposable acceptance project.' }
+    $source = Join-Path $resolved 'Source/RelaySeed/Private/SeedPlayTest.cpp'
+    $build = Join-Path $resolved 'Source/RelaySeed/RelaySeed.Build.cs'
+    $text = [IO.File]::ReadAllText($source)
+    $anchor = '    if (!AutomationOpenMap(Map)) { return false; }'
+    if (($text.Split(@($anchor), [StringSplitOptions]::None).Count -ne 2) -or $text.Contains('RelayAcceptanceFixed')) { throw 'Unexpected test source; refuse fixture injection.' }
+    $include = '#include "Misc/AutomationTest.h"'
+    if ($text.Split(@($include), [StringSplitOptions]::None).Count -ne 2) { throw 'Unexpected test include anchor.' }
+    $text = $text.Replace($include, ($include + "`n#include `"IPythonScriptPlugin.h`""))
+    $hook = @'
+    IPythonScriptPlugin* Python = IPythonScriptPlugin::Get();
+    if (!TestTrue(TEXT("Fixed acceptance Python plugin available"), Python != nullptr)) { return false; }
+    if (!TestTrue(TEXT("Fixed acceptance fixture passed"), Python->ExecPythonCommand(TEXT("import unreal; exec(open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()) + '/RelayAcceptanceFixed/hook.py', encoding='utf-8-sig').read())")))) { return false; }
+'@
+    [IO.File]::WriteAllText($source, $text.Replace($anchor, ($hook + "`n" + $anchor)))
+    $buildText = [IO.File]::ReadAllText($build)
+    $buildAnchor = '"UnrealEd", "ImageCore", "RHI"'
+    if ($buildText.Split(@($buildAnchor), [StringSplitOptions]::None).Count -ne 2) { throw 'Unexpected Build.cs anchor.' }
+    [IO.File]::WriteAllText($build, $buildText.Replace($buildAnchor, '"UnrealEd", "ImageCore", "RHI", "PythonScriptPlugin"'))
+    $projectFile = Join-Path $resolved $descriptor
+    $projectJson = Get-Content -Raw -Encoding UTF8 $projectFile | ConvertFrom-Json
+    if (@($projectJson.Plugins | Where-Object Name -eq 'PythonScriptPlugin').Count) { throw 'Existing PythonScriptPlugin declaration requires manual inspection.' }
+    $projectJson.Plugins = @($projectJson.Plugins) + @([pscustomobject]@{Name='PythonScriptPlugin';Enabled=$true;TargetAllowList=@('Editor')})
+    [IO.File]::WriteAllText($projectFile, ($projectJson | ConvertTo-Json -Depth 20))
+    $fixed = Join-Path $resolved 'Saved/RelayAcceptanceFixed'
+    if (Test-Path -LiteralPath $fixed) { throw 'Fixture directory already exists.' }
+    [IO.Directory]::CreateDirectory($fixed) | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'acceptance_editor_hook.py') (Join-Path $fixed 'hook.py')
+    Copy-Item (Join-Path $PSScriptRoot 'editor_fixture.py') (Join-Path $fixed 'editor_fixture.py')
+    Copy-Item (Join-Path $PSScriptRoot 'offline_probe.py') (Join-Path $fixed 'offline_probe.py')
+    Copy-Item (Join-Path $package 'offline/check_editor.py') (Join-Path $fixed 'check_editor.py')
+    Copy-Item (Join-Path $package 'offline/check_runtime.py') (Join-Path $fixed 'check_runtime.py')
+    Copy-Item (Join-Path $package 'offline/editor-python.lock.json') (Join-Path $fixed 'editor-python.lock.json')
+    Copy-Item (Join-Path $package 'tools/verify_map.py') (Join-Path $fixed 'verify_map.py')
+}
+function Run-Fixture([string] $Folder, [ValidateSet('none','offline','map','red','blue','inspect')][string] $Mode, [string] $Name) {
+    $fixed = Join-Path $Folder 'Saved/RelayAcceptanceFixed'
+    $runId = [guid]::NewGuid().ToString('N')
+    [IO.File]::WriteAllText((Join-Path $fixed 'run-id.txt'), $runId)
+    [IO.File]::WriteAllText((Join-Path $fixed 'request.json'), (@{runId=$runId;mode=$Mode} | ConvertTo-Json -Compress))
+    $receipt = Join-Path $fixed 'receipt.json'
+    if (Test-Path -LiteralPath $receipt) { Remove-Item -LiteralPath $receipt }
+    $version = (Get-Content -Raw -LiteralPath (Join-Path $package 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+    $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+    $argsFile = Join-Path $fixed 'mcp-request.json'
+    [IO.File]::WriteAllText($argsFile, (@{EngineRoot=$engine.Root;ReportDir=(Join-Path $work $Name)} | ConvertTo-Json -Compress))
+    & $python -I (Join-Path $package 'tools/ue_mcp_client.py') --project (Join-Path $Folder $descriptor) --workflow test --args-file $argsFile | Out-Host
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $receipt)) { throw "Fixed fixture $Mode failed; inspect $work/$Name" }
+    $result = Get-Content -Raw -Encoding UTF8 $receipt | ConvertFrom-Json
+    if ($result.runId -ne $runId -or $result.mode -ne $Mode -or $result.status -ne 'passed') { throw 'Fixture receipt did not match this invocation.' }
+    if ($Mode -in @('offline','map')) {
+        $logs = @(Get-ChildItem -LiteralPath (Join-Path $work $Name) -Filter automation.log -Recurse -File)
+        $markers = if ($Mode -eq 'offline') { @('PLAYABLERELAY_SOCKET_DENIED_OK probe=check_editor.py','PLAYABLERELAY_OFFLINE_EDITOR_OK') } else { @('PLAYABLERELAY_MAP_OK') }
+        if ($logs.Count -ne 1) { throw 'Expected one automation log for the fixture.' }
+        foreach ($marker in $markers) { if (!(Select-String -Quiet -SimpleMatch -LiteralPath $logs[0].FullName -Pattern $marker)) { throw "Missing fixture evidence $marker" } }
     }
 }
+function Build-Fixture([string] $Folder) {
+    $version = (Get-Content -Raw -LiteralPath (Join-Path $package 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+    $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+    $argsFile = Join-Path $Folder 'Saved/RelayAcceptanceFixed/mcp-request.json'
+    [IO.File]::WriteAllText($argsFile, (@{EngineRoot=$engine.Root} | ConvertTo-Json -Compress))
+    & $python -I (Join-Path $package 'tools/ue_mcp_client.py') --project (Join-Path $Folder $descriptor) --workflow build --args-file $argsFile | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'MCP project.build failed.' }
+}
 function Set-Fixture([string] $Folder, [string] $Mode) {
-    $saved = [IO.Directory]::CreateDirectory((Join-Path $Folder 'Saved'))
-    [IO.File]::WriteAllText((Join-Path $saved.FullName 'relay-acceptance-fixture'), $Mode)
-    Run-EditorScript $Folder (Join-Path $PSScriptRoot 'editor_fixture.py') "RELAY_ACCEPTANCE_EDIT_OK $Mode" ('edit-' + $Mode + '-' + ([IO.Path]::GetFileName($Folder)))
+    Run-Fixture $Folder $Mode ('edit-' + $Mode + '-' + ([IO.Path]::GetFileName($Folder)))
 }
 
 Record 'verify and create first save' {
@@ -105,7 +159,10 @@ $report.engineRoot = $engine.Root
 $ueArgs = @('-EngineRoot',$engine.Root)
 Record 'toolchain and C++ Editor target' {
     Run-Relay (@('doctor','-Project',$game) + $ueArgs)
-    Run-Relay (@('build','-Project',$game) + $ueArgs)
+    & (Join-Path $package 'scripts/dev-mcp.ps1') -Action Configure -Project (Join-Path $game $descriptor) -Offline -InstallerDirectory $InstallerDirectory
+    if ($LASTEXITCODE -ne 0) { throw 'Configure project MCP failed before the Editor build.' }
+    Install-Fixture $game
+    Build-Fixture $game
 }
 Record 'offline Python in tool and editor' {
     $runner = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
@@ -116,16 +173,12 @@ Record 'offline Python in tool and editor' {
         $line = (& $runner -I $driver) -join ' '
         if ($LASTEXITCODE -ne 0 -or $line -notmatch 'PLAYABLERELAY_OFFLINE_TOOL_OK' -or $line -notmatch 'PLAYABLERELAY_SOCKET_DENIED_OK') { throw "Offline tool check failed: $line" }
         $report.toolPython = $line
-        $env:RELAY_TEST_PROBE = Join-Path $package 'offline/check_editor.py'
-        Run-EditorScript $game $driver 'PLAYABLERELAY_SOCKET_DENIED_OK probe=check_editor.py' 'offline-editor'
-        if (!(Select-String -Quiet -SimpleMatch -LiteralPath (Join-Path $work 'offline-editor.log') -Pattern 'PLAYABLERELAY_OFFLINE_EDITOR_OK')) {
-            throw 'Missing editor Python runtime evidence.'
-        }
+        Run-Fixture $game 'offline' 'offline-editor'
     } finally { $env:RELAY_TEST_PROBE = $previousProbe }
-    Run-EditorScript $game (Join-Path $package 'tools/verify_map.py') 'PLAYABLERELAY_MAP_OK' 'default-map'
+    Run-Fixture $game 'map' 'default-map'
 }
 Record 'PIE from the released seed' {
-    Run-Relay (@('test','-Project',$game,'-ReportDir',(Join-Path $work 'first-pie')) + $ueArgs)
+    Run-Fixture $game 'none' 'first-pie'
 }
 Record 'separate material history and hand-tuned placement' {
     $list = Join-Path $work 'save-files.json'
@@ -165,8 +218,11 @@ Record 'recover independent checkout with LFS bodies' {
     $code = 'Source/RelaySeed/Private/RelaySeed.cpp'
     if ((Run-Git $clone @('hash-object','--',$code)) -ne (Run-Git $game @('rev-parse',('HEAD:' + $code)))) { throw 'Recovered module source differs from the saved blob.' }
     Run-Relay @('attach','-Project',$clone)
-    Run-Relay (@('build','-Project',$clone) + $ueArgs)
+    & (Join-Path $package 'scripts/dev-mcp.ps1') -Action Configure -Project (Join-Path $clone $descriptor) -Offline -InstallerDirectory $InstallerDirectory
+    if ($LASTEXITCODE -ne 0) { throw 'Configure restored project MCP failed before the Editor build.' }
+    Install-Fixture $clone
+    Build-Fixture $clone
     Set-Fixture $clone 'inspect'
-    Run-Relay (@('test','-Project',$clone,'-ReportDir',(Join-Path $work 'restored-pie')) + $ueArgs)
+    Run-Fixture $clone 'none' 'restored-pie'
 }
 Write-Output "ACCEPTANCE_OK report=$(Join-Path $work 'acceptance.json')"

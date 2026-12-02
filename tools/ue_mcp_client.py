@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from project_mcp_session import open_session
+from project_mcp_session import open_session, extended_path
 
 
 async def call(session, tool, arguments, *, images=None):
@@ -50,7 +50,7 @@ def main():
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     try:
-        data = json.loads(opts.args_file.read_text(encoding='utf-8-sig') if opts.args_file else opts.arguments_json)
+        data = json.loads(extended_path(opts.args_file).read_text(encoding='utf-8-sig') if opts.args_file else opts.arguments_json)
         if not isinstance(data, dict):
             raise ValueError('Expected a JSON object.')
         if opts.workflow or opts.action:

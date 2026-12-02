@@ -14,6 +14,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ue_mcp_client import call, connect
+from project_mcp_session import extended_path
 
 
 class CaptureError(RuntimeError):
@@ -134,7 +135,7 @@ def verify_video(opts, run, video, samples):
 
 
 def read_sequence(opts):
-    request = json.loads(opts.args_file.read_text(encoding='utf-8-sig')) if opts.args_file else {}
+    request = json.loads(extended_path(opts.args_file).read_text(encoding='utf-8-sig')) if opts.args_file else {}
     require(isinstance(request,dict) and not (request.keys()-{'inputs','logCategories','expectedLogEvents'}),'invalid_request','Expected inputs, logCategories and/or expectedLogEvents.')
     inputs = request.get('inputs',[])
     categories = request.get('logCategories',[])
@@ -357,7 +358,7 @@ def main():
     parser.add_argument('--ffprobe')
     opts=parser.parse_args()
     run_id=uuid4().hex
-    run=(opts.report_dir or opts.project.resolve().parent/'Saved/PlayableRelay/Captures').resolve()/run_id
+    run=extended_path(opts.report_dir or opts.project.resolve().parent/'Saved/PlayableRelay/Captures')/run_id
     record={'schema':1,'provider':'ue-editor-mcp','source':'Epic SceneCaptureToolset','status':'failed',
             'action':opts.action,'runId':run_id,'startedUtc':utc(),'report':str(run/'receipt.json')}
     try:

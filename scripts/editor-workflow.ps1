@@ -7,6 +7,15 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $packageRoot = Split-Path -Parent $PSScriptRoot
+$openLock = $null
+$ownsOpenLock = $false
+$openError = 'editor_open_failed'
+$openPid = $null
+function Get-OpeningProjectEditor([string] $ProjectFile) {
+    $argument = '(?:^|\s)"?' + [Regex]::Escape($ProjectFile) + '"?(?=\s|$)'
+    Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine -match $argument }
+}
 try {
     $request = Get-Content -LiteralPath $RequestPath -Encoding UTF8 -Raw | ConvertFrom-Json
     if (!$request -or $request -isnot [pscustomobject]) { throw 'Expected a JSON object.' }
@@ -30,6 +39,14 @@ try {
     $argsUE=@{Engine=$engine;Project=$descriptor}
     switch ($Action) {
         'open-editor' {
+            # The local bridge listens on one port. Serialize launches until a listener can identify its owner.
+            $openLock = [Threading.Mutex]::new($false,'Local\PlayableRelay-UEEditorMCP-55558-open')
+            try { $ownsOpenLock = $openLock.WaitOne(0) }
+            catch [Threading.AbandonedMutexException] { $ownsOpenLock = $true }
+            if (!$ownsOpenLock) {
+                $openError = 'editor_open_in_progress'
+                throw 'Another client is opening an editor. Retry project.open_editor after the listener is ready.'
+            }
             $mode = if ($params.Mode) { $params.Mode } else { 'window' }
             if ($mode -cnotin @('window','offscreen')) { throw 'Mode must be window or offscreen.' }
             $engineModules = Join-Path $engine.Root 'Engine/Binaries/Win64/UnrealEditor.modules'
@@ -41,6 +58,7 @@ try {
                     if (!(Test-Path -LiteralPath $moduleFile -PathType Leaf)) { continue }
                     $moduleBuildId = (Get-Content -Raw -Encoding UTF8 $moduleFile | ConvertFrom-Json).BuildId
                     if ($engineBuildId -and $moduleBuildId -and $engineBuildId -ne $moduleBuildId) {
+                        $openError = 'editor_build_id_mismatch'
                         throw "Editor module BuildId mismatch. Engine=$engineBuildId module=$moduleBuildId file=$moduleFile. Choose the matching UE installation or rebuild this project and its plugins with the selected engine; inspect Engine/Build/Build.version as well."
                     }
                 }
@@ -52,12 +70,19 @@ try {
                 $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($owners[0])"
                 $quotedDescriptor = '"' + $descriptor + '"'
                 if (!$owner -or $owner.Name -notmatch '^UnrealEditor(-Cmd)?\.exe$' -or !$owner.CommandLine -or $owner.CommandLine.IndexOf($quotedDescriptor,[StringComparison]::OrdinalIgnoreCase) -lt 0) {
+                    $openError = 'editor_port_in_use'
                     throw 'Editor MCP port belongs to another process or project; preserve it and use the correct existing session.'
                 }
                 [ordered]@{status='reused';pid=[int]$owner.ProcessId;project=$descriptor;port=55558} | ConvertTo-Json -Compress
                 break
             }
-            $editorArgs = @('"' + $descriptor + '"','-NoLiveCoding')
+            $starting = @(Get-OpeningProjectEditor $descriptor)
+            if ($starting.Count) {
+                if ($starting.Count -eq 1) { $openPid = [int]$starting[0].ProcessId }
+                $openError = 'editor_start_pending'
+                throw 'This project already has an editor process. Inspect Saved/Logs and retry project.open_editor when its MCP listener is ready.'
+            }
+            $editorArgs = @(('"' + $descriptor + '"'),'-NoLiveCoding')
             if ($mode -eq 'offscreen') { $editorArgs += @('-RenderOffscreen','-unattended','-nosplash','-nosound') }
             if (![Environment]::UserInteractive) { throw 'No interactive Windows desktop is available; open the project in a signed-in desktop session and retry.' }
             $launchTime = [DateTime]::Now
@@ -79,6 +104,7 @@ try {
                     if (!$owner -or $owner.Name -notmatch '^UnrealEditor(-Cmd)?\.exe$' -or !$owner.CommandLine -or
                         $owner.CommandLine.IndexOf($quotedDescriptor,[StringComparison]::OrdinalIgnoreCase) -lt 0 -or
                         $owner.CreationDate -lt $launchTime.AddSeconds(-2)) {
+                        $openError = 'editor_port_in_use'
                         throw 'Editor MCP port was claimed by another process; preserve it and inspect the current session.'
                     }
                     [ordered]@{status='started';pid=[int]$owner.ProcessId;project=$descriptor;port=55558;mode=$mode} | ConvertTo-Json -Compress
@@ -86,7 +112,12 @@ try {
                 }
                 Start-Sleep -Seconds 1
             }
-            if (!$found.Count) { throw "Editor did not open its MCP port within 180 seconds. Inspect the project Saved/Logs directory and confirm the selected engine's Build.version and module BuildId." }
+            if (!$found.Count) {
+                $starting = @(Get-OpeningProjectEditor $descriptor)
+                $openError = 'editor_listener_unavailable'
+                if ($starting.Count -eq 1) { $openError = 'editor_start_pending'; $openPid = [int]$starting[0].ProcessId }
+                throw 'The editor listener was not ready within 180 seconds. Inspect Saved/Logs and retry project.open_editor on the same project.'
+            }
         }
         'build' { if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
         'play' { if ($params.Map) { $argsUE.Map=$params.Map }; Invoke-RelayPlay @argsUE }
@@ -112,6 +143,14 @@ try {
     }
     exit 0
 } catch {
+    if ($Action -eq 'open-editor') {
+        [ordered]@{status='failed';error=$openError;message=$_.Exception.Message;pid=$openPid;
+            recovery='Check the project Saved/Logs and retry the same named action with its matching engine.'} | ConvertTo-Json -Compress
+        exit 1
+    }
     [Console]::Error.WriteLine('ERROR ' + $_.Exception.Message)
     exit 1
+} finally {
+    if ($ownsOpenLock) { $openLock.ReleaseMutex() }
+    if ($openLock) { $openLock.Dispose() }
 }
