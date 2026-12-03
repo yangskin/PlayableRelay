@@ -4,7 +4,7 @@ Run the external initialization Skill or unpacked release on the Windows host. K
 
 | Action | What to expect |
 | --- | --- |
-| `plan-remove-environment -Scope Project -ProjectDirectory DIR` | Compare the project runtime with the trusted release manifest and inventory registered MCP dependencies. The report lists eligible paths, retained changes and byte totals. |
+| `plan-remove-environment -Scope Project -ProjectDirectory DIR` | Compare the project runtime with the trusted release manifest and inventory registered MCP dependencies. In a registered project with a matching Unreal Header Tool manifest, identify ignored Win64 object files, precompiled headers and module debug symbols. Report eligible paths, retained changes and byte totals. |
 | `plan-remove-environment -Scope UserTools` | Inspect this Windows user's managed tools. Other local projects may need to provision these tools again. |
 | `remove-environment` | Pass the same scope and directory and the reviewed `-PlanSha256`. Check `deletedBytes`, retained files and errors. Replan after changes or an interrupted cleanup. |
 | `plan-remove-build-tools` | Identify the dedicated Build Tools instance created by a fresh online Relay installation, matching its recorded instance ID, version, location and exported Microsoft configuration. Existing or modified installations remain under their owner's control. |

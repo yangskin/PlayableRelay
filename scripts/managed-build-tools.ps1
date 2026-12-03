@@ -48,6 +48,19 @@ function Save-RelayDedicatedBuildTools {
         installationVersion=$instance.installationVersion;selectionSha256=(Get-RelayBuildToolsSelection $instance)}
     Write-RelayJson (Get-RelayBuildToolsReceiptPath) $receipt
 }
+function Set-RelayPendingBuildTools {
+    $pending=(Get-RelayBuildToolsReceiptPath)+'.pending'
+    Write-RelayJson $pending @{schema=1;path=(Get-RelayDedicatedBuildToolsPath);product='Microsoft.VisualStudio.Product.BuildTools';requiresRestart=$true}
+}
+function Complete-RelayPendingBuildTools {
+    $pending=(Get-RelayBuildToolsReceiptPath)+'.pending'
+    if (![IO.File]::Exists($pending)) { return }
+    $request=[IO.File]::ReadAllText($pending) | ConvertFrom-Json
+    if ($request.schema -ne 1 -or $request.path -ine (Get-RelayDedicatedBuildToolsPath) -or
+        $request.product -cne 'Microsoft.VisualStudio.Product.BuildTools' -or ![IO.Directory]::Exists($request.path)) { return }
+    try { Save-RelayDedicatedBuildTools; [IO.File]::Delete($pending) }
+    catch { Write-Output "TOOLCHAIN_OWNERSHIP_UNVERIFIED automaticRemoval=unavailable detail=$($_.Exception.Message)" }
+}
 function Get-RelayBuildToolsRemovalPlan {
     $path=Get-RelayDedicatedBuildToolsPath
     $receiptPath=Get-RelayBuildToolsReceiptPath

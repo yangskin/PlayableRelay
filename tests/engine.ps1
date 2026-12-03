@@ -1,6 +1,7 @@
 # Exercise engine selection without a launcher, registry changes or system installs.
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/engine.ps1')
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/package.ps1')
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('PlayableRelay-engine-' + [guid]::NewGuid().ToString('N'))
 $engineRoot = Join-Path $scratch 'Test Engine'
@@ -87,9 +88,11 @@ try {
         if ($reason -notlike 'download interrupted*Log:*' -or $calls.Count -ne 1) { throw 'Unexpected interrupted setup handling.' }
         $simulate.Interrupt = $false
         $rows = @(Install-RelayToolchain -Engine $null)
+        $ownedPath=[IO.Path]::Combine($env:ProgramFiles,'PlayableRelay','BuildTools')
+        $expectedPath=if (Test-Path -LiteralPath $ownedPath) { '' } else { ' --installPath "'+$ownedPath+'"' }
         if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls.Count -ne 3 -or
             $calls[0] -ne $fake.Profile.BuildTools2022Installer -or $calls[2].Verb -ne 'RunAs' -or
-            $calls[2].Args -ne "--wait --quiet --norestart --add $($fake.Profile.CompilerComponent) --add $($fake.Profile.SdkComponent)") {
+            $calls[2].Args -ne "--wait$expectedPath --quiet --norestart --add $($fake.Profile.CompilerComponent) --add $($fake.Profile.SdkComponent)") {
             throw 'Retry did not select the expected components and restart status.'
         }
         $fake.Instances = @([pscustomobject]@{installationVersion='18.1';installationPath='C:\Licensed VS';productId='Microsoft.VisualStudio.Product.Professional'})

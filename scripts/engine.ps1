@@ -213,7 +213,10 @@ function Install-RelayToolchain {
     param($Engine, [string] $Project, [switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory)
     . (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
     $state = Get-RelayToolchain $Engine
-    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) { Write-Output 'TOOLCHAIN_REUSED'; return }
+    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) {
+        if (!$PlanOnly) { Complete-RelayPendingBuildTools }
+        Write-Output 'TOOLCHAIN_REUSED'; return
+    }
     $instances = @($state.Instances | Sort-Object { [version]$_.installationVersion } -Descending)
     $instance = $instances | Select-Object -First 1
     $layoutIssue = $null
@@ -321,7 +324,10 @@ function Install-RelayToolchain {
             Add-Content -LiteralPath $log -Encoding UTF8
         $process = Start-Process @launch
         "finishedUtc=$([datetime]::UtcNow.ToString('o')) exitCode=$($process.ExitCode)" | Add-Content -LiteralPath $log -Encoding UTF8
-        if ($process.ExitCode -in @(3010,1641)) { Write-Output 'RESTART_REQUIRED After reboot, rerun the original setup command.'; return }
+        if ($process.ExitCode -in @(3010,1641)) {
+            if ($recordDedicated) { Set-RelayPendingBuildTools }
+            Write-Output 'RESTART_REQUIRED After reboot, rerun the original setup command.'; return
+        }
         if ($process.ExitCode -in @(1001,1003,1618,8006)) { throw "Microsoft Installer is busy or Visual Studio is open (exit $($process.ExitCode)). Close it when your work is saved and rerun setup." }
         if ($process.ExitCode -in @(5007,8010)) { throw "Microsoft Installer rejected the system requirements (exit $($process.ExitCode)). Check the OS, servicing updates and Microsoft installer log for the selected edition." }
         if ($process.ExitCode -ne 0) { throw "Visual Studio Installer exited $($process.ExitCode). Review the installer log and rerun install-toolchain." }

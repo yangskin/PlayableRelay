@@ -84,6 +84,25 @@ try {
     $plan3=Invoke-Removal @('-Action','plan-remove-environment','-ProjectDirectory',$project)
     $apply3=Invoke-Removal @('-Action','remove-environment','-ProjectDirectory',$project,'-PlanSha256',$plan3.data.planSha256)
     if ($apply3.code -ne 0 -or (Test-Path -LiteralPath (Join-Path $source 'clean.txt')) -or !(Test-Path -LiteralPath (Join-Path $source 'changed.txt')) -or !(Test-Path -LiteralPath (Join-Path $source '.relay-removal-ownership.json'))) { throw 'Changed managed file or ownership record was not preserved.' }
+    $compiled=Join-Path $test 'compiled'
+    $bound=Join-Path $compiled 'Source/RelaySeed'
+    $uht=Join-Path $compiled 'Intermediate/Build/Win64/RelaySeedEditor'
+    $products=Join-Path $compiled 'Intermediate/Build/Win64/x64/RelaySeedEditor/Development/UnrealEd'
+    foreach ($dir in @($bound,$uht,$products,(Join-Path $compiled '.playablerelay'))) { [void][IO.Directory]::CreateDirectory($dir) }
+    [IO.File]::WriteAllText((Join-Path $compiled 'RelaySeed.uproject'),'{}')
+    [IO.File]::WriteAllText((Join-Path $compiled '.playablerelay/project.json'),(@{schema=1;id=[guid]::NewGuid().ToString('N')}|ConvertTo-Json))
+    [IO.File]::WriteAllText((Join-Path $uht 'RelaySeedEditor.uhtmanifest'),(@{TargetName='RelaySeedEditor';Modules=@(@{Name='RelaySeed';BaseDirectory=$bound})}|ConvertTo-Json -Depth 4))
+    [IO.File]::WriteAllText((Join-Path $compiled '.gitignore'),"Intermediate/")
+    foreach ($name in 'generated.pch','tracked.obj','note.txt') { [IO.File]::WriteAllText((Join-Path $products $name),'fixture') }
+    & git -C $compiled init --quiet
+    if ($LASTEXITCODE) { throw 'Failed to initialize compiler fixture repository.' }
+    & git -C $compiled add -f -- 'Intermediate/Build/Win64/x64/RelaySeedEditor/Development/UnrealEd/tracked.obj'
+    if ($LASTEXITCODE) { throw 'Failed to mark the tracked fixture.' }
+    $compiledPlan=Invoke-Removal @('-Action','plan-remove-environment','-ProjectDirectory',$compiled)
+    if ($compiledPlan.data.plannedBytes -ne 7 -or $compiledPlan.data.candidates[0].kind -ne 'ignored_compiler_output') { throw 'Compiler plan did not identify only the ignored precompiled header.' }
+    $compiledResult=Invoke-Removal @('-Action','remove-environment','-ProjectDirectory',$compiled,'-PlanSha256',$compiledPlan.data.planSha256)
+    if ($compiledResult.data.deletedBytes -ne 7 -or (Test-Path (Join-Path $products 'generated.pch'))) { throw 'Ignored precompiled header was not removed.' }
+    foreach ($name in 'tracked.obj','note.txt') { if (!(Test-Path (Join-Path $products $name))) { throw "Lost preserved file $name." } }
     Write-Output 'REMOVE_ENVIRONMENT_OK'
 } finally {
     $env:LOCALAPPDATA = $oldLocal

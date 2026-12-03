@@ -78,10 +78,11 @@ function Remove-EmptyTree([string]$Directory) {
     Assert-NoLinks $Directory
     if (!@($info.EnumerateFileSystemInfos()).Count) { $info.Delete($false) }
 }
-function Add-Candidate([string]$Path, [string]$Kind, [hashtable]$Expected, [bool]$Partial = $false) {
+function Add-Candidate([string]$Path, [string]$Kind, [hashtable]$Expected, [bool]$Partial = $false, $Inventory) {
     if (![IO.Directory]::Exists((Get-RemovalIOPath $Path))) { return }
     $path = [IO.Path]::GetFullPath($Path).TrimEnd('\')
-    $tree = @(Get-Tree $path)
+    $tree = if ($null -eq $Inventory) { @(Get-Tree $path) } else { $Inventory }
+    $tree = @($tree)
     if (!$Partial -and $tree.Count -ne $Expected.Count) { $script:retained.Add([ordered]@{path=$path;reason='unverified_extra_or_missing_files'}); return }
     $selected = New-Object System.Collections.Generic.List[object]
     $mismatch = $false
@@ -141,6 +142,49 @@ function Add-RecordedCandidate([string]$Path) {
     $expected['.relay-removal-ownership.json'] = (Get-FileHash -LiteralPath $markerIO -Algorithm SHA256).Hash
     Add-Candidate $Path 'recorded_cache' $expected $true
 }
+function Add-CompilerCache([string]$ProjectRoot) {
+    $registration=Join-Path $ProjectRoot '.playablerelay/project.json'
+    $source=Join-Path $ProjectRoot 'Source/RelaySeed'
+    $manifest=Join-Path $ProjectRoot 'Intermediate/Build/Win64/RelaySeedEditor/RelaySeedEditor.uhtmanifest'
+    foreach ($file in @($registration,$manifest,(Join-Path $ProjectRoot 'RelaySeed.uproject'))) {
+        if (![IO.File]::Exists((Get-RemovalIOPath $file))) { return }
+        Assert-NoLinks $file
+    }
+    $state=[IO.File]::ReadAllText((Get-RemovalIOPath $registration)) | ConvertFrom-Json
+    $build=[IO.File]::ReadAllText((Get-RemovalIOPath $manifest)) | ConvertFrom-Json
+    if ($state.id -notmatch '^[0-9a-f]{32}$' -or $state.schema -ne 1 -or $build.TargetName -ne 'RelaySeedEditor' -or
+        !@($build.Modules | Where-Object { $_.Name -eq 'RelaySeed' -and $_.BaseDirectory -ieq $source }).Count) { return }
+    $git=Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (!$git) {
+        $script:retained.Add([ordered]@{path=(Join-Path $ProjectRoot 'Intermediate/Build');reason='git_required_to_identify_ignored_build_outputs'})
+        return
+    }
+    $toplevel=(& $git.Source -C $ProjectRoot rev-parse --show-toplevel)
+    if ($LASTEXITCODE -or [IO.Path]::GetFullPath($toplevel) -ine $ProjectRoot) { return }
+    foreach ($relative in 'Intermediate/Build/Win64','Plugins/UEEditorMCP/Intermediate/Build/Win64','Binaries/Win64','Plugins/UEEditorMCP/Binaries/Win64') {
+        $dir=Join-Path $ProjectRoot $relative
+        if (![IO.Directory]::Exists((Get-RemovalIOPath $dir))) { continue }
+        $ignored=@(& $git.Source -c core.quotePath=false -C $ProjectRoot ls-files --others --ignored --exclude-standard -- $relative)
+        if ($LASTEXITCODE) { throw 'Could not establish Git ownership of compiler outputs.' }
+        $approved=@{}
+        foreach ($name in $ignored) {
+            if (!$name.StartsWith($relative+'/')) { continue }
+            $leaf=$name.Substring($relative.Length+1)
+            if ($relative -like '*Intermediate/*') {
+                if ($leaf -notmatch '(?i)^(?:x64/)?(?:RelaySeedEditor|UnrealEditor)/(?:Development|DebugGame|Debug|Shipping)/.+\.(?:pch|obj|pdb|lib|exp|ilk)$') { continue }
+            } elseif ($leaf -notin 'UnrealEditor-RelaySeed.pdb','UnrealEditor-UEEditorMCP.pdb') { continue }
+            $approved[$leaf]=$true
+        }
+        if (!$approved.Count) { continue }
+        $tree=@(Get-Tree $dir)
+        $expected=@{}
+        foreach ($entry in $tree) {
+            $key=$entry.relative.Replace('\','/')
+            if ($approved.ContainsKey($key)) { $expected[$key]=$entry.sha256 }
+        }
+        Add-Candidate $dir 'ignored_compiler_output' $expected $true $tree
+    }
+}
 function Get-Plan {
     if ($Scope -eq 'UserTools' -and $ProjectDirectory) { throw 'UserTools is a per-user scope. Omit -ProjectDirectory or plan the project separately.' }
     if ($ReferenceManifestSha256 -and !$ReferenceDirectory) { throw 'Supply the directory containing the verified reference manifest.' }
@@ -151,6 +195,11 @@ function Get-Plan {
         $project = [IO.Path]::GetFullPath($ProjectDirectory).TrimEnd('\')
         if (![IO.Directory]::Exists((Get-RemovalIOPath $project))) { throw "Project directory does not exist: $project" }
         Assert-NoLinks $project
+        $openEditors=@(Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe'" | Where-Object {
+            $_.CommandLine -and $_.CommandLine.Replace('/','\').IndexOf(($project+'\'),[StringComparison]::OrdinalIgnoreCase) -ge 0
+        })
+        if ($openEditors.Count) { throw 'project_editor_active: save your work and close the bound editor through the project MCP, then replan.' }
+        Add-CompilerCache $project
         $runtime = Join-Path $project '.playablerelay\runtime'
         $referenceRoot = $root
         if ($ReferenceDirectory) {
