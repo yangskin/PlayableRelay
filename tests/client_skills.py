@@ -107,7 +107,11 @@ def check_clients(archives, work, claude, codex):
     request.write_text('{"schema":1,"action":"plan-project"}', encoding="utf-8")
     for arguments in (["-Action", "plan-project"], ["-RequestFile", request]):
         planned = json.loads(run([*args, *arguments], env=environment))
-        assert planned["status"] == "planned" and Path(planned["projectDirectory"]) == project
+        assert planned["status"] == "planned", planned
+        returned_path = Path(planned["projectDirectory"])
+        # A fresh project does not exist yet. Windows may expand an 8.3 TEMP
+        # alias in its receipt; check the real parent and the new leaf name.
+        assert returned_path.parent.samefile(project.parent) and returned_path.name == project.name, (returned_path, project)
         assert planned["nextAction"] == "provision-project" and not project.exists()
     asset = entry.parents[1] / "assets" / pin["archive"]
     with asset.open("ab") as file:
