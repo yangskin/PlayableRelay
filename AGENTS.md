@@ -2,6 +2,8 @@
 
 For the staged creator workflow, read the [development plan](docs/development-plan.md) and [dev14 acceptance record](docs/validation/dev14-onboarding.md). Use inexpensive models for conversation and deterministic scripts for installation, removal and verification.
 
+For WorkBuddy, Claude, Codex and ChatGPT, build the [client imports](clients/README.md) from the exact released init ZIP. Run `tests/client_skills.py` against the resulting archives. Record native skill discovery, Windows execution and hosted UI acceptance separately.
+
 For an operations-only follow-up to a published initialization release, run `uv run --locked python tools/package_remote_skill.py --field-revision N` at the follow-up commit. Check the embedded initialization ZIP against the published SHA-256 and publish the distinctly named field ZIP and its checksum together.
 
 The development, project creation and engine acceptance baseline is UE 5.9. First read [README](README.md) and the [phase-one acceptance record](docs/phase-one.md). Work as a general repository agent: inspect existing implementation, project API, tests and CI, continue the requested development, and report actual evidence and gaps. Use independent projects and SDD spaces for tests.

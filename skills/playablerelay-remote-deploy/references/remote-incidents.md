@@ -91,6 +91,10 @@ The original WorkBuddy conversation subsequently resumed. Its first provision st
 
 During follow-up diagnosis a GitHub Actions artifact link returned HTTP 403 on the remote machine. The operator then received the diagnostic script through the authorized test conversation, verified its SHA-256 against the candidate, and ran Windows PowerShell 5.1 on the original files. The failed provision returned `mcp-dependency-publish-access-denied`; the successful verify returned `no-incident`. Both classifier processes exited 0. The transport error did not rerun deployment or change the client session.
 
+## Native WorkBuddy skill import, 2026-12-03
+
+WorkBuddy 5.11.3 accepted a one-folder ZIP, scanned it and displayed a safe verdict. Its install step subsequently reported an existing `playablerelay-start`. The operator preserved the installed files. Readback showed the skill enabled and all five files matched the earlier 1.0.0 candidate. The duplicate-name message alone gave no evidence of an update. Record the outer ZIP digest and compare the installed manifest, scripts and runtime before testing a replacement.
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.

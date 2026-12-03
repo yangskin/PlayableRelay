@@ -17,7 +17,7 @@ try {
     $parent = Split-Path $dest -Parent
     if (-not $parent -or $dest -eq $parent) { $code = 'INVALID_ARGUMENT'; throw 'Destination must be a dedicated directory.' }
     [IO.Directory]::CreateDirectory($parent) | Out-Null
-    $stage = Join-Path $parent ('.relay-bootstrap-' + [guid]::NewGuid().ToString('N'))
+    $stage = Join-Path $parent ('.pr-' + [guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     $zip = Join-Path $stage 'init.zip'
     if ($Archive) { Copy-Item -LiteralPath $Archive -Destination $zip }
@@ -77,21 +77,23 @@ try {
     if ($actual -ne $release.sha256.ToLowerInvariant()) { throw 'Archive SHA-256 does not match the pinned digest.' }
     $code = 'INVALID_ARCHIVE'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $unpacked = Join-Path $stage 'unpacked'
+    $unpacked = Join-Path $stage 's'
     [IO.Directory]::CreateDirectory($unpacked) | Out-Null
     $z = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
         foreach ($entry in $z.Entries) {
             $name = $entry.FullName
             if ($name -notmatch '^playablerelay-init/' -or $name -match '(^|/)\.\.?(/|$)|\\|:') { throw 'Unexpected archive member path.' }
-            $target = [IO.Path]::GetFullPath((Join-Path $unpacked $name))
+            $relative = $name.Substring('playablerelay-init/'.Length)
+            if (!$relative) { continue }
+            $target = [IO.Path]::GetFullPath((Join-Path $unpacked $relative))
             if (-not $target.StartsWith($unpacked + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Archive member escapes staging directory.' }
             if ($name.EndsWith('/')) { [IO.Directory]::CreateDirectory($target) | Out-Null; continue }
             [IO.Directory]::CreateDirectory((Split-Path $target -Parent)) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $false)
         }
     } finally { $z.Dispose() }
-    $source = Join-Path $unpacked 'playablerelay-init'
+    $source = $unpacked
     if (-not (Test-Path -LiteralPath (Join-Path $source 'SKILL.md') -PathType Leaf)) { throw 'Archive lacks init SKILL.md.' }
     $code = 'DESTINATION_CONFLICT'
     $status = 'installed'
@@ -118,7 +120,7 @@ try {
     if ($stage -and [IO.Directory]::Exists($stage)) {
         $absoluteStage=[IO.Path]::GetFullPath($stage)
         if ([IO.Path]::GetDirectoryName($absoluteStage) -ieq $parent -and
-            [IO.Path]::GetFileName($absoluteStage) -match '^\.relay-bootstrap-[a-f0-9]{32}$' -and
+            [IO.Path]::GetFileName($absoluteStage) -match '^\.pr-[a-f0-9]{32}$' -and
             !([IO.File]::GetAttributes($absoluteStage) -band [IO.FileAttributes]::ReparsePoint)) {
             Remove-Item -LiteralPath $absoluteStage -Recurse -Force
         }

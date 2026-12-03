@@ -1,0 +1,47 @@
+# Install PlayableRelay in an agent client
+
+Client release **1.0.1** bundles the Windows initialization release **0.2.0.dev14**. The creator installs one skill, opens a new conversation and chooses an empty Windows project directory and a place for design documents. A first prompt can be *I am new to Unreal. Help me plan the development environment for this workspace. Keep the design documents in Design/SDD.*
+
+| Client | File in `dist/clients/` | Install |
+| --- | --- | --- |
+| WorkBuddy | `playablerelay-workbuddy-1.0.1.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
+| Claude | `playablerelay-claude-skill-1.0.1.zip` | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
+| Codex and Claude Code | `playablerelay-client-catalog-1.0.1.zip` | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
+| ChatGPT | `playablerelay-chatgpt-plugin-1.0.1.zip` | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
+
+For a local Codex or Claude Code user, the agent can run the appropriate pair.
+
+```powershell
+codex plugin marketplace add "C:\AgentTools\PlayableRelayCatalog"
+codex plugin add playablerelay@playablerelay-clients
+```
+
+```powershell
+claude plugin marketplace add "C:\AgentTools\PlayableRelayCatalog"
+claude plugin install playablerelay@playablerelay-clients
+```
+
+On a Windows-capable client, the installed skill runs one named operation at a time. A chat-only session sends a small JSON request to a Windows agent authorized by the creator and waits for that machine's receipt. The Windows agent binds the project and SDD paths locally. Remote execution requires an available executor and a way to return the receipt.
+
+1. **Plan** the environment. A `planned` receipt lists the work and leaves the project directory untouched.
+2. **Prepare and verify** the environment. The local runtime provisions missing non-engine tools. If UE is missing, guide the creator through their authorized UE 5.9 installation. A successful `verify-project` receipt returns `ready`. Each invocation starts from the pinned ZIP so files generated during compilation or Python imports cannot affect the following invocation.
+3. **Approve the design and begin implementation.** The creator reviews at least one page, confirms its exact revision and separately instructs the agent to start. The deployed project supplies the Memory and UEEditor MCP configuration. The game runs on the creator's machine and the player controls the play session.
+
+## Prepare the WorkBuddy marketplace submission
+
+Use the WorkBuddy ZIP from the table. Its single skill folder contains English instructions, a Chinese and English listing name, descriptions and example prompts, the version and the publisher label `PlayableRelay`. Match that label to the publishing identity registered in the WorkBuddy Open Platform. Personal import and publisher submission are separate operations. Submit from the publisher account and keep the platform review receipt with that version's checksum. For an existing local installation, inspect the installed version before retrying a duplicate-name import. Preserve the previous skill until ownership is established.
+
+[WorkBuddy publisher specification](https://open.workbuddy.cn/docs/skill) · [WorkBuddy onboarding](https://open.workbuddy.cn/docs/onboarding) · [Claude custom skills](https://support.claude.com/en/articles/12512180-use-skills-in-claude) · [ChatGPT plugin controls](https://learn.chatgpt.com/docs/enterprise/apps-and-connectors) · [OpenAI plugin packages](https://developers.openai.com/plugins/deploy/submission)
+
+## Build and verify
+
+The packaging input is the exact init ZIP from the [private dev14 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev14). An authorized maintainer places it in `dist/skills/` or supplies `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP, so users can plan without GitHub credentials, Git, Python or uv. Provisioning uses the normal dependency sources and Windows permissions.
+
+```powershell
+uv run --locked python tools/package_client_skills.py
+uv run --locked python tests/client_skills.py --codex codex --claude claude
+```
+
+The CLI flags are optional. Supply actual executable paths when the tools are installed outside PATH. The test uses temporary client profiles and a fresh independent workspace.
+
+[Client acceptance record](../docs/validation/native-clients.md)
