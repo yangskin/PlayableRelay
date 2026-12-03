@@ -34,6 +34,8 @@ The local 5.9 source checkout at `32e0d4024481` declares Epic's experimental `Mo
 
 The UE 5.9 UBT implementation of `GenerateClangDatabase` filters translation units and emits the working directory and compiler arguments. The project generates fresh databases from the installed build. Each definition request returns the executable version and an existing source location. The stable project index also supports an IDE's own clangd client. [clangd project configuration](https://clangd.llvm.org/config) · [clangd installation](https://clangd.llvm.org/installation)
 
+The baseline Windows installer selects MSVC, the Windows SDK and the .NET Framework SDK. clangd availability is checked when semantic navigation is used. Lookup searches PATH, a standard LLVM installation and Visual Studio installations reported by vswhere. This host already had LLVM and Visual Studio Clang tools. A clean-machine unattended LLVM installation and a persistent cross-project index have separate deployment requirements.
+
 ## Windows acceptance on December 4, 2026
 
 The installed engine was UE 5.9.0 CL 60738873. The editor plugin revision was `2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57` and the Memory server revision was `46e1a084f1099b9f7c713bf67c610971efd58be0`. The neutral initialization ZIP was `0.2.0.dev15`, SHA-256 `bf56ee50386d3294971fb6c3ff3d3fd390e933c5be99ae762db43966caa458db`. Independent builds reproduced this digest.
