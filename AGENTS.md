@@ -1,5 +1,7 @@
 # PlayableRelay development guide
 
+For the staged creator workflow, read the [development plan](docs/development-plan.md) and [dev14 acceptance record](docs/validation/dev14-onboarding.md). Use inexpensive models for conversation and deterministic scripts for installation, removal and verification.
+
 The development, project creation and engine acceptance baseline is UE 5.9. First read [README](README.md) and the [phase-one acceptance record](docs/phase-one.md). Work as a general repository agent: inspect existing implementation, project API, tests and CI, continue the requested development, and report actual evidence and gaps. Use independent projects and SDD spaces for tests.
 
 All UE project operations must discover schema and call named actions through the project's configured UEEditor MCP stdio channel. Legacy CLI commands are client aliases for that channel. Report missing or unavailable actions; do not bypass them by launching the editor or running scripts. Git, offline environment and Memory retain their own entry points. Judge migrating capabilities by actual MCP integration results.
