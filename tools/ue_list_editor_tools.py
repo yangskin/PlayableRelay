@@ -28,6 +28,20 @@ def request(url, method, params=None, ident=None, session=None):
         return (json.loads(raw) if raw.strip() else {}, response.headers.get("Mcp-Session-Id"))
 
 
+def read_catalog_tool(url, session, name, arguments, ident, deadline, retries):
+    """An editor slow task temporarily blocks both list_toolsets and describe_toolsets."""
+    while True:
+        reply, _ = request(url, "tools/call", {"name": name, "arguments": arguments}, ident, session)
+        result = reply.get("result", {})
+        messages = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
+        if not result.get("isError") or not any("slow task" in msg.lower() for msg in messages):
+            return reply
+        if time.monotonic() >= deadline:
+            return reply
+        retries[name] = retries.get(name, 0) + 1
+        time.sleep(2)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True)
@@ -50,7 +64,7 @@ def main():
     url = f"http://127.0.0.1:{port}/mcp"
     result = {
         "status": "failed", "project": str(project), "engineRoot": str(engine),
-        "editor": str(editor), "url": url, "editorLog": str(log), "tools": [],
+        "editor": str(editor), "url": url, "editorLog": str(log), "tools": [], "slowTaskRetries": {},
     }
     process = None
     try:
@@ -109,15 +123,9 @@ def main():
             result["toolCount"] = len(result["tools"])
             names = {item["name"] for item in result["tools"]}
             if "list_toolsets" in names:
-                while True:
-                    catalog, _ = request(url, "tools/call", {"name": "list_toolsets", "arguments": {}}, 3, session)
-                    result["toolsetsResponse"] = catalog
-                    if not catalog.get("result", {}).get("isError"):
-                        break
-                    if "slow task" not in str(catalog) or time.monotonic() > deadline:
-                        raise RuntimeError("list_toolsets failed; see toolsetsResponse")
-                    time.sleep(2)
-                if "error" in catalog:
+                catalog = read_catalog_tool(url, session, "list_toolsets", {}, 3, deadline, result["slowTaskRetries"])
+                result["toolsetsResponse"] = catalog
+                if "error" in catalog or catalog.get("result", {}).get("isError"):
                     raise RuntimeError("list_toolsets failed; see toolsetsResponse")
                 content = catalog["result"]
                 items = content.get("structuredContent")
@@ -139,17 +147,14 @@ def main():
                 result["toolsetNames"] = set_names
                 prefixes = (
                     "EditorToolset.", "BlueprintToolsets.", "AutomationTestToolset.",
+                    "NiagaraToolsets.", "SceneCaptureToolset.",
                     "editor_toolset.toolsets.blueprint", "editor_toolset.toolsets.python_scripting",
                 )
                 selected = [name for name in set_names if name.startswith(prefixes)]
                 result["describedToolsets"] = selected
                 if selected:
-                    details, _ = request(
-                        url, "tools/call",
-                        {"name": "describe_toolsets",
-                         "arguments": {"toolset_names": selected, "include_schemas": True}},
-                        4, session,
-                    )
+                    details = read_catalog_tool(url, session, "describe_toolsets",
+                        {"toolset_names": selected, "include_schemas": True}, 4, deadline, result["slowTaskRetries"])
                     result["toolsetDetails"] = details
                     if "error" in details or details.get("result", {}).get("isError"):
                         raise RuntimeError("describe_toolsets failed; see toolsetDetails")
