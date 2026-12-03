@@ -1,14 +1,10 @@
 ---
 name: unreal-sdd
-description: 在 Unreal 工程中开展规格驱动开发或 OpenSpec 变更，包括探索、提案、实施、同步和归档；简单修复无需强制创建规格。
+description: Explore requirements, maintain design briefs, implement accepted changes and archive verified work under the project’s SDD conventions.
 ---
 
 # unreal-sdd
 
-先读工程现行设计、规则与相关实现，确认行为、范围及验收条件。复杂或跨系统变更记录问题、方案、影响、可验证场景和任务；已有 OpenSpec 时遵循其目录和命令，检查实际可用性。探索保持只读；实施记录结果，行为变化同步权威规格，验证完成且遗留事项清楚后才归档。
+Read the creator-selected SDD space and the corresponding project rules. Keep exploration read-only when the creator asks to think. For a first implementation, review the confirmed one-page brief and the creator’s instruction to begin. For a later change, record the behavior, scope, acceptance scenarios and affected systems. Keep small fixes proportional.
 
-## 可执行路线
-
-先确认用户指定的 SDD 空间或工程约定；若用户尚未指定且工程已有 `openspec/`，沿用现有结构。需要新建持久规格空间但位置未确定时，先与用户确认位置；不要假定外部 Space 已连接或擅自创建。读取该空间的现有规范和本变更，再明确写出需求、验收场景和任务列表。已有 OpenSpec CLI 时先运行 `openspec --help`，按实际版本的帮助创建变更、检查状态、实施及归档；不存在 CLI 时在已确认的空间内按现有格式维护文件，不伪造命令成功。
-
-例如“开关控制门”：需求记录触发条件及初始状态；验收写出触发前关闭、触发后打开、重复触发和失败场景；任务列出实现与验证。对应提案、规格和任务文件的实际路径由该空间现有约定确定；记录确认的行为、完成项与实际测试证据。用户只要求探索时不写文件。
+Use the project’s existing OpenSpec layout when present. Inspect the installed CLI help before using its commands. With a file-based workflow, maintain the agreed documents directly. An online space requires an actual write and readback. Record decisions, completed tasks, evidence and open questions before archiving a change.

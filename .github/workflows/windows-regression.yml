@@ -138,6 +138,21 @@ jobs:
         run: python tools/package.py
       - name: Verify reproducible release and standalone skill contents
         run: python tests/release_bundle.py
+      - name: Verify portable acquisition and reusable Unreal Skills
+        run: |
+          $init = (Get-ChildItem dist/skills/playablerelay-init-*.zip).FullName
+          python tools/package_bootstrap_skill.py --init-archive $init
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/reusable_skill_audit.py --archive (Get-ChildItem dist/PlayableRelay-*.zip).FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\tests\bootstrap_skill.ps1 -Archive (Get-ChildItem dist/bootstrap/*.zip).FullName -InitArchive $init
+      - name: Exercise managed environment removal
+        run: |
+          .\tests\remove_environment.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\tests\managed_build_tools.ps1
+      - name: Verify creator brief decisions
+        run: python tests/creator_brief.py
       - name: Check project-bound workflow contracts
         run: |
           python tests/workflow_schema.py
@@ -183,6 +198,8 @@ jobs:
             dist/skills/*.zip.sha256
             dist/operations/*.zip
             dist/operations/*.zip.sha256
+            dist/bootstrap/*.zip
+            dist/bootstrap/*.zip.sha256
           if-no-files-found: error
       - name: Check standalone agent skill on a cold PATH
         run: |

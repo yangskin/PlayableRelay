@@ -15,7 +15,7 @@ def release_files(root):
     seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
     files = {
         "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
-        "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
+        "tools/verify_map.py", "tools/project_brief.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
     }
     for example in ("snake-3d", "drawbridge"):

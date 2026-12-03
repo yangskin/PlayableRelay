@@ -1,6 +1,7 @@
 RelaySeed.uproject
 Config/DefaultEngine.ini
 Design/Gameplay.md
+Design/GameBrief.md
 Design/Names.md
 Design/ObjectNames.json
 Design/Assets.md

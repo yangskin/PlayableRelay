@@ -1,0 +1,47 @@
+"""Audit reusable Unreal skill text and, optionally, its release ZIP copy."""
+import argparse
+from pathlib import Path
+import re
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = {
+    'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor',
+    'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
+    'unreal-validation',
+}
+FORBIDDEN = re.compile(r'\bp111\b|\bdonor\b|\bdrawbridge\b|吊桥|贪吃蛇', re.I)
+EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
+    'skills/unreal-asset-reimport/.gitattributes',
+    *(f'skills/unreal-asset-reimport/scripts/{name}.py' for name in (
+        'animation_reimport', 'remap_imported_slots', 'snapshot_assets', 'static_mesh_reimport')),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--archive', type=Path)
+    args = parser.parse_args()
+    paths = sorted(path for name in SKILLS for path in (ROOT / 'skills' / name).rglob('*')
+                   if path.is_file())
+    names = {path.relative_to(ROOT).as_posix() for path in paths}
+    assert names == EXPECTED, f'Unexpected or missing skill files: {sorted(names ^ EXPECTED)}'
+    for path in paths:
+        match = FORBIDDEN.search(path.read_text(encoding='utf-8'))
+        assert not match, f'{path.relative_to(ROOT)}: project-specific term {match.group()}'
+    if args.archive:
+        with ZipFile(args.archive) as archive:
+            names = {name for name in archive.namelist()
+                     if any(name.startswith(f'skills/{skill}/') for skill in SKILLS)
+                     and not name.endswith('/')}
+            assert names == EXPECTED, f'Unexpected or missing packaged skill files: {sorted(names ^ EXPECTED)}'
+            for path in paths:
+                name = path.relative_to(ROOT).as_posix()
+                assert name in names, f'Missing from archive: {name}'
+                assert archive.read(name) == path.read_bytes(), f'Archive differs: {name}'
+    print(f'Audited {len(paths)} files across {len(SKILLS)} skills' +
+          (' and release ZIP' if args.archive else ''))
+
+
+if __name__ == '__main__':
+    main()

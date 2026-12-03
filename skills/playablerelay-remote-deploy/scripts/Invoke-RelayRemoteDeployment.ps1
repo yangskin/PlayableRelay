@@ -10,6 +10,7 @@ param(
     [string]$InstallerDirectory,
     [string]$SddReceipt,
     [switch]$Offline,
+    [switch]$ValidationFixture,
     [switch]$VerifyOnly
 )
 $ErrorActionPreference='Stop'
@@ -44,6 +45,7 @@ try {
     if ($EngineRoot) { $common+=@('-EngineRoot',$EngineRoot) }
     if ($InstallerDirectory) { $common+=@('-InstallerDirectory',$InstallerDirectory) }
     if ($Offline) { $common+='-Offline' }
+    if ($ValidationFixture) { $common+='-ValidationFixture' }
     function Invoke-Action([string]$action,[string]$label) {
         $path=Join-Path $attempt ($label+'.json')
         $ErrorActionPreference='Continue'

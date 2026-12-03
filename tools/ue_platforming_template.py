@@ -72,9 +72,18 @@ def sources(engine):
         for directory in subdirs:
             mount = Path(name) if directory == 'Content' else Path(directory, name)
             collect(pack / directory, mount, packages)
-    for key in (MAP + '.umap', PAWN + '.uasset', MODE + '.uasset'):
+    for key in (MAP + '.umap', PAWN + '.uasset', MODE + '.uasset',
+                'Characters/Mannequins/Meshes/SKM_Manny_Simple.uasset',
+                'Input/Actions/IA_Jump.uasset', 'Input/IMC_Default.uasset',
+                'LevelPrototyping/Meshes/SM_Cube.uasset'):
         if Path(key) not in packages:
             raise FileNotFoundError(key)
+        with packages[Path(key)].open('rb') as source:
+            if source.read(4) != bytes.fromhex('c1832a9e'):
+                raise ValueError('Incomplete UE package: ' + key)
+    for directory in ('__ExternalActors__', '__ExternalObjects__'):
+        if not any(path.parts[0] == directory and path.suffix == '.uasset' for path in packages):
+            raise ValueError('Missing world partition packages in ' + directory)
     return packages, version['Changelist']
 
 

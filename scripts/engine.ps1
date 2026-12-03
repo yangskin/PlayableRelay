@@ -201,6 +201,8 @@ function Write-RelayDoctor {
     else { Write-Output "TOOLCHAIN_READY profile=$($state.Profile.Profile) scope=Windows-native-development" }
 }
 
+. (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
+
 function Test-RelayElevated {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     try {
@@ -263,6 +265,13 @@ function Install-RelayToolchain {
             if ($layout.channelId -like 'VisualStudio.17.*') { $major = 17; $edition = '2022' }
         }
         $operation = "new=Visual-Studio-$($product.Split('.')[-1])-$edition windowsBuild=$($state.WindowsBuild)"
+        if (!$Offline -and $product -eq 'Microsoft.VisualStudio.Product.BuildTools') {
+            $dedicated=Get-RelayDedicatedBuildToolsPath
+            if (!(Test-Path -LiteralPath $dedicated)) {
+                $arguments+=@('--installPath',('"'+$dedicated+'"'))
+                $recordDedicated=$true
+            }
+        }
         $source = $uri
     }
     if ($Offline) {
@@ -317,6 +326,10 @@ function Install-RelayToolchain {
         if ($process.ExitCode -in @(1001,1003,1618,8006)) { throw "Microsoft Installer is busy or Visual Studio is open (exit $($process.ExitCode)). Close it when your work is saved and rerun setup." }
         if ($process.ExitCode -in @(5007,8010)) { throw "Microsoft Installer rejected the system requirements (exit $($process.ExitCode)). Check the OS, servicing updates and Microsoft installer log for the selected edition." }
         if ($process.ExitCode -ne 0) { throw "Visual Studio Installer exited $($process.ExitCode). Review the installer log and rerun install-toolchain." }
+        if ($recordDedicated) {
+            try { Save-RelayDedicatedBuildTools }
+            catch { Write-Output "TOOLCHAIN_OWNERSHIP_UNVERIFIED automaticRemoval=unavailable detail=$($_.Exception.Message)" }
+        }
         Write-RelayDoctor -Engine $Engine -Project $Project
     } catch {
         $reason = $_.Exception.Message
