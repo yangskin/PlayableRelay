@@ -97,6 +97,10 @@ try {
         if ($stage -eq 'editor-mcp' -and ($report.errorCode -ceq 'editor_port_in_use' -or $candidate -match '\beditor_port_in_use\b')) {
             $result.category='editor-port-in-use'; $result.signatures=@('editor_port_in_use')
             $result.recovery='Check the bound editor identity. For independent gameplay verification, call project.test from the target project and retain its new run ID.'
+        } elseif ($stage -eq 'configure-mcp' -and $candidate -match 'Unable to publish MCP dependencies' -and
+            $candidate -match '(?i)PermissionError:\s*\[WinError 5\][^\r\n]*->[^\r\n]*[\\/]python-packages[''"]') {
+            $result.category='mcp-dependency-publish-access-denied'; $result.signatures=@('winerror-5-publishing-python-packages')
+            $result.recovery='Retain this attempt. Wait for any active setup in this project to finish and retry provision-project in the same workspace. If the error recurs, inspect access to the managed dependency directory and its active handles.'
         } elseif ($stage -eq 'playtest' -and $candidate -match '(?is)\bRead-RelayJson\b.{0,180}(?:not recognized|not recognised|CommandNotFoundException)|(?:CommandNotFoundException|\u65e0\u6cd5\u5c06).{0,180}\bRead-RelayJson\b') {
             $result.category='playtest-registration-reader-missing'; $result.signatures=@('missing-read-relayjson')
             $result.recovery='Verify the runtime version. Install the corrected project runtime from dev13 or a verified successor, then repeat project.test and check the new report.'

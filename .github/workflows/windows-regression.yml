@@ -190,6 +190,7 @@ jobs:
         run: |
           python tests/workbuddy_remote_package.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\tests\remote_mcp_incident.ps1
           $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
           .\tests\workbuddy_project_skill.ps1 -SkillArchive $skill
       - name: Upload the reproducible candidate for hardware tests

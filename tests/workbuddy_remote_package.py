@@ -27,6 +27,11 @@ with tempfile.TemporaryDirectory(prefix='relay-workbuddy-package-') as directory
     with patch.object(package_remote_skill, 'build', return_value=temporary / 'unused.zip'), \
          patch.object(package_remote_skill, 'build_init_skill', return_value=init):
         archive = package_remote_skill.build_remote_skill(temporary)
+        field_archive = package_remote_skill.build_remote_skill(temporary, field_revision=1)
+    assert field_archive.name == f'playablerelay-remote-deploy-{version}-field.1.zip'
+    assert field_archive.read_bytes() == archive.read_bytes()
+    assert field_archive.with_suffix('.zip.sha256').read_text('ascii').split() == [
+        sha256(field_archive.read_bytes()).hexdigest(), field_archive.name]
     assert archive.name == f'playablerelay-remote-deploy-{version}.zip'
     with ZipFile(archive) as bundle:
         names = set(bundle.namelist())
