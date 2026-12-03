@@ -29,12 +29,17 @@ FIELD_FILES = (
 )
 
 
-def build_remote_skill(output):
+def build_remote_skill(output, field_revision=None):
+    if field_revision is not None and (type(field_revision) is not int or field_revision < 1):
+        raise ValueError("Field revision must be a positive integer")
     runtime = build(ROOT, output)
     init = build_init_skill(ROOT, runtime)
     directory = output / "operations"
     directory.mkdir(parents=True, exist_ok=True)
-    archive = directory / init.name.replace("playablerelay-init", SKILL_NAME, 1)
+    basename = init.stem.replace("playablerelay-init", SKILL_NAME, 1)
+    if field_revision is not None:
+        basename += f"-field.{field_revision}"
+    archive = directory / f"{basename}.zip"
     files = {name: (ROOT / "skills" / SKILL_NAME / name).read_bytes() for name in FIELD_FILES}
     checksum = init.with_suffix(".zip.sha256")
     files[f"assets/{init.name}"] = init.read_bytes()
@@ -63,4 +68,6 @@ def build_remote_skill(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
-    print(build_remote_skill(parser.parse_args().output_dir))
+    parser.add_argument("--field-revision", type=int, help="Publish a follow-up operations bundle for the same initialization release")
+    args = parser.parse_args()
+    print(build_remote_skill(args.output_dir, args.field_revision))
