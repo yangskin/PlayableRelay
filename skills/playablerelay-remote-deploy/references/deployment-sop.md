@@ -9,7 +9,7 @@
 
 ## 执行
 
-在目标机以独立安装的本 Skill 目录为 `$skillDirectory`。脚本和 ZIP 都是目标机可访问的文件；以下变量由确认结果填写，不预设本机路径。脚本负责从核验的初始化 ZIP 调用项目 API。首次执行会计划并部署；`-VerifyOnly` 只用于已登记工程的复验。可选 `-Example snake-3d` 仅用于用户明确要求的案例。
+在目标机以独立安装的本 Skill 目录为 `$skillDirectory`，从已核验的初始化 ZIP 调用项目 API。工程与 SDD 目录使用对话中约定的目标机路径。首次执行会计划并部署，`-VerifyOnly` 用于已登记工程的复验。按游戏需求选用 `-Example drawbridge` 或 `-Example snake-3d`。
 
 ```powershell
 $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
@@ -19,7 +19,7 @@ $deploy = Join-Path $skillDirectory 'scripts/Invoke-RelayRemoteDeployment.ps1'
 & $ps -NoProfile -ExecutionPolicy Bypass -File $deploy `
   -SkillArchive $remoteArchive -ExpectedSha256 $expectedSha256 `
   -ProjectDirectory $confirmedProject -SddSpace $confirmedSdd `
-  -EvidenceDirectory $remoteEvidence -Example snake-3d
+  -EvidenceDirectory $remoteEvidence -Example drawbridge
 ```
 
 追加参数根据脚本实际参数类型传入；复验追加 `-VerifyOnly`。保留脚本返回的退出码、结构化结果、报告路径和日志。阅读 `status`、`stage`、`checks`、`nextAction` 和 `playtest`，并按所用初始化包的 `docs/project-api.md` 解释结果。`planned` 不是部署完成；`restart-required` 待重启后续跑；`engine-required` 定位正确引擎；`failed` 根据日志处理具体问题；不可盲目循环重试。
@@ -50,6 +50,8 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 检查导出结果、文件存在性及可访问性。向用户报告目标工程、SDD、包摘要、各项实际结果、证据位置与剩余阻断；不泄露凭据、私有 IP 或机器专属配置。`VerifyOnly` 沿用该工程已完成的 provision 报告，与本次 verify 报告配对导出；找不到原报告时标明缺失，不能声称完整交付。
 
 ## 用户指定远端 WorkBuddy 桌面时
+
+吊桥的导出证据应包含 `PlayableRelay.Drawbridge.Play` 的三条引擎 Info，分别覆盖角色走过不可见桥面、走过可见桥面、A/B 时机与重试。完整部署同时需要同一工程的 provision 和 verify 报告均为 `ready`。若用户要求部署后再试玩，保留额外那次 `project.test` 的独立报告和引擎截图。
 
 在已授权的远端控制会话核对目标设备与 WorkBuddy 窗口。通过远端 Computer Use 打开一个新的本地任务，选择空工程目录，沿用 UI 显示的默认模型。将独立初始化 Skill 放在该客户端可访问的位置，在对话中引用它并给出项目、SDD 和玩法要求。记录 Skill 读取或调用、脚本退出码、工程提交、UE 测试名与结果。设备侧的空目录、模型回复或进程启动只能说明相应步骤。若工具仍在执行，观察同一任务并读取其新报告。
 

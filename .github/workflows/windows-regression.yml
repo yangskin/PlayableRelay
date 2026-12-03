@@ -190,6 +190,8 @@ jobs:
           .\tests\init-skill.ps1 -Archive $skill
       - name: Verify bounded evidence records and atomic assembly
         run: .\tests\evidence_transfer.ps1
+      - name: Verify drawbridge deployment evidence export
+        run: .\tests\drawbridge_evidence.ps1
       - name: Check conversational project API
         run: |
           $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName

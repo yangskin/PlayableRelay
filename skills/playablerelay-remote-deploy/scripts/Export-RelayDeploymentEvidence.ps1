@@ -15,9 +15,17 @@ $checksAllowed = @('environment','project','sdd','skills','memory','gitService',
 $stagesAllowed = @('inputs','package','environment','project','sdd','skills','configure-mcp','memory','git-service','build','editor-mcp','playtest','complete')
 $statesAllowed = @('ready','failed','running','restart-required','engine-required','sdd-sync-required','planned')
 $checksValues = @('passed','client-readback','connector-readback-required','failed','not-run')
-$assertions = @('Reverse input rejected before start','First food scored and snake grew','Five food items scored and grew the snake',
-    'Body collision ended the game','Q input moved the snake on Z','Moving reverse input was rejected',
-    'Wall collision ended the game','R restored the initial snake and food','E input moved the snake down')
+$examples = @{
+    'none' = @{ test='PlayableRelay.Seed.Play'; assertions=@() }
+    'snake-3d' = @{ test='PlayableRelay.Snake3D.Play'; assertions=@(
+        'Reverse input rejected before start','First food scored and snake grew','Five food items scored and grew the snake',
+        'Body collision ended the game','Q input moved the snake on Z','Moving reverse input was rejected',
+        'Wall collision ended the game','R restored the initial snake and food','E input moved the snake down') }
+    'drawbridge' = @{ test='PlayableRelay.Drawbridge.Play'; assertions=@(
+        'Same real movement crossed with invisible but colliding deck: visual defect reproduced',
+        'Same player input crossed visible collidable bridge',
+        'A and B phases, retry, actual movement and visual comparison passed') }
+}
 
 function Read-InputReport([string]$path, [string]$label) {
     try {
@@ -58,7 +66,7 @@ function Summary($data, [string]$expectedAction) {
     }
     if ($data.release -match '^\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?$') { $summary.release = [string]$data.release }
     if ($data.engine -match '^\d+\.\d+(?:\.\d+)?$') { $summary.engine = [string]$data.engine }
-    if ($data.example -cin @('none','snake-3d')) { $summary.example = [string]$data.example } else { $issues.Add("${expectedAction}_unknown_example") | Out-Null }
+    if ($data.example -cin $examples.Keys) { $summary.example = [string]$data.example } else { $issues.Add("${expectedAction}_unknown_example") | Out-Null }
     return $summary
 }
 function Resolve-ReferencedFile([string]$value, [string]$reportFile) {
@@ -119,15 +127,16 @@ try {
             $automationPath = Resolve-ReferencedFile $verify.playtest.report $VerifyReport
             $automation = Read-InputReport $automationPath 'automation_report'
             if (!$automation) { throw 'invalid automation' }
-            $expectedTest = switch ($summary.verify.example) { 'none' { 'PlayableRelay.Seed.Play' } 'snake-3d' { 'PlayableRelay.Snake3D.Play' } default { '' } }
+            $example = $examples[[string]$summary.verify.example]
+            $expectedTest = $example.test
             $matching = @($automation.tests | Where-Object { $_.fullTestPath -ceq $expectedTest })
             if (!$expectedTest -or $matching.Count -ne 1 -or $matching[0].state -cne 'Success' -or
                 [int]$automation.failed -ne 0 -or [int]$automation.notRun -ne 0 -or [int]$automation.inProcess -ne 0 -or
                 [int]$automation.succeeded -lt 1 -or [int]$matching[0].errors -ne 0 -or
                 [string]$verify.playtest.test -cne $expectedTest) { throw 'automation did not pass' }
             $observed = @($matching[0].entries | Where-Object { $_.event.type -ceq 'Info' } | ForEach-Object { [string]$_.event.message })
-            $safeAssertions = @($assertions | Where-Object { $_ -cin $observed })
-            if ($summary.verify.example -eq 'snake-3d' -and $safeAssertions.Count -ne $assertions.Count) { throw 'snake assertion evidence incomplete' }
+            $safeAssertions = @($example.assertions | Where-Object { $_ -cin $observed })
+            if ($safeAssertions.Count -ne $example.assertions.Count) { throw 'gameplay assertion evidence incomplete' }
             $summary.automation = [ordered]@{ status='passed'; tests=@([ordered]@{name=$expectedTest;state='Success';errors=[int]$matching[0].errors;warnings=[int]$matching[0].warnings}); assertions=$safeAssertions }
             $summary.automation.sourceSha256 = (Get-FileHash -LiteralPath $automationPath -Algorithm SHA256).Hash.ToLowerInvariant()
         } catch { $issues.Add('automation_invalid_or_failed') | Out-Null }
