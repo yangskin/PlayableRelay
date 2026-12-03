@@ -1,0 +1,164 @@
+"""Review a revision of the creator's design and record explicit decisions in project Memory."""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_sop import lookup, remember
+from sop_definition import SopError
+from task_memory import connect
+
+
+SECTIONS = {
+    "goal": ("Player goal", "玩家目标"),
+    "loop": ("Player actions, core loop and feedback", "核心循环", "操作与反馈"),
+    "scope": ("First iteration scope", "首版范围", "首版内容"),
+    "acceptance": ("Observable acceptance and player entry point", "验收条件", "验收与试玩入口"),
+}
+ACTIONS = ("review-brief", "confirm-brief", "start-implementation")
+CHECKS = {"environment", "project", "sdd", "skills", "memory", "gitService", "build", "editorMcp", "playtest"}
+
+
+class BriefError(Exception):
+    def __init__(self, code, message, recovery, retryable=False):
+        super().__init__(message)
+        self.problem = dict(code=code, message=message, recovery=recovery, retryable=retryable)
+
+
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def require_ready(project):
+    recovery = "Run verify-project for this checkout. Follow its recovery action if the environment is incomplete."
+    try:
+        receipt = load_json(project / "Saved/PlayableRelay/environment-ready.json")
+        state = load_json(project / ".playablerelay/project.json")
+        checks = receipt["checks"]
+        dependencies = [
+            ".playablerelay/runtime/relay.cmd", ".playablerelay/mcp/python-packages/.relay-complete",
+            ".codex/config.toml", "RelaySeed.uproject",
+        ]
+        valid = (
+            receipt["status"] == "ready" and receipt["action"] in ("verify-project", "provision-project")
+            and receipt["projectId"] == state["id"] and state["seeded"] is True
+            and Path(receipt["projectDirectory"]).resolve() == project
+            and receipt["hostName"].casefold() == os.environ.get("COMPUTERNAME", socket.gethostname()).casefold()
+            and all(checks.get(key) == "passed" for key in CHECKS - {"sdd"})
+            and checks.get("sdd") in ("passed", "client-readback")
+            and all((project / relative).is_file() for relative in dependencies)
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        valid = False
+    if not valid:
+        raise BriefError("environment_required", "This host and checkout need a successful environment verification.", recovery)
+    return state["id"]
+
+
+def read_brief(project):
+    path = project / "Design/GameBrief.md"
+    if not path.is_file():
+        raise BriefError("brief_missing", str(path), "Create Design/GameBrief.md using the seed's four design sections.")
+    raw = path.read_bytes()
+    content = raw.decode("utf-8-sig")
+    sections = {}
+    current = None
+    for line in content.splitlines():
+        if re.match(r"^##\s+", line):
+            heading = line.lstrip("# ").strip()
+            marker = re.search(r"<!--\s*relay:(goal|loop|scope|acceptance)\s*-->", heading)
+            current = marker.group(1) if marker else next(
+                (key for key, names in SECTIONS.items() if heading.casefold() in (name.casefold() for name in names)), None)
+            if current in sections:
+                raise BriefError("duplicate_section", current, "Keep one section for each design topic.")
+            if current:
+                sections[current] = []
+        elif current:
+            sections[current].append(line)
+    missing = []
+    for key in SECTIONS:
+        body = re.sub(r"<!--.*?-->", "", "\n".join(sections.get(key, [])), flags=re.S).strip()
+        if not re.search(r"[^\W_]", body) or re.fullmatch(r"[\s_*.\-\[\]<>]*(?:todo|tbd|placeholder|待定|待填写|待补充)[\s_*.\-\[\]<>]*", body, re.I):
+            missing.append(key)
+    return {"file": str(path), "briefSha256": hashlib.sha256(raw).hexdigest(), "content": content,
+            "missingSections": missing}
+
+
+async def process(project, action, request):
+    if not isinstance(request, dict) or type(request.get("schema")) is not int or request["schema"] != 1 or request.get("action") != action:
+        raise BriefError("invalid_request", "Request schema or action differs from the invoked action.", "Select a version 1 request for this exact action.")
+    allowed = {"schema", "action"} if action == "review-brief" else {"schema", "action", "briefSha256", "creatorStatement"}
+    if request.keys() - allowed:
+        raise BriefError("invalid_request", "Unexpected request fields.", "Use only the fields listed in the project API.")
+    project_id = require_ready(project)
+    brief = read_brief(project)
+    result = {"schema": 1, "action": action, "projectId": project_id, **brief}
+    if action == "review-brief" and brief["missingSections"]:
+        return {**result, "status": "draft", "nextAction": "review-brief"}
+    if brief["missingSections"]:
+        raise BriefError("brief_incomplete", ", ".join(brief["missingSections"]), "Complete all four sections with the creator and review the resulting one-page design.")
+    digest = brief["briefSha256"]
+    if action != "review-brief":
+        if request.get("briefSha256") != digest:
+            raise BriefError("brief_revision_changed", "The submitted digest differs from the file.", "Review the current brief and obtain fresh creator approval for its digest.")
+        statement = request.get("creatorStatement")
+        if not isinstance(statement, str) or not statement.strip():
+            raise BriefError("creator_statement_required", "The creator's decision is missing.", "Present the exact design and obtain the creator's explicit decision in their language.")
+    task = "creator-design-" + project_id
+    async with connect(project / "RelaySeed.uproject") as invoke:
+        confirmation = await lookup(invoke, task, digest + "/confirm")
+        started = await lookup(invoke, task, digest + "/start")
+        if action == "confirm-brief" and not confirmation:
+            await remember(invoke, task, digest + "/confirm", {"briefSha256": digest,
+                           "decision": "confirm-brief", "creatorStatement": statement.strip()}, kind="decision")
+            confirmation = True
+        if action == "start-implementation" and not confirmation:
+            raise BriefError("brief_confirmation_required", "This design revision awaits confirmation.", "Have the creator confirm this design with confirm-brief before asking to start.")
+        if action == "start-implementation" and not started:
+            await remember(invoke, task, digest + "/start", {"briefSha256": digest,
+                           "decision": "start-implementation", "creatorStatement": statement.strip()}, kind="decision")
+            started = True
+    if read_brief(project)["briefSha256"] != digest:
+        raise BriefError("brief_revision_changed", "The file changed during review.", "Review the latest revision. Decisions are scoped to the digest they reference.")
+    status, next_action = ("implementation-started", "implement-approved-scope") if started else (
+        ("confirmed", "start-implementation") if confirmation else ("awaiting-confirmation", "confirm-brief"))
+    return {**result, "status": status, "nextAction": next_action, "memoryTask": task}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--action", required=True, choices=ACTIONS)
+    parser.add_argument("--request", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        result = asyncio.run(process(args.project.resolve(), args.action, load_json(args.request)))
+    except Exception as exc:
+        # The stdio transport's task groups also wrap application-level decisions.
+        while isinstance(exc, BaseExceptionGroup) and len(exc.exceptions) == 1:
+            exc = exc.exceptions[0]
+        if isinstance(exc, BriefError):
+            problem = exc.problem
+        elif isinstance(exc, SopError):
+            problem = dict(code=exc.code, message=str(exc), recovery=exc.recovery, retryable=True)
+        elif isinstance(exc, (UnicodeError, json.JSONDecodeError)):
+            problem = dict(code="design_input_unreadable", message=str(exc), recovery="Check the UTF-8 design and request files.", retryable=False)
+        else:
+            problem = dict(code="project_memory_unavailable", message=str(exc),
+                           recovery="Verify project paths, Memory MCP and the managed runtime, then retry the decision for this revision.", retryable=True)
+    else:
+        print(json.dumps(result, ensure_ascii=True))
+        return 0
+    print(json.dumps({"schema": 1, "action": args.action, "status": "failed", "problem": problem}))
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

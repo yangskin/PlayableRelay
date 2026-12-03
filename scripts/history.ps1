@@ -305,14 +305,15 @@ function Initialize-RelayHistory {
 }
 
 function Save-RelayHistory {
-    param([Parameter(Mandatory)][string] $Project, [string[]] $Files, [string] $Message, [switch] $EditorSaved, [switch] $Playtested)
+    param([Parameter(Mandatory)][string] $Project, [string[]] $Files, [string] $Message, [switch] $EditorSaved,
+          [Alias('Playtested')][switch] $PlayerTested)
     $dir = Get-RelayProjectDirectory $Project
     $owner = Get-RelayVcs $dir
     if ($owner.Kind -ne 'Git') { throw "Project owner is $($owner.Kind). Use its existing save workflow, or initialize an unmanaged project." }
     $scope = @(Get-RelayFileScope $dir $Files)
     if ([string]::IsNullOrWhiteSpace($Message)) { throw 'Give the save a descriptive -Message.' }
     Assert-RelayEditorSaved $dir -EditorSaved:$EditorSaved
-    $evidence = if ($Playtested) { 'playtested' } else { 'saved' }
+    $evidence = if ($PlayerTested) { 'playtested' } else { 'saved' }
     Use-RelayHistoryLock $dir { Invoke-RelayCheckpoint $dir $scope "$Message [$evidence]" }
 }
 

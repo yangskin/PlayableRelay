@@ -3,13 +3,21 @@ param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
                  'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
-                 'plan-project','provision-project','verify-project','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools',
-                 'record-actor-properties','compare-actor-properties',
+                 'plan-project','provision-project','verify-project','review-brief','confirm-brief','start-implementation','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools',
+                 'record-actor-properties','compare-actor-properties','plan-remove-environment','remove-environment','plan-remove-build-tools','remove-build-tools',
                  'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime',
                  'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail')]
     [string] $Action = 'doctor',
     [string] $Destination,
     [string] $ProjectDirectory,
+    [switch] $ValidationFixture,
+    [string] $BriefSha256,
+    [string] $CreatorStatement,
+    [ValidateSet('Project','UserTools')][string] $Scope='Project',
+    [string] $PlanSha256,
+    [string] $ReferenceDirectory,
+    [string] $ReferenceManifestSha256,
+    [switch] $AcceptSharedImpact,
     [ValidateSet('none','snake-3d','drawbridge')][string] $Example,
     [string] $SddSpace,
     [string] $SddReceipt,
@@ -19,6 +27,7 @@ param(
     [string] $Target,
     [string] $Map,
     [string] $ReportDir,
+    [string] $TestName,
     [string[]] $Files,
     [string] $PathsFile,
     [string] $Message,
@@ -44,7 +53,7 @@ param(
     [ValidateRange(1,65535)][int] $Port,
     [string] $BackupDirectory,
     [switch] $EditorSaved,
-    [switch] $Playtested
+    [Alias('Playtested')][switch] $PlayerTested
 )
 
 $ErrorActionPreference = 'Stop'
@@ -170,7 +179,10 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 
 try {
     if ($Action -eq 'help') {
-        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-Example none|snake-3d|drawbridge] [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd review-brief | confirm-brief | start-implementation -ProjectDirectory DIR [-BriefSha256 SHA256 -CreatorStatement TEXT] [-ArgsFile REQUEST.json] [-ReportPath JSON]'
+        Write-Output 'relay.cmd plan-remove-environment | remove-environment -Scope Project|UserTools [-ProjectDirectory DIR] [-PlanSha256 SHA256] [-ReportPath JSON]'
+        Write-Output 'relay.cmd plan-remove-build-tools | remove-build-tools [-PlanSha256 SHA256 -AcceptSharedImpact] [-ReportPath JSON]'
         Write-Output 'relay.cmd package-playtest -Project FILE -Revision GIT_REV -Destination NEW.zip [-ControlsFile PROJECT_RELATIVE_MD] [-Map /Game/Maps/Level]'
         Write-Output 'relay.cmd sop-validate -SopFile FILE.lisp | sop-run -Project FILE -Name TASK [-SopFile FILE.lisp] | sop-status -Project FILE -Name TASK'
         Write-Output 'relay.cmd record-actor-properties -Project FILE -Name TASK -ArgsFile REQUEST.json | compare-actor-properties -Project FILE -Name TASK'
@@ -199,10 +211,23 @@ try {
     }
     if ($Action -in 'plan-project','provision-project','verify-project') {
         $workspaceArgs = @{ Action=$Action; ProjectDirectory=$ProjectDirectory; SddSpace=$SddSpace }
-        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example') {
+        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example','ValidationFixture') {
             if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
         }
         & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'review-brief','confirm-brief','start-implementation') {
+        $projectArgs=@{Action=$Action;ProjectDirectory=$ProjectDirectory;BriefSha256=$BriefSha256;CreatorStatement=$CreatorStatement;ArgsFile=$ArgsFile;ReportPath=$ReportPath}
+        & (Join-Path $PSScriptRoot 'project-brief.ps1') @projectArgs
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'plan-remove-environment','remove-environment') {
+        $removeArgs=@{Action=$Action;Scope=$Scope}
+        foreach ($key in 'ProjectDirectory','PlanSha256','ReportPath','ReferenceDirectory','ReferenceManifestSha256') {
+            if ($PSBoundParameters.ContainsKey($key)) { $removeArgs[$key]=$PSBoundParameters[$key] }
+        }
+        & (Join-Path $PSScriptRoot 'remove-environment.ps1') @removeArgs
         exit $LASTEXITCODE
     }
     if ($Action -in 'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime') {
@@ -223,7 +248,7 @@ try {
             exit 2
         }
         $allowed = @{
-            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir');
+            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
             'find-object'=@('EngineRoot','Name','Map','ReportDir');
             'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
             'discover-editor-tools'=@('EngineRoot','ReportPath')
@@ -254,6 +279,16 @@ try {
     . (Join-Path $PSScriptRoot 'engine.ps1')
     . (Join-Path $PSScriptRoot 'git-tools.ps1')
     . (Join-Path $PSScriptRoot 'gitea.ps1')
+    if ($Action -in 'plan-remove-build-tools','remove-build-tools') {
+        . (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
+        try { $result=Invoke-RelayBuildToolsRemoval $Action $PlanSha256 $AcceptSharedImpact.IsPresent }
+        catch { $result=[ordered]@{status='failed';problem=@{code='build_tools_installer_error';detail=$_.Exception.Message;recovery='Inspect Microsoft Installer and replan after the active operation ends.'}} }
+        if ($ReportPath) { Write-RelayJson ([IO.Path]::GetFullPath($ReportPath)) $result }
+        Write-Output ($result | ConvertTo-Json -Depth 8)
+        if ($result.status -eq 'failed') { exit 1 }
+        if ($result.status -eq 'restart-required') { exit 2 }
+        exit 0
+    }
     if ($Action -in 'sop-validate','sop-run','sop-status','task-memory','record-actor-properties','compare-actor-properties') {
         $version = (Read-RelayJson (Join-Path $packageRoot 'offline/tool-python.lock.json')).standalone_archive.version
         $toolPython = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
@@ -416,15 +451,15 @@ try {
         'save' {
             $paths = @(Get-RelaySelectedFiles)
             if (!$paths.Count -or !$Message) { throw 'Save needs -Message and -Files (or -PathsFile).' }
-            Save-RelayHistory -Project $descriptor -Files $paths -Message $Message -EditorSaved:$EditorSaved -Playtested:$Playtested
+            Save-RelayHistory -Project $descriptor -Files $paths -Message $Message -EditorSaved:$EditorSaved -PlayerTested:$PlayerTested
             break
         }
         'restore' {
             $paths = @(Get-RelaySelectedFiles)
             if (!$Revision -or ((!$paths.Count) -eq (!$WholeProject))) { throw 'Restore needs -Revision and exactly one of -Files/-PathsFile or -WholeProject.' }
-            $scope = @{}
-            if ($WholeProject) { $scope.WholeProject = $true } else { $scope.Files = $paths }
-            Restore-RelayHistory -Project $descriptor -Revision $Revision -EditorSaved:$EditorSaved @scope
+            $restoreScope = @{}
+            if ($WholeProject) { $restoreScope.WholeProject = $true } else { $restoreScope.Files = $paths }
+            Restore-RelayHistory -Project $descriptor -Revision $Revision -EditorSaved:$EditorSaved @restoreScope
             break
         }
         default {

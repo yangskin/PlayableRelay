@@ -101,6 +101,8 @@ function Get-Source($entry, $name) {
             & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stage $destination
             if ($LASTEXITCODE -ne 0) { throw 'Unable to publish extracted MCP sources.' }
             [IO.File]::WriteAllText((Get-McpChild ($destinationName + '/.relay-complete')), $entry.revision)
+            & (Join-Path $PSScriptRoot 'remove-environment.ps1') -Action record-new-cache -ProjectDirectory $projectDir -OwnedPath (Join-Path $local $destinationName) | Out-Host
+            if ($LASTEXITCODE) { throw "Failed to record removal inventory for $destinationName." }
         } finally { }
     }
     return $destination
@@ -154,6 +156,8 @@ if (!(Test-Path -LiteralPath $depsMarker)) {
         if (Test-Path -LiteralPath $deps) { Move-McpAside 'python-packages' }
         & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stage $deps
         if ($LASTEXITCODE -ne 0) { throw 'Unable to publish MCP dependencies.' }
+        & (Join-Path $PSScriptRoot 'remove-environment.ps1') -Action record-new-cache -ProjectDirectory $projectDir -OwnedPath (Join-Path $local 'python-packages') | Out-Host
+        if ($LASTEXITCODE) { throw 'Failed to record the MCP dependency removal inventory.' }
     } finally { }
 }
 $plugin = Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP'

@@ -60,6 +60,33 @@ GitHub Windows 运行器使用短路径 `RUNNER~1` 作为 TEMP，Git 报告的�
 
 本轮四个工程动作均成功，未产生部署失败回执。实测保留了工程原始报告和 UE 截图。[版本验收记录](https://github.com/yangskin/PlayableRelay/blob/v0.2.0.dev13/docs/validation/dev13-release.json)
 
-## 添加本次新问题
+## WorkBuddy 第三人称跑酷幸存者，0.2.0.dev13
 
-每次新失败保留原来的尝试目录。写下候选版本和 SHA、目标环境、失败阶段、退出码、可检索的原始错误、实际采取的操作及重跑证据。尚未复现或尚未验证的原因写成待核实。不要把另一个设备的用例、演练注入的故障、可预期的状态码写成远端事故。
+| 环节 | 首次现场情况 | 处置与复验 |
+| --- | --- | --- |
+| 不重启清理 | 自动审批拒绝删除一个已确认干净、可重新克隆的临时工程，未给出细分原因。 | 保留该目录，单独核对并删除另一份与留存文件 SHA-256 相同的初始化 ZIP，释放 3,103,808 字节。在新的空工作区继续。 |
+| 工程就绪 | 初始化返回 `ready`，此时工程只含种子关卡，报告里的 PIE 用例验证的是方块。 | 从当前工程另查官方模板关卡、玩家角色和幸存者玩法证据。逐项结果见维护仓库的 `docs/validation/workbuddy-platforming-survivor.md`。 |
+| 编辑器启动 | UE 启动时显示 NVIDIA 驱动版本提示，挡住当前窗口。 | 通过远端界面关闭提示，保留现有驱动并继续本轮测试。 |
+| 官方模板 | 原版工程没有发现加入 Platforming 模板的动作，初始化后只有种子地图。 | 保留原版检索；通过受管更新安装独立的测试候选，计划及更新成功，工程重新查询后发现 `project.install_platforming_template_assets`。 |
+| 键盘移动 | WorkBuddy 首次试玩报告模拟 W 键未生效。 | 在同一游戏工程复查输入和实际玩家位移；初次模拟按键不计入移动通过。 |
+| 对话排队与限流 | 默认 Hy4 flash 在长时间调试中将新的模板请求排队，随后显示免费频率限制和具体恢复时间。 | 保留工程、两份失败报告与模型选择。构建后优先发送玩家的模板请求，在客户端给出的恢复时间后续跑。 |
+| 跑酷关卡画面 | 编辑器回执已确认 `/Game/Variant_Platforming/Lvl_Platforming` 和 UE 5.9 CL 60738873，同图一次真实 PIE 采集以 `scene_blank` 失败。 | WorkBuddy 调整渲染设置后，运行 `a0308f9a918d48e6baabb8af0bb19bb4` 成功取得游戏帧。该轮没有输入事件。 |
+| WorkBuddy 会话恢复 | 已有预览时原任务页面持续显示“出错了”，重试和重新打开页面均未恢复。 | 在同一工作区以同一默认模型新开 WorkBuddy 对话，用新人语言接续。新对话找到已有 SurvivorGame，并识别出追怪、升级源码仍未绑定到官方关卡。 |
+| 平台玩法编译 | 新增跑酷 GameMode、HUD 后第一次构建遇到 `Player` 字段命名冲突。 | WorkBuddy 在原工程重命名该字段并重新构建，保留首败记录。 |
+| 平台追击自动化 | `378d539fd2954bf092c278c160f4cb57` 进入平台 PIE 后进程退出，没有生成 `index.json`。当次日志记载运行模式为 `BP_PlatformingGameMode_C`。 | 保留报告目录、末段日志及崩溃目录。现场日志出现 MassEntityManager 的 `IsProcessing() == false` 断言和后续编辑器数据存储断言；与游戏代码之间的因果关系尚未确认。 |
+| 玩法可见度 | 游戏帧有角色、击杀、等级和 HUD，但平台边缘与怪物很难辨认，HUD 本身就足以让图像通过对比度检查。 | 归档原始帧及摘要，向 WorkBuddy 反馈实际玩家看到的问题，要求调整游戏照明并抓取新帧。 |
+| 一分钟胜利 | 跑酷模式覆盖了 `Tick`，原有 60 秒胜利逻辑没有执行。 | WorkBuddy 修复计时后的胜利分支。最终工程 MCP 命名测试耗时 60.630 秒通过，使用保持存活、自动选择升级的测试条件。 |
+| 命名测试入口 | 原版 `project.test` 无法选择 `PlayableRelay.Seed.Win`，早期的胜利报告没有工程 MCP 调用回执。 | 第二候选加入 `TestName`，受管更新 7 项后通过工程 stdio 发现并执行。胜利及失败重开均有独立的 MCP 成功回执和 UE 报告。 |
+| 光照复验 | 运行时补光首次编译出现类型错误。 | WorkBuddy 修正后重新构建，新的引擎原帧中可辨认角色、球形敌人、平台边缘与 HUD。保留前后原帧与摘要。 |
+
+## dev14 remote WorkBuddy acceptance, 2026-12-03
+
+The verified initialization archive had SHA-256 `99663bfd7b7c72b9d54b72f95ab130f2ee483c777e18c83fdb5be0cf81bdf7be`. The operator used the removal API on a previous dedicated drawbridge test project. The receipt recorded 20 generated compiler files and 5,642,607,934 bytes removed. The private repository, Gitea data, shared tools and player project were retained.
+
+In a new workspace, WorkBuddy's default Hy4 flash model reached its free usage limit before starting deployment. The UI displayed December 4 at 12:50:03 for the reset. The original conversation and verified local Skill were retained. Treat this as a client quota incident. Keep the Windows executor receipts separate and resume the original WorkBuddy test after its displayed reset.
+
+An independent Windows executor planned a new neutral project. Provision and verification both exited 1 at the editor stage with `editor_port_in_use`. TCP 55558 belonged to the survivor project already handed to its player. The executor preserved that editor. Brief review then returned `environment_required`; confirmation and implementation require the same project's verified environment. To collect independent PIE evidence during the conflict, use the new project's own stdio `project.test` and check its UE report. Repeat environment verification when the target can own its interactive editor. [Release acceptance record](https://github.com/yangskin/PlayableRelay/blob/v0.2.0.dev14/docs/validation/dev14-onboarding.md)
+
+## Recording a new incident
+
+Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.

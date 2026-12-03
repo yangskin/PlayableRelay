@@ -1,14 +1,8 @@
 ---
 name: unreal-niagara
-description: 创建、修改或排查 Unreal Niagara 系统、发射器与特效时使用。
+description: Inspect, modify and validate Niagara systems, emitters and effect parameters.
 ---
 
 # unreal-niagara
 
-确认系统、发射器、模块和用户参数的作用域及资产引用，避免无意改变共享资产。核对引擎与插件可用性，编译并保存后，以目标场景和时序运行特效。检查生成、生命周期、停止和清理，以及目标平台约束；性能结论需要实际运行数据。
-
-## 可执行路线
-
-例如调整粒子寿命：确认 Niagara System、Emitter 和实际使用的寿命模块，记录原值，在 Niagara Editor 修改、编译并保存；在目标地图播放，观察生成、结束与清理，保存实际截图或录制并记录场景和时长。先核对共享发射器的影响范围。
-
-通过工程 UEEditor MCP 搜索 Niagara、资产读取、属性设置与截图动作，读取当前 schema 和支持范围，仅在支持时调用。缺少动作、编辑器或对应插件时明确未完成，不通过 UI 绕过，也不以静态参数替代运行证据。
+Identify the active system, emitter, stack stage, simulation target, parameter namespace, bounds and dependencies. Inspect the project’s available Niagara actions and supported data types. Apply a scoped change through the bound project MCP. Compile, save, reopen and capture the effect at the same time and viewpoint. Check spawn, lifetime, scale and visibility. For performance claims record the measured simulation target, hardware and sampling conditions.

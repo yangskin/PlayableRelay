@@ -18,6 +18,7 @@ FIELD_FILES = (
     "scripts/Expand-RelayVerifiedInitSkill.ps1",
     "scripts/Install-RelayWorkBuddyProjectSkill.ps1",
     "scripts/Get-RelayDeploymentIncident.ps1",
+    "scripts/Get-RelayClientQuotaStatus.ps1",
     "scripts/Transfer-RelayEvidence.ps1",
     "scripts/Test-RelayPrivateGitRestore.ps1",
     "scripts/Test-RelayOfflineProject.ps1",

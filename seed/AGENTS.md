@@ -1,22 +1,23 @@
-# 与 Agent 一起制作游戏
+# Making a game with an agent
 
-先读工程已有约定。部署和恢复操作见 [.playablerelay/skills/playablerelay-deploy/SKILL.md](.playablerelay/skills/playablerelay-deploy/SKILL.md)，在对应版本的发布包目录调用 `relay.cmd`，用 `-Project` 指向本工程。
+Read the project's existing conventions first. Deployment and recovery are described in [.playablerelay/skills/playablerelay-deploy/SKILL.md](.playablerelay/skills/playablerelay-deploy/SKILL.md). The initialized project includes `.playablerelay/runtime/relay.cmd`; use the matching release runtime and pass `-Project` for this project.
 
-通过初始化 Skill 建立的工程自带 `.playablerelay/runtime/relay.cmd`。接手时先读 `Design/SddSpace.md` 及关联的规格，按任务载入 `.agents/skills/` 下的开发 Skill。用项目配置的 `project-memory-mcp` 接续决定和验证记录，用 `ue-editor-mcp` 查询已打开的本工程实例。用户说“帮我验证这个工程”时调用 `verify-project`，用原工程目录与 SDD 空间接续。
+Read `Design/SddSpace.md` and its linked specifications, then load relevant development Skills under `.agents/skills/`. Use project Memory MCP to recover decisions and validation records and the project-bound UEEditor MCP to query the correct project. To verify an initialized project, use `verify-project` with its original project directory and SDD space. New projects begin with a neutral environment; the creator authors or coauthors at least one page in `Design/GameBrief.md`, confirms its exact SHA-256, and explicitly says to begin before implementation. See the initialization Skill for review and confirmation actions.
 
-新建种子的 `Design/` 按主题保存有效规则。查玩法决定读 `Gameplay.md`，用中文找关卡实例读 `Names.md` 和 `ObjectNames.json`，改外观前读 `Assets.md`，查询与试玩入口见 `Tools.md`。接入已有工程时沿用团队自己的规则和命名。遇到同名实例，按地图、实例路径和位置列出候选。
+Read `Design/Gameplay.md` for gameplay, `Names.md` and `ObjectNames.json` for Chinese object aliases, `Assets.md` before changing appearance, and `Tools.md` for queries and play. Preserve existing team rules and names. For duplicate names, list candidates with map, instance path and position.
 
-接续已初始化工程，先用项目的 Memory MCP 读取当前任务、已有决定和未完成事项。若上一位 Agent 给了 Lisp SOP 任务标识，执行 `relay.cmd sop-status -Project "<工程>" -Name "<标识>"`，再用 `sop-run` 续跑。默认本地读写与检查点可在无 LLM 情况下使用。远端任务同步需要工程已绑定的 Memory Hub。早期工程可用 `relay.cmd handoff -Project "<工程>"` 找回已有 Markdown 交接，加 `-Name "<任务名>"` 读取内容。核对关联的手调值后再改工程。[SOP 调用说明](.playablerelay/runtime/docs/lisp-sop.md)
+On handoff, read the current task, decisions and outstanding work from project Memory MCP. For a Lisp SOP task ID run `relay.cmd sop-status -Project "<project>" -Name "<id>"`, then resume with `sop-run`. Local Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. For older Markdown handoffs use `relay.cmd handoff -Project "<project>"`, adding `-Name "<task>"` to read one. Verify manually tuned values before editing. [Lisp SOP](.playablerelay/runtime/docs/lisp-sop.md)
 
-用户说“存一下”、准备调整已经确认的成果、或一轮可描述的修改完成时，先核对编辑器内手调内容已保存到磁盘，再在当前个人主干保存本次相关文件。用创作者熟悉的名称写存档说明，实际进入试玩后才能记录为已试玩。用户明确要求保留并行方案时再建分支。
+When asked to save, before changing confirmed work, or after a coherent change, check that editor adjustments are saved to disk and save relevant files on the current personal mainline using a creator-friendly description. Create a branch when the creator explicitly requests parallel alternatives. The agent records compilation, automated PIE assertions and screenshots as development validation and delivers a playable version, launch instructions and controls. The player plays personally; record voluntarily offered feedback in the player's words with its version.
 
-局部恢复时，先把用户说的对象对应到关卡、材质或代码文件。只选相关文件恢复并检查应保留的位置、参数和引用。两个属性在同一个资产内时，从独立恢复副本读取旧值，在当前工程只修改那个属性。整版恢复前说明涉及的目录，确认范围并保住现场。
+For partial recovery, map the requested object to its level, material or code file and restore only relevant files while preserving positions, parameters and references. If two properties share an asset, read the old value in a separate restored copy and change only that property in the current project. Explain and confirm the scope before whole-project recovery.
 
-## Unreal 开发与验收
+## Unreal development and acceptance
 
-按任务查阅工程设计和已有实现；复杂或跨系统变更先明确行为、范围和可验证的验收条件。遵循工程现有 OpenSpec 流程；简单修复无需强制创建规格。区分 Runtime 与 Editor 模块，保留现有资产、插件、手调值与版本管理归属。
+Read the design and implementation relevant to the task. For complex or cross-system changes define behavior, scope and verifiable acceptance criteria first; follow the existing OpenSpec process without forcing a specification for a simple fix. Respect Runtime and Editor module boundaries, assets, plugins, manual tuning and version-control ownership.
 
-操作 Editor 前确认工程和实例；重启或关闭前核实 PIE 与未保存内容，不能安全确认时停下。资产改动后保存并复查引用和目标值。编译、自动化测试、实际 PIE、视觉截图和性能采样是不同证据，只报告实际完成的验证及缺口。交接记录决定、失败尝试、证据和下一步，不写入凭据或私有机器配置。
-# UE 操作入口
+Confirm the project and editor instance before operating. Check PIE and unsaved changes before restart or close; stop if this cannot be established safely. Save changed assets and recheck references and values. Compilation, automated tests, actual PIE, screenshots and performance samples are distinct evidence; report only what was actually verified and any gaps. Handoffs record decisions, failed attempts, evidence and next steps, never credentials or private machine configuration.
 
-Agent 通过本工程配置的 UEEditor MCP stdio 通道发现并调用命名动作；旧 CLI 仅是同一通道的客户端别名。动作缺失或不可用时报告缺口，不直接启动编辑器或脚本绕过。先保存创作者工作，再操作持久化资产；Git、环境和 Memory 保持各自入口。
+## UE operation entry point
+
+Discover schema and invoke named actions through this project's configured UEEditor MCP stdio channel. Legacy CLI commands are aliases for that channel. Report missing or unavailable actions without launching the editor or scripts to bypass them. Save the creator's work before changing persistent assets; Git, environment and Memory keep their own entry points. A chat-only client must hand off to an authorized Windows executor with the project, action and evidence requirements; it cannot claim execution.

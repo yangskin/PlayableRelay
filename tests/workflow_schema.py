@@ -35,6 +35,13 @@ with tempfile.TemporaryDirectory() as temp:
     project.write_text('{}', encoding='utf-8')
     server = Server()
     workflows.register(server, project)
+    template = server.actions['project.install_platforming_template_assets']
+    assert set(template.input_schema['properties']) == {'EngineRoot'}
+    assert not template.input_schema['additionalProperties']
+    assert template.handler({'source': 'user-path'})['error'] == 'invalid_workflow_arguments'
+    named_test = server.actions['project.test']
+    assert named_test.input_schema['properties']['TestName']['maxLength'] == 200
+    assert 'TestName' not in named_test.input_schema.get('required', [])
     record_actor = server.actions['project.record_actor_properties']
     compare_actor = server.actions['project.compare_actor_properties']
     assert record_actor.input_schema['required'] == ['task', 'map', 'actor', 'properties']

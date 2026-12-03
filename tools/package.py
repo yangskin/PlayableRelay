@@ -6,7 +6,7 @@ import json
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
 import tomllib
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,7 +15,7 @@ def release_files(root):
     seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
     files = {
         "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
-        "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
+        "tools/verify_map.py", "tools/project_brief.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
     }
     for example in ("snake-3d", "drawbridge"):
@@ -57,7 +57,9 @@ def add_member(bundle, name, data):
     info = ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
     info.create_system = 3
     info.external_attr = 0o100644 << 16
-    bundle.writestr(info, data, compress_type=ZIP_DEFLATED)
+    # Python distributions ship different deflate implementations. Store the
+    # entries so an independent checkout can reproduce the published digest.
+    bundle.writestr(info, data, compress_type=ZIP_STORED)
 
 
 def build(root, destination):

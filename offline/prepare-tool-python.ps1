@@ -39,7 +39,11 @@ try {
     [IO.File]::WriteAllText((Join-Path $staging $markerName), $runtime.sha256)
     # Windows can retain the just-executed interpreter's image handle briefly.
     for ($attempt=0; ; $attempt++) {
-        try { [IO.Directory]::Move($staging, $target); break }
+        try {
+            [IO.Directory]::Move($staging, $target)
+            $createdRuntime=$true
+            break
+        }
         catch [IO.IOException], [UnauthorizedAccessException] {
             if ([IO.File]::Exists($marker) -and [IO.File]::ReadAllText($marker).Trim() -eq $runtime.sha256) {
                 Test-ToolPython $target
@@ -53,5 +57,9 @@ try {
     if ([IO.Directory]::Exists($staging) -and [IO.Directory]::GetParent([IO.Path]::GetFullPath($staging)).FullName -eq $parent) {
         [IO.Directory]::Delete($staging, $true)
     }
+}
+if ($createdRuntime -and $target -ieq (Join-Path $env:LOCALAPPDATA ("PlayableRelay/runtimes/python-" + $runtime.version))) {
+    & (Join-Path (Split-Path -Parent $PSScriptRoot) 'scripts/remove-environment.ps1') -Action record-new-cache -Scope UserTools -OwnedPath $target | Out-Host
+    if ($LASTEXITCODE) { throw 'Failed to record the tool Python removal inventory.' }
 }
 Write-Output "PYTHON_READY executable=$(Join-Path $target 'python.exe')"

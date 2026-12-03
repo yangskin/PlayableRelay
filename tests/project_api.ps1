@@ -15,7 +15,10 @@ function Assert-That($condition, [string]$message) { if (!$condition) { throw $m
 function Invoke-Api([string]$label, [string]$action, [string]$target, [string]$space, [string]$example) {
     $report = Join-Path $base ($label + '.json')
     $extra = @()
-    if ($example) { $extra = @('-Example',$example) }
+    if ($example) {
+        $extra = @('-Example',$example)
+        if ($label -ne 'creator-sample') { $extra += '-ValidationFixture' }
+    }
     $output = @(& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action $action -ProjectDirectory $target -SddSpace $space -ReportPath $report @extra 2>&1)
     $code = $LASTEXITCODE
     Assert-That (Test-Path -LiteralPath $report) "$label produced no JSON report: $output"
@@ -31,6 +34,8 @@ try {
     Assert-That ($plan.json.projectDirectory -eq $project -and $plan.json.sddSpace -eq $sdd -and $plan.json.sddMode -eq 'directory') 'Plan changed the confirmed locations.'
     Assert-That (!(Test-Path -LiteralPath $project) -and !(Test-Path -LiteralPath $sdd)) 'Planning changed the confirmed locations.'
     Assert-That ($plan.json.example -eq 'none') 'Generic plan unexpectedly selected a game.'
+    $premature = Invoke-Api 'creator-sample' 'plan-project' $project $sdd 'snake-3d'
+    Assert-That ($premature.code -ne 0 -and $premature.json.error -match 'neutral environment') 'Creator onboarding selected a game before design review.'
     $snake = Invoke-Api 'snake-plan' 'plan-project' $project $sdd 'snake-3d'
     Assert-That ($snake.code -eq 0 -and $snake.json.example -eq 'snake-3d') 'Snake plan lost the requested game.'
     $bridge = Invoke-Api 'bridge-plan' 'plan-project' $project $sdd 'drawbridge'

@@ -211,8 +211,12 @@ function Test-RelayElevated {
 
 function Install-RelayToolchain {
     param($Engine, [string] $Project, [switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory)
+    . (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
     $state = Get-RelayToolchain $Engine
-    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) { Write-Output 'TOOLCHAIN_REUSED'; return }
+    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) {
+        if (!$PlanOnly) { Complete-RelayPendingBuildTools }
+        Write-Output 'TOOLCHAIN_REUSED'; return
+    }
     $instances = @($state.Instances | Sort-Object { [version]$_.installationVersion } -Descending)
     $instance = $instances | Select-Object -First 1
     $layoutIssue = $null
@@ -263,6 +267,13 @@ function Install-RelayToolchain {
             if ($layout.channelId -like 'VisualStudio.17.*') { $major = 17; $edition = '2022' }
         }
         $operation = "new=Visual-Studio-$($product.Split('.')[-1])-$edition windowsBuild=$($state.WindowsBuild)"
+        if (!$Offline -and $product -eq 'Microsoft.VisualStudio.Product.BuildTools') {
+            $dedicated=Get-RelayDedicatedBuildToolsPath
+            if (!(Test-Path -LiteralPath $dedicated)) {
+                $arguments+=@('--installPath',('"'+$dedicated+'"'))
+                $recordDedicated=$true
+            }
+        }
         $source = $uri
     }
     if ($Offline) {
@@ -313,10 +324,17 @@ function Install-RelayToolchain {
             Add-Content -LiteralPath $log -Encoding UTF8
         $process = Start-Process @launch
         "finishedUtc=$([datetime]::UtcNow.ToString('o')) exitCode=$($process.ExitCode)" | Add-Content -LiteralPath $log -Encoding UTF8
-        if ($process.ExitCode -in @(3010,1641)) { Write-Output 'RESTART_REQUIRED After reboot, rerun the original setup command.'; return }
+        if ($process.ExitCode -in @(3010,1641)) {
+            if ($recordDedicated) { Set-RelayPendingBuildTools }
+            Write-Output 'RESTART_REQUIRED After reboot, rerun the original setup command.'; return
+        }
         if ($process.ExitCode -in @(1001,1003,1618,8006)) { throw "Microsoft Installer is busy or Visual Studio is open (exit $($process.ExitCode)). Close it when your work is saved and rerun setup." }
         if ($process.ExitCode -in @(5007,8010)) { throw "Microsoft Installer rejected the system requirements (exit $($process.ExitCode)). Check the OS, servicing updates and Microsoft installer log for the selected edition." }
         if ($process.ExitCode -ne 0) { throw "Visual Studio Installer exited $($process.ExitCode). Review the installer log and rerun install-toolchain." }
+        if ($recordDedicated) {
+            try { Save-RelayDedicatedBuildTools }
+            catch { Write-Output "TOOLCHAIN_OWNERSHIP_UNVERIFIED automaticRemoval=unavailable detail=$($_.Exception.Message)" }
+        }
         Write-RelayDoctor -Engine $Engine -Project $Project
     } catch {
         $reason = $_.Exception.Message
@@ -465,25 +483,30 @@ function Invoke-RelayObjectLookup {
 }
 
 function Invoke-RelayAutomation {
-    param($Engine, [string] $Project, [string] $ReportDir)
+    param($Engine, [string] $Project, [string] $ReportDir, [string] $TestName)
+    $named = $PSBoundParameters.ContainsKey('TestName')
+    if ($named -and ($TestName.Length -gt 200 -or $TestName -cnotmatch '\A[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+\z')) {
+        throw 'TestName must be one fully qualified dotted automation identifier.'
+    }
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
     if (!$ReportDir) { $ReportDir = Join-Path $descriptor.DirectoryName 'Saved/PlayableRelay/Reports' }
     $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportDir)
     $run = [IO.Directory]::CreateDirectory((Join-Path $destination ([guid]::NewGuid().ToString('N')))).FullName
     $screenshot = Join-Path $run 'PIE.png'
     $log = Join-Path $run 'automation.log'
-    $testName = 'PlayableRelay.Seed.Play'
+    if (!$named) { $TestName = 'PlayableRelay.Seed.Play' }
     $registration = Join-Path $descriptor.DirectoryName '.playablerelay/project.json'
-    if ([IO.File]::Exists($registration)) {
+    if (!$named -and [IO.File]::Exists($registration)) {
         $projectConfig = Get-Content -LiteralPath $registration -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         switch ($projectConfig.example) {
             'snake-3d' { $testName = 'PlayableRelay.Snake3D.Play' }
             'drawbridge' { $testName = 'PlayableRelay.Drawbridge.Play' }
         }
     }
+    $selector = if ($named) { '^' + $TestName + '$' } else { $TestName }
     $arguments = @('"' + $descriptor.FullName + '"')
     $arguments += @('-RenderOffscreen', '-nowrite', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',
-        ('-ExecCmds="Automation RunTests ' + $testName + '"'), '-TestExit="Automation Test Queue Empty"',
+        ('-ExecCmds="Automation RunTests ' + $selector + '"'), '-TestExit="Automation Test Queue Empty"',
         ('-ReportExportPath="' + $run + '"'), ('-abslog="' + $log + '"'), ('-RelayScreenshot="' + $screenshot + '"'))
     Write-Output "TESTING $testName log=$log"
     $process = Start-Process -FilePath $Engine.CmdEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -495,9 +518,15 @@ function Invoke-RelayAutomation {
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "UE Automation exited $($process.ExitCode). Inspect $log" }
     $summary = Get-Content -LiteralPath $report -Encoding UTF8 -Raw | ConvertFrom-Json
     $tests = @($summary.tests | Where-Object fullTestPath -eq $testName)
-    if ($tests.Count -ne 1 -or $tests[0].state -ne 'Success' -or $summary.failed -ne 0 -or
-        !(Test-Path -LiteralPath $screenshot -PathType Leaf) -or (Get-Item -LiteralPath $screenshot).Length -lt 8) {
-        throw "Expected a successful $testName and a rendered screenshot. Inspect $report"
+    if ($tests.Count -ne 1 -or ($named -and $summary.tests.Count -ne 1) -or $tests[0].state -ne 'Success' -or $summary.failed -ne 0) {
+        throw "Expected exactly one successful $TestName. Inspect $report"
     }
+    $hasImage = (Test-Path -LiteralPath $screenshot -PathType Leaf) -and (Get-Item -LiteralPath $screenshot).Length -ge 8
+    if ($named) {
+        [ordered]@{status='passed';test=$TestName;durationSeconds=$tests[0].duration;report=$report;
+            screenshot=$(if ($hasImage) { $screenshot } else { $null })} | ConvertTo-Json -Compress
+        return
+    }
+    if (!$hasImage) { throw "Expected a rendered screenshot. Inspect $report" }
     Write-Output "PLAY_VERIFIED report=$report screenshot=$screenshot"
 }

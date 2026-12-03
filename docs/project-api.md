@@ -5,8 +5,28 @@
 | 动作 | 行为 | 成功状态 |
 | --- | --- | --- |
 | `plan-project` | 检查目录及已有工程的归属，列出拟执行步骤。可在只有 Windows PowerShell 的机器运行。 | `planned` |
-| `provision-project` | 准备开发工具，创建工程、规格、Skills、MCP 和私有仓库，推送工程，构建并试玩。中断后对同一工程及 SDD 空间再次调用。 | `ready` |
+| `provision-project` | 准备开发工具、中性的验证工程、Skills、MCP 和私有仓库，推送工程，构建并运行环境探针。中断后对同一工程及 SDD 空间再次调用。 | `ready` |
 | `verify-project` | 在已登记的工程上复查规格、Skills、Git 和两项 MCP，重新构建并运行小游戏 PIE。 | `ready` |
+
+部署报告中的 `playtest` 字段记录引擎自动化检查。交付时向玩家提供可玩版本、启动入口和按键。玩家自己操作后提供的反馈才记入玩家试玩记录。
+
+### Creator decisions after environment readiness
+
+Use `-ProjectDirectory DIR` with each action and optionally `-ReportPath FILE`. The checks in the local readiness receipt must match this checkout and machine. Confirm and start use the shared project Memory MCP with LLM disabled by default. Each decision refers to the SHA-256 of the exact UTF-8 file bytes in `Design/GameBrief.md`. Changing the file requires review and confirmation of its new digest.
+
+| Action | Input | Result |
+| --- | --- | --- |
+| `review-brief` | The creator's one-page design with player goal, actions and feedback, first iteration scope and observable acceptance. Preserve the four HTML section markers when localizing headings. | Returns the text, digest and missing sections. A complete design is `awaiting-confirmation` until the creator approves it. |
+| `confirm-brief` | `-BriefSha256 SHA -CreatorStatement TEXT` quoting the creator's approval of the reviewed revision. | Returns `confirmed`, or the already-started status on replay. |
+| `start-implementation` | The confirmed digest and a separate explicit instruction from the creator to begin. | Returns `implementation-started` and the project Memory task. The agent may now implement the approved scope. |
+
+A conversation-only agent can prepare a scoped UTF-8 JSON request and give it to a Windows executor authorized by the creator. The executor chooses the local workspace and invokes the matching named action with `-ArgsFile FILE`. The action, schema and fields must match. The executor returns the resulting JSON to the conversation. Obtain each human decision in the creator's own language. The digest comes from review and the statement comes from the creator.
+
+```json
+{"schema":1,"action":"review-brief"}
+```
+
+Confirmation and start requests additionally include `briefSha256` and `creatorStatement`. A mismatch returns `brief_revision_changed`. Missing local readiness returns `environment_required`. Repeating a decision on the same revision reuses its Memory record. Native MCP clients use the project-bound server for subsequent editor operations. Routine environment, review and removal commands need no model API key.
 
 已初始化工程的 `sop-validate`、`sop-run` 和 `sop-status` 让客户端按定义运行同一组脚本并从 Memory MCP 续接。原生调用入口为 `task-memory -Project "<描述文件>" -MemoryTool memory_read -ArgsFile "<请求.json>"`。后端返回的错误码和任务权威状态保留给调用方。[Lisp SOP](lisp-sop.md)
 
@@ -18,6 +38,10 @@
 
 UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原生 MCP 的 Agent 读取工程内的 `.playablerelay/mcp/stdio.json`，仅有命令行的 Agent 可用 `relay.cmd editor-mcp` 调用同一服务。用 `ue_actions_search`、`ue_actions_schema` 发现安装版本的动作，随后用 `ue_actions_run` 执行。视觉任务保留引擎视口图像和同一次运行的日志。[视觉证据](visual-evidence.md)
 
+需要虚幻自带第三人称跑酷地图时，先查询 `project.install_platforming_template_assets` 的 schema。该动作首次加入开发候选，已发布的 dev13 尚未提供。它接受可选的 `EngineRoot`，从目标机的 UE 5.9 安装取得蓝图版跑酷地图、角色、输入和共享资产。首次成功返回 `installed`，内容相同返回 `reused`，遇到同名但内容不同的资产返回 `template_asset_conflict` 和相对路径。用回执中的 `map` 在工程 MCP 打开地图或指定地图试玩，再核对实际控制的 Pawn。工程的默认地图、输入配置和玩法绑定由工程作者维护。
+
+开发候选的 `project.test` 接受可选的 `TestName`，如 `PlayableRelay.Seed.Win`。省略时运行原有预设试玩。指定时精确运行一个已编译的测试；其名称由点分隔的 ASCII 字母、数字和下划线组成，最长 200 字符。工程 CLI 对应 `relay.cmd test -Project "<工程.uproject>" -TestName "<名称>"`。通过回执含 `test`、`durationSeconds` 和原始 `report` 路径；该用例自行产出截图时提供 `screenshot`，否则该字段为空。测试名和截图分别证明各自覆盖的内容。
+
 `ue_actions_search` 和 `ue_actions_schema` 可发现 `project.capture_gameplay` 与 `project.capture_editor_viewport`。两者接受可选 `map` 和 `reportDir`；前者还接受整数 `duration`（2–90 秒）、`frameRate`（1–30）及内联 `inputs`、`logCategories`、`expectedLogEvents`。输入按时间排序，例如 `{"at":1.0,"key":"E","event":"press"}`；预期日志项为 `{"category":"LogExample","contains":"started"}`，类别须列入 `logCategories`。调用返回执行结果和包含收据路径的输出；失败时保留诊断。采集会使用工程绑定的同一个 UEEditorMCP 会话和已校验运行时，不接受任意命令。
 
 本机原生 MP4 编码曾出现彩块；供审阅的视频采用引擎实采 PNG 序列及其请求时间编码，收据记录帧和时间，不能将请求频率当作实际采样率。底层 `capture.*` 动作仍可单独发现和使用。
@@ -28,7 +52,7 @@ UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原
 
 两个 UE 安装即使均为 5.9，也可能使用不同 BuildId。编辑器模块加载失败时，对照所选引擎的 `Engine/Build/Build.version` 和 `Engine/Binaries/Win64/UnrealEditor.modules`，再检查工程 `Binaries/Win64/UnrealEditor.modules` 与 UEEditorMCP 插件的对应文件。BuildId 不一致时选择原来构建这些模块的引擎，或用目标引擎重新构建工程及插件；保留工程 `Saved/Logs` 供诊断，不要仅按版本号认定二者兼容。
 
-工程记录所选案例，续跑时可省略 `-Example`。每个新案例使用单独工程目录。
+维护者在独立测试工程显式传入 `-ValidationFixture -Example <name>` 可使用下列验收案例。创作者引导默认使用环境探针。已有案例工程沿用登记的类型。
 
 | `-Example` | 工程玩法 | `relay.cmd test` 的验收名称 |
 | --- | --- | --- |

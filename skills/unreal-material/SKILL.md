@@ -1,14 +1,8 @@
 ---
 name: unreal-material
-description: 创建、修改或排查 Unreal 材质、材质实例和场景中的材质引用时使用。
+description: Edit Unreal materials and material instances while preserving assigned slots and artist overrides.
 ---
 
 # unreal-material
 
-先确认目标对象、材质槽、父材质、实例参数和引用，区分共享资产修改与单实例覆盖。修改并保存，检查编译与加载结果，在目标光照和视角下获取实际渲染画面；对比修改前后并检查细节。保存或编译成功不证明视觉效果符合要求。
-
-## 可执行路线
-
-例如调整某 Actor 的颜色：先确认 Actor 实例、材质槽与实际材质实例，记录原参数；在 Material Instance Editor 修改已存在的颜色参数并保存。重新打开核对参数，进入目标场景采集前后画面，检查是否只影响预期对象。共享实例会影响所有引用，需先确认影响范围。
-
-通过工程 UEEditor MCP 搜索资产读取、属性设置、保存和截图动作并读取当前 schema，仅调用支持的操作；动作不可用时报告缺口，不经 UI 或脚本绕过。若参数不存在，先检查父材质而非假设能设置；无法渲染时标记视觉验收未完成。
+Identify the material, parent, instances, parameter names and consuming mesh or component. Read the original values and determine whether the edit belongs on the parent or an instance. Use the named material actions discovered in the bound project MCP, then check compile and shader diagnostics, save and reopen. Compare the intended surface under the same lighting, exposure and camera, and verify the slot and instance assignments. Record any unavailable action.
