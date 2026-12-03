@@ -4,6 +4,7 @@ import runpy
 import sys
 
 source, packages, module, *arguments = sys.argv[1:]
+sys.argv = [module, *arguments]
 sys.path[:0] = [source, packages]
 sys.path[:0] = [os.path.join(packages, 'win32'), os.path.join(packages, 'win32', 'lib')]
 if hasattr(os, 'add_dll_directory'):
@@ -14,7 +15,28 @@ if module == 'servers.memory_server':
     logging.getLogger('mcp.server.lowlevel.server').setLevel(logging.WARNING)
     # Preserve explicitly configured upstream identities; only replace the OS-name fallback.
     from pathlib import Path
+    from servers.memory_server.dependency_guard import ensure_ready
+    from servers.memory_server.server_descriptions import SERVER_NAME
+    ensure_ready(SERVER_NAME)
     from servers.memory_server import memory_config
+    # The bundled Memory server has no project instructions in its handshake.
+    # Preserve upstream text if a subsequent compatible pin supplies its own.
+    from servers.memory_server import server as memory_server
+    upstream_create = memory_server.create_server
+
+    def create_project_memory_server(config):
+        server = upstream_create(config)
+        guidance = (
+            'Start each development task with memory_read(operation="task_context", user_goal=the current request). '
+            'Retain context_token and task_id. Before a commit or handoff, use memory_write(operation="record") '
+            'to save a verified project decision, changed paths, evidence and remaining work. Use scope="project_shared" '
+            'and distill=false for shared decisions. Check ok and read the record back with memory_read. '
+            'Use memory_write(operation="checkpoint") for resumable work. Remote memory_task_sync requires a connected Memory Hub.'
+        )
+        server.instructions = '\n\n'.join(filter(None, (server.instructions, guidance)))
+        return server
+
+    memory_server.create_server = create_project_memory_server
     # New upstream configuration is deterministic and offline by default.
     # Existing project configuration remains authoritative and is not edited.
     defaults = memory_config.DEFAULT_CONFIG_CONTENT['key_documents']
@@ -57,7 +79,6 @@ if os.name == 'nt' and module == 'servers.memory_server' and any(a.startswith('\
             value = ('\\\\?\\UNC\\' + value[2:]) if value.startswith('\\\\') else ('\\\\?\\' + value)
         return Path(value)
     memory_paths._normalize_path = _normalize_long_path
-sys.argv = [module, *arguments]
 if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT'):
     import logging
     logging.basicConfig(level=logging.WARNING)
@@ -75,5 +96,7 @@ if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT')
     from ue_mcp_workflows import register
     register(server_unified, os.environ['UE_MCP_PROJECT'])
     server_unified.main()
+elif module == 'servers.memory_server':
+    raise SystemExit(memory_server.main())
 else:
     runpy.run_module(module, run_name="__main__")

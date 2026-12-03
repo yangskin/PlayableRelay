@@ -53,6 +53,10 @@ with tempfile.TemporaryDirectory() as temp:
     cpp = server.actions['project.generate_cpp_database']
     assert cpp.input_schema['required'] == ['SourceFile'] and not cpp.input_schema['additionalProperties']
     assert cpp.handler({'Command':'anything'})['error'] == 'invalid_workflow_arguments'
+    location = server.actions['project.locate_cpp_definition']
+    assert location.input_schema['required'] == ['SourceFile','Line','Symbol']
+    assert location.handler({'SourceFile':'Source/Game.cpp','Line':True,'Symbol':'GetWorld'})['error'] == 'invalid_cpp_location'
+    assert set(server.actions['project.prepare_cpp_index'].input_schema['properties']) == {'Target','EngineRoot'}
     schema = server.actions['project.package_playtest'].input_schema
     assert schema['required'] == ['Revision', 'Destination']
     assert 'ControlsFile' in schema['properties']

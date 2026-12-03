@@ -3,7 +3,7 @@ function Get-RelayCapabilityMap {
     $files = [ordered]@{
         'managed-state' = @('offline/managed.gitattributes')
         'deploy-skill' = @('skills/playablerelay-deploy/SKILL.md')
-        'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','material','niagara','python','sdd','validation' |
+        'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','material','memory','niagara','python','sdd','validation','visual-review' |
             ForEach-Object { "skills/unreal-$_/SKILL.md" })
         'asset-reimport' = @('skills/unreal-asset-reimport/.gitattributes', 'skills/unreal-asset-reimport/SKILL.md',
             'skills/unreal-asset-reimport/scripts/snapshot_assets.py',

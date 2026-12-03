@@ -2,10 +2,13 @@
 from functools import partial
 from hashlib import sha256
 import json
+import importlib.util
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 from contextlib import contextmanager, ExitStack
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
@@ -59,6 +62,7 @@ WORKFLOWS = {
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
     'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
+    'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode')),
     'play': ('Launch this project in its playable mode.', ('EngineRoot','Map')),
     'test': ('Run the preset PIE check, or one fully qualified automation test by TestName, and return the engine report.', ('EngineRoot','ReportDir','TestName')),
@@ -199,6 +203,33 @@ def run_capture(project, action, params):
         stack.close()
 
 
+def locate_cpp_definition(project, params):
+    required = {'SourceFile', 'Line', 'Symbol'}
+    if (not isinstance(params, dict) or not required <= params.keys() or params.keys() - required - {'EngineRoot', 'Target'}
+            or type(params['Line']) is not int or params['Line'] < 1 or not isinstance(params['Symbol'], str)
+            or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', params['Symbol'])):
+        return {'success': False, 'error': 'invalid_cpp_location', 'recovery': 'Supply the project source, one-based line and one identifier.'}
+    build = run_workflow(project, 'generate-cpp-database', {k: v for k, v in params.items() if k not in ('Line', 'Symbol')})
+    if not build['success']:
+        return build
+    try:
+        receipt = build['receipt']
+        with powershell_runtime(project) as (root, manifest):
+            name = 'tools/ue_locate_cpp.py'
+            script = extended_path(root / name)
+            if sha256(script.read_bytes()).hexdigest() != manifest['files'].get(name):
+                raise ValueError('The installed clangd client differs from the release manifest.')
+            spec = importlib.util.spec_from_file_location('relay_cpp_lookup', script)
+            client = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(client)
+            result = client.locate(SimpleNamespace(file=Path(receipt['source']), compile_db=Path(receipt['database']).parent,
+                                                   clangd='clangd', timeout=240, line=params['Line'], symbol=params['Symbol']))
+        return {'success': True, 'receipt': dict(result, target=receipt['target'], log=receipt['log'])}
+    except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        return {'success': False, 'error': 'cpp_navigation_failed', 'message': str(exc),
+                'recovery': 'Check the source line, installed clangd and the UBT database receipt.', 'databaseReceipt': build.get('receipt')}
+
+
 def run_workflow(project, action, params):
     asset = action in ue_asset_contract.OPERATIONS
     if asset:
@@ -248,7 +279,7 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
-        wants_receipt = (asset or action in ('open-editor', 'generate-cpp-database', 'install-platforming-template-assets')
+        wants_receipt = (asset or action in ('open-editor', 'generate-cpp-database', 'prepare-cpp-index', 'install-platforming-template-assets')
                          or (action == 'test' and 'TestName' in params))
         if wants_receipt and proc.stdout.strip():
             try:
@@ -275,6 +306,13 @@ def register(server, project):
     if project.suffix.lower() != '.uproject':
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
     task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
+    cpp_fields = {k: {'type': 'string'} for k in ('SourceFile', 'EngineRoot', 'Target')}
+    cpp_fields.update(Line={'type': 'integer', 'minimum': 1}, Symbol={'type': 'string', 'pattern': '^[A-Za-z_][A-Za-z0-9_]*$'})
+    definition = ActionDef(id='project.locate_cpp_definition', command='project_locate_cpp_definition',
+                           tags=('project','cpp','clangd'), description='Resolve one identifier use in a project .cpp file through UBT and clangd LSP. Line is one-based.',
+                           input_schema={'type':'object','properties':cpp_fields,'required':['SourceFile','Line','Symbol'],
+                                         'additionalProperties':False}, risk='low')
+    server.register_host_action(definition, partial(locate_cpp_definition, project))
     for mode, fields, description in (
         ('record', {'task': task, 'map': {'type':'string', 'pattern':'^/Game/'},
                     'actor': {'type':'string', 'minLength':1, 'description':'Exact instance name in the open map.'},

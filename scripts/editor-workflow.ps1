@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database','asset-workflow','install-platforming-template-assets')][string]$Action,
+    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database','prepare-cpp-index','asset-workflow','install-platforming-template-assets')][string]$Action,
     [Parameter(Mandatory=$true)][string]$Project,
     [Parameter(Mandatory=$true)][string]$RequestPath
 )
@@ -59,6 +59,7 @@ try {
     $allowed = @{
         'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map');
         'generate-cpp-database'=@('EngineRoot','Target','SourceFile');
+        'prepare-cpp-index'=@('EngineRoot','Target');
         'test'=@('EngineRoot','ReportDir','TestName'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
         'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
         'discover-editor-tools'=@('EngineRoot','ReportPath'); 'open-editor'=@('EngineRoot','Mode')
@@ -165,6 +166,7 @@ try {
         }
         'build' { if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
         'generate-cpp-database' { New-RelayCppDatabase @argsUE -SourceFile $params.SourceFile -Target $params.Target }
+        'prepare-cpp-index' { New-RelayCppDatabase @argsUE -ProjectIndex -Target $params.Target }
         'play' { if ($params.Map) { $argsUE.Map=$params.Map }; Invoke-RelayPlay @argsUE }
         'test' {
             if ($params.ReportDir) { $argsUE.ReportDir=$params.ReportDir }
@@ -207,7 +209,7 @@ try {
             recovery='Check the bound project and its UE 5.9 installation, then retry the same named asset action.'} | ConvertTo-Json -Compress
         exit 1
     }
-    if ($Action -eq 'generate-cpp-database') {
+    if ($Action -in 'generate-cpp-database','prepare-cpp-index') {
         [ordered]@{status='failed';error='cpp_database_failed';message=$_.Exception.Message;
             recovery='Check the project-relative .cpp path, Editor target, selected UE installation and the UBT log if present.'} | ConvertTo-Json -Compress
         exit 1

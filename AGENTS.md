@@ -4,6 +4,8 @@ For the staged creator workflow, read the [development plan](docs/development-pl
 
 For WorkBuddy, Claude, Codex and ChatGPT, build the [client imports](clients/README.md) from the exact released init ZIP. Run `tests/client_skills.py` against the resulting archives. Record native skill discovery, Windows execution and hosted UI acceptance separately.
 
+For changes to creator skills or UE 5.9 tooling, consult the [P111 migration and capability audit](docs/validation/p111-skill-migration.md). Keep the creator rules, Memory handshake and installed skills in English. Verify the published index, engine and project definitions, and editor evidence on a neutral fixture with `tests/ue59_project_capabilities.py`.
+
 For an operations-only follow-up to a published initialization release, run `uv run --locked python tools/package_remote_skill.py --field-revision N` at the follow-up commit. Check the embedded initialization ZIP against the published SHA-256 and publish the distinctly named field ZIP and its checksum together.
 
 The development, project creation and engine acceptance baseline is UE 5.9. First read [README](README.md) and the [phase-one acceptance record](docs/phase-one.md). Work as a general repository agent: inspect existing implementation, project API, tests and CI, continue the requested development, and report actual evidence and gaps. Use independent projects and SDD spaces for tests.

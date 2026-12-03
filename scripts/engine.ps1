@@ -402,18 +402,25 @@ function Invoke-RelayBuild {
 }
 
 function New-RelayCppDatabase {
-    param($Engine, [string] $Project, [string] $SourceFile, [string] $Target)
+    param($Engine, [string] $Project, [string] $SourceFile, [string] $Target, [switch] $ProjectIndex)
     $folder = [IO.Path]::GetDirectoryName($Project)
-    if (!$SourceFile) { throw 'Supply SourceFile as a project-relative .cpp path.' }
-    $relative = $SourceFile.Replace('\','/')
-    if ($relative -notmatch '^(?:Source/|Plugins/[^:]+/Source/)[^:]+\.cpp$' -or
-        $relative -match '(^|/)(\.{1,2}|)(/|$)' -or $relative -match '[*?"<>|]') {
-        throw 'Pass the project-relative path of one .cpp file in Source or a project plugin Source directory.'
-    }
-    $source = Get-Item -LiteralPath (Join-Path $folder $relative) -ErrorAction Stop
-    if ($source.PSIsContainer) { throw 'SourceFile must be a C++ translation unit.' }
-    for ($item = $source; $item.FullName -ine $folder; $item = Get-Item -LiteralPath ([IO.Path]::GetDirectoryName($item.FullName))) {
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The selected source crosses a reparse point. Select a source inside this project.' }
+    if ($ProjectIndex) {
+        $leaf = [IO.Path]::GetFileName($folder)
+        if ($leaf -match '[;*?]|\.\.\.') { throw 'The project directory name contains a UBT filter separator or wildcard.' }
+        $filter = ".../$leaf/Source/...;.../$leaf/Plugins/.../Source/..."
+    } else {
+        if (!$SourceFile) { throw 'Supply SourceFile as a project-relative .cpp path.' }
+        $relative = $SourceFile.Replace('\','/')
+        if ($relative -notmatch '^(?:Source/|Plugins/[^:]+/Source/)[^:]+\.cpp$' -or
+            $relative -match '(^|/)(\.{1,2}|)(/|$)' -or $relative -match '[*?"<>|]') {
+            throw 'Pass the project-relative path of one .cpp file in Source or a project plugin Source directory.'
+        }
+        $source = Get-Item -LiteralPath (Join-Path $folder $relative) -ErrorAction Stop
+        if ($source.PSIsContainer) { throw 'SourceFile must be a C++ translation unit.' }
+        for ($item = $source; $item.FullName -ine $folder; $item = Get-Item -LiteralPath ([IO.Path]::GetDirectoryName($item.FullName))) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The selected source crosses a reparse point. Select a source inside this project.' }
+        }
+        $filter = ".../$relative"
     }
     $targets = @(Get-ChildItem -LiteralPath (Join-Path $folder 'Source') -File -Filter '*.Target.cs')
     if (!$Target) {
@@ -426,10 +433,35 @@ function New-RelayCppDatabase {
     $runner = Join-Path $Engine.Root 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe'
     $ubt = Join-Path $Engine.Root 'Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'
     $log = Join-Path $output 'ubt.log'
-    & $runner $ubt '-Mode=GenerateClangDatabase' $Target Win64 Development "-Project=$Project" "-OutputDir=$output" "-Include=.../$relative" -NoPCH -NoUnity -WaitMutex "-Log=$log" | Out-Null
+    & $runner $ubt '-Mode=GenerateClangDatabase' $Target Win64 Development "-Project=$Project" "-OutputDir=$output" "-Include=$filter" -NoPCH -NoUnity -WaitMutex "-Log=$log" | Out-Null
     if ($LASTEXITCODE) { throw "UBT compilation database generation failed (exit $LASTEXITCODE). Inspect $log." }
     $database = Join-Path $output 'compile_commands.json'
     $entries = @(Get-Content -Raw -Encoding UTF8 -LiteralPath $database | ConvertFrom-Json)
+    if ($ProjectIndex) {
+        $prefix = $folder.TrimEnd('\') + '\'
+        $local = @($entries | ForEach-Object { $_ } | Where-Object {
+            $path = [IO.Path]::GetFullPath($_.file)
+            $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+                $path.Substring($prefix.Length).Replace('\','/') -match '^(Source/|Plugins/.+/Source/)'
+        })
+        if (!$local.Count) { throw "UBT returned no project translation units. Inspect $log." }
+        $index = [IO.Directory]::CreateDirectory((Join-Path $folder 'Intermediate/PlayableRelay/clangd')).FullName
+        $published = Join-Path $index 'compile_commands.json'
+        $partial = Join-Path $index ([guid]::NewGuid().ToString('N') + '.tmp')
+        try {
+            [IO.File]::WriteAllText($partial,(ConvertTo-Json -InputObject $local -Depth 5),[Text.UTF8Encoding]::new($false))
+            if (!(Test-Path -LiteralPath $published)) {
+                try { [IO.File]::Move($partial,$published) } catch [IO.IOException] { if (!(Test-Path -LiteralPath $published)) { throw } }
+            }
+            if (Test-Path -LiteralPath $partial) {
+                $backup = $partial + '.old'
+                [IO.File]::Replace($partial,$published,$backup)
+                [IO.File]::Delete($backup)
+            }
+        } finally { if ([IO.File]::Exists($partial)) { [IO.File]::Delete($partial) } }
+        [ordered]@{status='ready';target=$Target;database=$published;entries=$local.Count;log=$log} | ConvertTo-Json -Compress
+        return
+    }
     $matches = @($entries | ForEach-Object { $_ } | Where-Object { $_.file -and [IO.Path]::GetFullPath($_.file) -ieq $source.FullName })
     if (!$matches.Count) { throw "The compilation database contains no entry for the requested source. Inspect $log." }
     [ordered]@{status='ready';source=$source.FullName;target=$Target;database=$database;log=$log} | ConvertTo-Json -Compress

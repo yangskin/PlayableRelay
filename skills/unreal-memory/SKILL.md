@@ -1,0 +1,14 @@
+---
+name: unreal-memory
+description: Recover a project task, save a verified decision or checkpoint, and hand off evidence through the project's Memory MCP.
+---
+
+# Task memory
+
+Start with the current project's `project-memory-mcp`. Read its advertised tool schemas. Call `memory_read` with `operation: task_context` and the creator's goal. Keep the returned `task_id` and `context_token` together for this task. Read the relevant records before making changes.
+
+Write a durable project decision when its outcome has been verified. Pass the returned token and task ID to `memory_write` with `operation: record`, `scope: project_shared`, `record_kind: decision`, `distill: false` and `content_markdown`. Record what changed, why, the project-relative evidence, and any remaining uncertainty. Preserve the creator's words for approvals. Use `operation: checkpoint` and the phase from the live schema for interrupted work.
+
+Check the response's `ok`, ID and path. Read the decision back using `memory_read` and the record ID or a distinctive evidence key with `search_records`. Before retrying a write whose outcome is uncertain, look for the existing record. Include the relevant shared journal changes in the same project commit as the work. Personal notes and machine-specific configuration stay local.
+
+The local workflow uses a stable device-user identity and runs with LLM features disabled by default. For explicitly configured remote coordination, use `memory_task_sync` with an active Memory Hub and its returned version and assignment epoch. Treat Hub board messages as advisory. Continue local work when the Hub is unavailable and preserve the reported error.

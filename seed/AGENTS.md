@@ -1,5 +1,11 @@
 # Making a game with an agent
 
+## Start a development task
+
+Use the project-bound `project-memory-mcp`. Call `memory_read(operation="task_context", user_goal=<current request>)` before editing. Keep the returned `context_token` and `task_id` for task-scoped reads, writes and checkpoints. Read the relevant specification and follow the request from its actual entry point through its callers, project configuration and affected assets.
+
+Before committing or handing off a meaningful change, call `memory_write(operation="record", record_kind="decision", scope="project_shared", distill=false, context_token=..., task_id=..., content_markdown=...)` for a verified decision. Include the changed paths, observed result, evidence and remaining work. Use a checkpoint for resumable progress. Check `ok` and the returned record ID, then read the record back. Stage only the relevant shared memory files with the change. Keep personal notes, credentials and local paths private. The [project memory skill](.agents/skills/unreal-memory/SKILL.md) covers retry, readback and the optional Hub.
+
 Read the project's existing conventions first. Deployment and recovery are described in [.playablerelay/skills/playablerelay-deploy/SKILL.md](.playablerelay/skills/playablerelay-deploy/SKILL.md). The initialized project includes `.playablerelay/runtime/relay.cmd`; use the matching release runtime and pass `-Project` for this project.
 
 Read `Design/SddSpace.md` and its linked specifications, then load relevant development Skills under `.agents/skills/`. Use project Memory MCP to recover decisions and validation records and the project-bound UEEditor MCP to query the correct project. To verify an initialized project, use `verify-project` with its original project directory and SDD space. New projects begin with a neutral environment; the creator authors or coauthors at least one page in `Design/GameBrief.md`, confirms its exact SHA-256, and explicitly says to begin before implementation. See the initialization Skill for review and confirmation actions.

@@ -85,3 +85,9 @@ UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原
 ### 接续正在启动的编辑器
 
 `project.open_editor` 成功时返回编辑器 PID 和工程。多个客户端同时打开时，`editor_open_in_progress` 表示另一客户端正在启动。若 UE 进程已存在而监听尚未就绪，`editor_start_pending` 会在能唯一识别进程时返回 PID。稍后对同一工程重试该动作，并用 `editor.get_project_identity` 核对身份。`editor_port_in_use` 表示端口上已有别的工程或进程，`editor_build_id_mismatch` 提示按选定引擎重新编译对应模块。
+
+### C++ navigation on UE 5.9
+
+The bound UEEditor MCP exposes `project.prepare_cpp_index` for IDEs. It accepts optional `EngineRoot` and `Target`, and returns a project compilation database, entry count, target and UBT log. New workspaces include a root `.clangd` pointing to `Intermediate/PlayableRelay/clangd`. Regenerate the index after changing modules, targets or build rules.
+
+For a single definition use `project.locate_cpp_definition` with a project-relative `SourceFile`, one-based integer `Line` and identifier `Symbol`. It generates the source-specific database and returns the clangd executable and version, resolved declaration paths and lines. Existing clients can still call `project.generate_cpp_database` for a single translation unit.

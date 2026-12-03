@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = {
     'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor',
     'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
-    'unreal-validation',
+    'unreal-validation', 'unreal-memory', 'unreal-visual-review',
 }
 FORBIDDEN = re.compile(r'\bp111\b|\bdonor\b|\bdrawbridge\b|吊桥|贪吃蛇', re.I)
 EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
@@ -26,8 +26,14 @@ def main():
                    if path.is_file())
     names = {path.relative_to(ROOT).as_posix() for path in paths}
     assert names == EXPECTED, f'Unexpected or missing skill files: {sorted(names ^ EXPECTED)}'
+    for name in ('seed/AGENTS.md', 'skills/playablerelay-init/SKILL.md', 'skills/playablerelay-deploy/SKILL.md',
+                 'tools/dev_mcp_launcher.py', 'tools/dev_mcp_verify.py'):
+        assert not re.search(r'[\u3400-\u9fff]', (ROOT / name).read_text('utf-8')), f'Untranslated bootstrap guidance: {name}'
     for path in paths:
-        match = FORBIDDEN.search(path.read_text(encoding='utf-8'))
+        content = path.read_text(encoding='utf-8')
+        if path.suffix == '.md':
+            assert not re.search(r'[\u3400-\u9fff]', content), f'Untranslated agent guidance: {path}'
+        match = FORBIDDEN.search(content)
         assert not match, f'{path.relative_to(ROOT)}: project-specific term {match.group()}'
     if args.archive:
         with ZipFile(args.archive) as archive:

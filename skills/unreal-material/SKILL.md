@@ -5,4 +5,6 @@ description: Edit Unreal materials and material instances while preserving assig
 
 # unreal-material
 
+For a graph change record the output pin, consuming property and referenced texture or function asset path. Inspect type and sampler expectations. Read the compiler diagnostics for the intended feature level. A successful save alone does not establish shader compilation or appearance.
+
 Identify the material, parent, instances, parameter names and consuming mesh or component. Read the original values and determine whether the edit belongs on the parent or an instance. Use the named material actions discovered in the bound project MCP, then check compile and shader diagnostics, save and reopen. Compare the intended surface under the same lighting, exposure and camera, and verify the slot and instance assignments. Record any unavailable action.

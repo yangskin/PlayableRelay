@@ -1,4 +1,5 @@
 #include "RelaySample.h"
+#include "Components/InputComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMeshActor.h"

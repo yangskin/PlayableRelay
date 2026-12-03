@@ -1,0 +1,4 @@
+CompileFlags:
+  CompilationDatabase: Intermediate/PlayableRelay/clangd
+  # Let the active clangd use its matching builtin headers.
+  Remove: [-resource-dir=*]

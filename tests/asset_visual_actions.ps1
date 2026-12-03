@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string] $Archive, [Parameter(Mandatory)][string] $EngineRoot,
       [Parameter(Mandatory)][string] $EvidenceDirectory, [string] $InstallerDirectory, [switch] $Offline,
-      [string] $EditorGate)
+      [string] $EditorGate, [string] $PreparedFixture)
 $ErrorActionPreference = 'Stop'
 $zip = (Get-Item -LiteralPath $Archive).FullName
 $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EvidenceDirectory)
@@ -14,6 +14,19 @@ Expand-Archive -LiteralPath $zip -DestinationPath $runtime
 $relay = Join-Path $runtime 'relay.cmd'
 $game = Join-Path $scratch 'sample project'
 $project = Join-Path $game 'RelaySeed.uproject'
+if ($PreparedFixture) {
+    $project = (Get-Item -LiteralPath $PreparedFixture -ErrorAction Stop).FullName
+    $game = Split-Path -Parent $project
+    if ([IO.Path]::GetExtension($project) -ine '.uproject' -or
+        !(Test-Path -LiteralPath (Join-Path $game 'Saved/PlayableRelay/environment-ready.json') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $game 'Content/VisualProof'))) {
+        throw 'Select an initialized disposable fixture with an unused /Game/VisualProof folder.'
+    }
+    $installed = Join-Path $game '.playablerelay/runtime/release-manifest.json'
+    if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath (Join-Path $runtime 'release-manifest.json')).Hash) {
+        throw 'The prepared fixture must use the runtime from the specified release ZIP.'
+    }
+}
 $steps = [ordered]@{}
 
 function Check($Condition,[string] $Message) { if (!$Condition) { throw $Message } }
@@ -66,20 +79,22 @@ function Run-Asset([string]$Label,[string]$Action,[hashtable]$Request,[string]$E
     $steps[$Label] = [ordered]@{status=$data.status;runId=$data.runId;error=$data.error;editorLogSha256=$data.logSha256}
     return $data
 }
-& $relay create -PrepareOnly -Destination $game *> (Join-Path $out 'create.log')
-Check ($LASTEXITCODE -eq 0) 'Release project creation failed; inspect create.log.'
-$privateRuntime = Join-Path $game '.playablerelay/runtime'
-Expand-Archive -LiteralPath $zip -DestinationPath $privateRuntime
-$configArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + (Join-Path $runtime 'scripts/dev-mcp.ps1') + '"'),
-    '-Action','Configure','-Project',('"' + $project + '"'))
-if ($Offline) { $configArgs += '-Offline' }
-if ($InstallerDirectory) { $configArgs += @('-InstallerDirectory',('"' + $InstallerDirectory + '"')) }
-$ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-$configured = Start-Process -FilePath $ps -ArgumentList $configArgs -WindowStyle Hidden -Wait -PassThru `
-    -RedirectStandardOutput (Join-Path $out 'config.log') -RedirectStandardError (Join-Path $out 'config-stderr.log')
-Check ($configured.ExitCode -eq 0) 'MCP configuration failed; inspect config.log and config-stderr.log.'
-& $relay build -Project $project -EngineRoot $EngineRoot *> (Join-Path $out 'build.log')
-Check ($LASTEXITCODE -eq 0) 'Release Editor build failed; inspect build.log.'
+if (!$PreparedFixture) {
+    & $relay create -PrepareOnly -Destination $game *> (Join-Path $out 'create.log')
+    Check ($LASTEXITCODE -eq 0) 'Release project creation failed; inspect create.log.'
+    $privateRuntime = Join-Path $game '.playablerelay/runtime'
+    Expand-Archive -LiteralPath $zip -DestinationPath $privateRuntime
+    $configArgs = @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + (Join-Path $runtime 'scripts/dev-mcp.ps1') + '"'),
+        '-Action','Configure','-Project',('"' + $project + '"'))
+    if ($Offline) { $configArgs += '-Offline' }
+    if ($InstallerDirectory) { $configArgs += @('-InstallerDirectory',('"' + $InstallerDirectory + '"')) }
+    $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+    $configured = Start-Process -FilePath $ps -ArgumentList $configArgs -WindowStyle Hidden -Wait -PassThru `
+        -RedirectStandardOutput (Join-Path $out 'config.log') -RedirectStandardError (Join-Path $out 'config-stderr.log')
+    Check ($configured.ExitCode -eq 0) 'MCP configuration failed; inspect config.log and config-stderr.log.'
+    & $relay build -Project $project -EngineRoot $EngineRoot *> (Join-Path $out 'build.log')
+    Check ($LASTEXITCODE -eq 0) 'Release Editor build failed; inspect build.log.'
+}
 if ($EditorGate) {
     $deadline = [DateTime]::UtcNow.AddMinutes(30)
     while (!(Test-Path -LiteralPath $EditorGate -PathType Leaf) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Seconds 1 }

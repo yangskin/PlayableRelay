@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 from queue import Empty, Queue
 import shutil
@@ -11,6 +12,20 @@ from threading import Thread
 from time import monotonic
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
+
+
+def find_clangd(name="clangd"):
+    executable = shutil.which(name)
+    if executable or name != "clangd":
+        return executable
+    programs = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
+    candidates = [programs / "LLVM/bin/clangd.exe"]
+    installer = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    if installer.is_file():
+        result = subprocess.run([str(installer), "-all", "-products", "*", "-property", "installationPath", "-utf8"],
+                                capture_output=True, encoding="utf-8-sig", timeout=15)
+        candidates.extend(Path(line) / "VC/Tools/Llvm/x64/bin/clangd.exe" for line in result.stdout.splitlines() if line.strip())
+    return next((str(path) for path in candidates if path.is_file()), None)
 
 
 def read_messages(pipe, inbox):
@@ -66,9 +81,10 @@ def locate(args):
     if not args.symbol or line.count(args.symbol) != 1:
         raise ValueError("The selected line must contain exactly one occurrence of the requested symbol.")
     utf16_column = len(line[:line.index(args.symbol)].encode("utf-16-le")) // 2
-    executable = shutil.which(args.clangd)
+    executable = find_clangd(args.clangd)
     if not executable:
-        raise FileNotFoundError("Locate clangd.exe and pass --clangd with its absolute path.")
+        raise FileNotFoundError("Install LLVM clangd or the Visual Studio C++ Clang tools, then retry.")
+    version = subprocess.run([executable, "--version"], capture_output=True, text=True, check=True, timeout=15).stdout.splitlines()[0]
     uri = source.as_uri()
     command = [executable, f"--compile-commands-dir={database.parent}", "--background-index=0", "--log=error"]
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr) as process:
@@ -102,7 +118,8 @@ def locate(args):
         locations.append({"file": str(target), "line": match["range"]["start"]["line"] + 1})
     if not locations:
         raise ValueError("No declaration found. Regenerate the database for this module and verify the source line.")
-    return {"status": "found", "symbol": args.symbol, "file": str(source), "line": args.line, "locations": locations}
+    return {"status": "found", "symbol": args.symbol, "file": str(source), "line": args.line,
+            "clangd": executable, "version": version, "database": str(database), "locations": locations}
 
 
 if __name__ == "__main__":

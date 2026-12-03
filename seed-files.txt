@@ -1,4 +1,5 @@
 RelaySeed.uproject
+.clangd
 Config/DefaultEngine.ini
 Design/Gameplay.md
 Design/GameBrief.md

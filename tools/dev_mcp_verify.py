@@ -29,7 +29,13 @@ async def open_session(server_name):
     server = StdioServerParameters(command=entry["command"], args=entry.get("args", []), env=env)
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as session:
-            await session.initialize()
+            initialized = await session.initialize()
+            if server_name == "project-memory-mcp":
+                instructions = initialized.instructions or ""
+                required = ('task_context', 'context_token', 'task_id', 'memory_write(operation="record")',
+                            'read the record back', 'memory_write(operation="checkpoint")')
+                if not all(term in instructions for term in required):
+                    raise RuntimeError("The Memory MCP initialization response lacks the task write instructions.")
             async def call(tool, arguments):
                 result = await session.call_tool(tool, arguments)
                 if result.isError:
@@ -94,9 +100,9 @@ async def main():
         print("LONG_PATH_CONTAINMENT_OK", flush=True)
         return
 
-    marker = "PlayableRelayMCPProjectDecision20261202"
-    content = marker + "\n\n开发前阅读已确认的设计文档和工程约定；保留创作者手调值，修改前先核对现有工程状态。"
-    task_marker = "PlayableRelayTaskMemoryReadinessV1"
+    marker = "PlayableRelayProjectMemoryReadinessV2"
+    content = marker + "\n\nThe project uses local Memory MCP for shared decisions. Verify a decision by reading it from a fresh connection."
+    task_marker = "PlayableRelayTaskMemoryReadinessV2"
 
     async def search(call, query, task_id=None):
         arguments = {"operation": "search_records", "query": query}
@@ -126,7 +132,7 @@ async def main():
         if not await search(call, task_marker, task_id):
             written = await call("memory_write", {"operation": "record", "context_token": context["context_token"],
                 "task_id": task_id, "record_kind": "decision", "scope": "project_shared", "distill": False,
-                "content_markdown": task_marker + "\n\n任务记忆已接入；下一步按工程规则继续工作。"})
+                "content_markdown": task_marker + "\n\nTask-scoped memory is available. Read the current project rules before continuing development."})
             if not written.get("ok"):
                 raise RuntimeError("Task record write failed: " + str(written.get("error")))
         checkpoint = await call("memory_write", {"operation": "checkpoint", "context_token": context["context_token"],
@@ -142,6 +148,7 @@ async def main():
     if not tasks:
         raise RuntimeError("Task-attributed record was not found by a fresh Memory MCP process")
     print("MEMORY_MCP_DECISION_ROUNDTRIP_OK id=" + str(records[0]["id"]), flush=True)
+    print("MEMORY_MCP_INSTRUCTIONS_OK task_context record checkpoint readback", flush=True)
     print("MEMORY_MCP_TASK_READY task=" + task_id + " id=" + str(tasks[0]["id"]), flush=True)
     if mode == "memory":
         return
