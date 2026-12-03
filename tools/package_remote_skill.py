@@ -20,6 +20,7 @@ FIELD_FILES = (
     "scripts/Get-RelayDeploymentIncident.ps1",
     "scripts/Transfer-RelayEvidence.ps1",
     "scripts/Test-RelayPrivateGitRestore.ps1",
+    "scripts/Test-RelayOfflineProject.ps1",
     "scripts/Export-RelayDeploymentEvidence.ps1",
 )
 

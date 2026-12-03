@@ -55,9 +55,17 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 
 在已授权的远端控制会话核对目标设备与 WorkBuddy 窗口。通过远端 Computer Use 打开一个新的本地任务，选择空工程目录，沿用 UI 显示的默认模型。将独立初始化 Skill 放在该客户端可访问的位置，在对话中引用它并给出项目、SDD 和玩法要求。记录 Skill 读取或调用、脚本退出码、工程提交、UE 测试名与结果。设备侧的空目录、模型回复或进程启动只能说明相应步骤。若工具仍在执行，观察同一任务并读取其新报告。
 
+要验证从空工作区开始的对话，先将已核验的初始化 Skill 解压到工作区旁边，在 WorkBuddy 中正常打开空目录。首条对话直接给出该 Skill 的绝对路径、独立工程与 SDD 目录，让默认模型依次调用 `plan-project`、`provision-project` 和 `verify-project`。若已有非空目录触发信任提示，保留原目录与客户端设置，另外准备一个空目录。编译期间查看原调用的进度和阶段日志，避免重复启动同一部署。
+
 验证 WorkBuddy 原生安装时，进入「专家·技能·连接器」的「技能」，选择「添加技能 → 上传技能」，选取交付的本地 Skill 包。在「已安装」核对名称，在新任务中调用并记录实际执行。WorkBuddy 5.11.3 远端实测看到了「上传技能」入口和会话中的 `/` 提示。从解压目录读取 `SKILL.md` 的验收应单列。[WorkBuddy 官方技能指南](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)
 
 工程创建后，让同一客户端从项目里读取任务记忆并执行已登记的 SOP。关卡手调应从已保存资产读回。默认本地 Memory 可在无 LLM 时使用。远端 Hub 连接及 `memory_task_sync` 单独验收。遇到上游 `task_hub_required` 时保留本地检查点，向调用者返回连接状态。
+
+## 验证开发工具和编辑器在断网时可用
+
+使用已配置的专用测试工程，先在材料目录备齐工具 Python 锁文件指定的 ZIP。可在联网时用 `scripts/Test-RelayOfflineProject.ps1 -Mode Rehearsal -Project <工程.uproject> -InstallerDirectory <材料目录> -EvidenceDirectory <证据目录>` 验证准备情况。演练的返回状态为 `rehearsed`。
+
+目标机进入独立的断网测试环境后，以同一组参数运行 `-Mode Disconnected`。脚本在四个阶段记录活动非环回网卡数。发现活动接口时返回 `network_connected`。脚本核验工程运行时清单，检查缺材料错误能点名所需 ZIP，再从离线 ZIP 安装专用工具 Python。编辑器端发现并运行本工程的 `project.snapshot_asset_state`，在真实 UE 进程中读取已保存的 `/Game/Maps/RelayStart`。两侧均保留解释器版本，编辑器收据含引擎版本、运行编号与摘要。成功状态为 `passed`。脚本只观察网络状态，断开与恢复网络由测试环境控制。
 
 ## 只有聊天通道时回传证据
 

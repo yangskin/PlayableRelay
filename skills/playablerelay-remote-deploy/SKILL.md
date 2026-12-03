@@ -13,4 +13,6 @@ description: 在 Windows 远端机器通过对话部署并验收 PlayableRelay U
 
 遇到失败时，运行 `scripts/Get-RelayDeploymentIncident.ps1` 核对本次报告和对应的日志。需要通过聊天回传证据 ZIP 时，用 `scripts/Transfer-RelayEvidence.ps1` 描述、分片、重组并核对原始文件。
 
+整机离线验收使用 `scripts/Test-RelayOfflineProject.ps1`。先按手册用 Rehearsal 检查本地材料和工程，再在专用的断网环境执行 Disconnected，读取对应的结果与 UE 收据。
+
 WorkBuddy 的项目级 Skill 放置入口及发现验证边界见手册的 WorkBuddy 章节；本地安装成功不等于客户端已发现。

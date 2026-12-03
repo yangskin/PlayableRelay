@@ -1,7 +1,7 @@
 # Check the released command in two independent Windows checkouts. Optional UE
 # coverage uses the restored, hand-tuned disposable game from acceptance.ps1.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive, [string]$TunedFixture, [string]$EngineRoot, [string]$ClientNote)
+param([Parameter(Mandatory)][string]$Archive, [string]$TunedFixture, [string]$EngineRoot, [string]$ClientNote, [string]$InstallerDirectory)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $zip = (Get-Item -LiteralPath $Archive).FullName
@@ -32,6 +32,11 @@ function Run-Git([string[]]$Arguments) {
     if ($LASTEXITCODE) { throw "git $($Arguments[0]) failed." }
     $output
 }
+function Configure-Clone([string]$Game) {
+    $descriptor = Join-Path $Game 'RelaySeed.uproject'
+    & (Join-Path $release 'scripts/dev-mcp.ps1') -Action Configure -Project $descriptor -EngineRoot $EngineRoot -Offline -InstallerDirectory $InstallerDirectory | Out-Host
+    if ($LASTEXITCODE) { throw 'Could not configure the project MCP runtime for this checkout.' }
+}
 function Read-Cube([string]$Game) {
     Run-Relay @('build','-Project',$Game,'-EngineRoot',$EngineRoot) | Out-Host
     $lookup = Run-Relay @('find-object','-Project',$Game,'-EngineRoot',$EngineRoot,'-Name','RelayCube')
@@ -51,6 +56,12 @@ $report = [ordered]@{ release = $digest; workspace = $work }
 if ($TunedFixture) {
     Run-Git @('clone','--no-local','--',(Get-Item -LiteralPath $TunedFixture).FullName,$first)
     Run-Git @('-C',$first,'lfs','pull')
+    Configure-Clone $first
+    # acceptance.ps1 saves the tuned assets. Provision's managed runtime and
+    # plugin must also be in the handoff baseline before cloning that game.
+    $setupFiles = Join-Path $work 'setup-files.json'
+    [IO.File]::WriteAllText($setupFiles,'[".gitignore",".playablerelay/runtime","Plugins/UEEditorMCP"]')
+    Run-Relay @('save','-Project',$first,'-PathsFile',$setupFiles,'-Message','Prepare the bound MCP runtime for handoff') | Out-Host
     $material = 'Content/RelayEdits/CubeColor.uasset'
     $report.materialSha256 = (Get-FileHash -LiteralPath (Join-Path $first $material)).Hash
     $report.editorBefore = Read-Cube $first
@@ -105,6 +116,7 @@ if ((Run-Relay @('handoff','-Project',$second,'-Name','Lighting notes')) -cne 'H
     throw 'Saving one task included an unrelated task.'
 }
 if ($TunedFixture) {
+    Configure-Clone $second
     $report.editorAfter = Read-Cube $second
     if ((Get-FileHash -LiteralPath (Join-Path $second $material)).Hash -ne $report.materialSha256) {
         throw 'The assigned material changed during the handoff.'
