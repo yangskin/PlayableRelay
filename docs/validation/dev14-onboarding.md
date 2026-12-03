@@ -15,3 +15,9 @@ The Windows host used UE 5.9.0 CL 60738873. An independent QA project passed the
 Use `tests/remove_environment.ps1` and `tests/managed_build_tools.ps1` for the isolated removal contracts. The dedicated Visual Studio uninstaller path used a recording fixture. The actual local Microsoft installations were pre-existing and returned `retained`. For real editor acceptance use `tests/acceptance.ps1`. For the real Memory decision check, point `tests/creator_brief_integration.ps1` at a disposable, verified workspace with its untouched seed brief. It restores the draft and leaves test decision records in that project's Memory.
 
 These runs cover two Windows execution clients and the portable handoff format. A conversation-only client still needs an authorized Windows executor. An actual UI run is recorded separately by client and host. Player playtesting is voluntary.
+
+## Remote Windows acceptance
+
+On December 3, 2026 the remote Windows operator confirmed a plan against an older drawbridge QA deployment. The removal receipt reported 20 generated compiler files totalling 5,642,607,934 bytes. The existing player project, private Git history, Gitea data, installed engine and shared Microsoft tools were retained. The machine stayed online.
+
+Computer Use opened a new WorkBuddy workspace on the remote host. The default Hy4 flash client reported its free quota was exhausted and displayed December 4 at 12:50:03 as the reset. The original conversation remains available for resumption. A dev14 deployment, PIE or creator decision in that WorkBuddy conversation has yet to be verified.

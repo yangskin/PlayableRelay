@@ -79,6 +79,12 @@ GitHub Windows 运行器使用短路径 `RUNNER~1` 作为 TEMP，Git 报告的�
 | 命名测试入口 | 原版 `project.test` 无法选择 `PlayableRelay.Seed.Win`，早期的胜利报告没有工程 MCP 调用回执。 | 第二候选加入 `TestName`，受管更新 7 项后通过工程 stdio 发现并执行。胜利及失败重开均有独立的 MCP 成功回执和 UE 报告。 |
 | 光照复验 | 运行时补光首次编译出现类型错误。 | WorkBuddy 修正后重新构建，新的引擎原帧中可辨认角色、球形敌人、平台边缘与 HUD。保留前后原帧与摘要。 |
 
-## 添加本次新问题
+## dev14 remote WorkBuddy acceptance, 2026-12-03
 
-每次新失败保留原来的尝试目录。写下候选版本和 SHA、目标环境、失败阶段、退出码、可检索的原始错误、实际采取的操作及重跑证据。尚未复现或尚未验证的原因写成待核实。不要把另一个设备的用例、演练注入的故障、可预期的状态码写成远端事故。
+The verified initialization archive had SHA-256 `99663bfd7b7c72b9d54b72f95ab130f2ee483c777e18c83fdb5be0cf81bdf7be`. The operator used the removal API on a previous dedicated drawbridge test project. The receipt recorded 20 generated compiler files and 5,642,607,934 bytes removed. The private repository, Gitea data, shared tools and player project were retained.
+
+In a new workspace, WorkBuddy's default Hy4 flash model reached its free usage limit before starting deployment. The UI displayed December 4 at 12:50:03 for the reset. The original conversation and verified local Skill were retained. Treat this as a client quota incident. Keep the Windows executor receipts separate and resume the original WorkBuddy test after its displayed reset.
+
+## Recording a new incident
+
+Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.

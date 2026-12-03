@@ -81,6 +81,8 @@ Once the target enters a dedicated disconnected test environment, run the same p
 
 ## Return evidence through a chat-only channel
 
+If the client reports a model quota before invoking the deployment tool, preserve the conversation, its workspace and the displayed reset time. Use `scripts/Get-RelayClientQuotaStatus.ps1 -Client WorkBuddy -Model "<displayed model>" -ResetAsDisplayed "<displayed time and time zone, if provided>" -EvidenceFile "<screenshot or saved UI observation>"`. Exit 2 and `client_quota_limited` identify the interrupted client test. Resume that conversation at the displayed reset. A separately authorized Windows executor can verify the same package in another workspace and return its own receipts. Attribute each result to the client that actually ran it.
+
 When ZIP transfer is available, check the byte count and SHA-256 reported by the exporter. Without a shared folder, use `scripts/Transfer-RelayEvidence.ps1`: on the target run `-Action Describe -Archive <evidence.zip>` and record bytes, digest and chunk count. Then run `-Action ReadChunk -Archive <evidence.zip> -Index <index>` separately for each index starting at 1. Each command returns one line. Transfer via an authorized channel that preserves each output separately, and save each line as a separate text file in a dedicated receiving directory. Retransmit only missing chunks.
 
 On the receiving side run `-Action JoinChunks -ChunkDirectory <chunk directory> -OutputArchive <destination.zip> -ExpectedSha256 <source digest> -ExpectedBytes <source bytes>`. Extract the digest and screenshots only after success. A progress notification, truncated chunk or sender's claim of sending does not prove receipt of the complete package.
