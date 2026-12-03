@@ -1,0 +1,120 @@
+﻿[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Archive,[Parameter(Mandatory)][string]$InstallerDirectory,[string]$EvidencePath)
+$ErrorActionPreference='Stop'
+$zip=(Get-Item -LiteralPath $Archive).FullName
+$installers=(Get-Item -LiteralPath $InstallerDirectory).FullName
+$expected=(Get-Content -LiteralPath ($zip+'.sha256') -Raw).Trim().Split(' ')[0]
+if ((Get-FileHash -LiteralPath $zip).Hash -ine $expected) { throw 'Skill ZIP checksum mismatch.' }
+$base=Join-Path ([IO.Path]::GetTempPath()) ('PlayableRelay-bootstrap-'+[guid]::NewGuid().ToString('N'))
+$skill=Join-Path $base 'bundle/playablerelay-init'
+$profile=Join-Path $base 'profile'
+$game=Join-Path $base 'game'
+$sdd=Join-Path $base 'specifications'
+$clone=Join-Path $base 'clone'
+$entry=Join-Path $skill 'scripts/initialize.ps1'
+$runtime=Join-Path $skill 'assets/runtime'
+$ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+$vars=@{}; foreach($name in 'LOCALAPPDATA','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GCM_INTERACTIVE','GIT_LFS_SKIP_SMUDGE','NO_PROXY','UE_5_9_ROOT','Path') { $vars[$name]=[Environment]::GetEnvironmentVariable($name) }
+$report=[ordered]@{archive=$zip;sha256=$expected;fixture=$base;steps=[ordered]@{}}
+function Assert-That($value,[string]$message) { if (!$value) { throw $message } }
+function Git([string[]]$argsGit,[string]$dir=$base,[switch]$Auth) {
+    $ErrorActionPreference='Continue'
+    $prefix=if($Auth) { @(Get-RelayGiteaGitArguments) } else { @() }
+    $lines=@(& git.exe @prefix -C $dir @argsGit 2>&1 | ForEach-Object { "$_" })
+    if($LASTEXITCODE) { throw "Git $($argsGit[0]) failed: $($lines -join ' ')" }
+    return $lines
+}
+function Provision([string]$name) {
+    $path=Join-Path $base ($name+'.json')
+    $ErrorActionPreference='Continue'
+    $output=@(& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action provision-project -ProjectDirectory $game -SddSpace $sdd -EngineRoot (Join-Path $base 'missing-engine') -Offline -InstallerDirectory $installers -ReportPath $path 2>&1 | ForEach-Object { "$_" })
+    $code=$LASTEXITCODE
+    Assert-That (Test-Path -LiteralPath $path) "Missing $name JSON: $($output -join ' ')"
+    $json=Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    $report[$name]=$json
+    Assert-That ($code -eq 2 -and $json.status -eq 'engine-required' -and $json.stage -eq 'build' -and $json.nextAction -eq 'provision-project') "$name did not reach engine-required: $($output -join ' ')"
+    foreach($check in 'environment','project','sdd','skills','memory','gitService') { Assert-That ($json.checks.$check -eq 'passed') "$name missing check $check" }
+    Assert-That ([bool]$json.memoryRecordId) 'Missing real memory record ID.'
+    Assert-That ($json.problem.code -eq 'engine_required' -and $json.problem.recovery) 'Missing actionable engine diagnostic.'
+    Assert-That (($json.taskMemory.backend -eq 'local-memory-mcp') -and $json.taskMemory.task -and $json.taskMemory.recordId) 'Missing independent local task-memory readback.'
+    Assert-That ($json.taskMemory.remoteTaskSync -eq 'not-tested') 'Local readiness must report the remote verification state independently.'
+    return $json
+}
+try {
+    [void][IO.Directory]::CreateDirectory($base)
+    Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $base 'bundle')
+    [void][IO.Directory]::CreateDirectory($profile)
+    $env:LOCALAPPDATA=$profile; $env:GIT_CONFIG_GLOBAL=Join-Path $base 'gitconfig'; $env:GIT_TERMINAL_PROMPT='0'; $env:GCM_INTERACTIVE='Never'; $env:GIT_LFS_SKIP_SMUDGE=$null; $env:NO_PROXY='127.0.0.1,localhost'; $env:UE_5_9_ROOT=Join-Path $base 'missing-engine'
+    . (Join-Path $runtime 'scripts/git-tools.ps1')
+    . (Join-Path $runtime 'scripts/gitea.ps1')
+    Enable-RelayGitPath
+    Push-Location -LiteralPath $base
+    try {
+        $first=Provision 'first'
+        Assert-That (Test-Path -LiteralPath $first.specification -PathType Leaf) 'Missing SDD specification.'
+        $tasks=Join-Path (Split-Path -Parent $first.specification) 'tasks.md'
+        Assert-That (Test-Path -LiteralPath $tasks -PathType Leaf) 'Missing SDD acceptance tasks.'
+        $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport'
+        foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $game ".agents/skills/$name/SKILL.md") -PathType Leaf) "Missing $name" }
+        $memoryHits=@(Get-ChildItem -LiteralPath (Join-Path $game 'memory-bank') -File -Recurse | Select-String -SimpleMatch $first.memoryRecordId)
+        Assert-That ($memoryHits.Count -gt 0) 'Memory ID not found in saved records.'
+        $personalJournal = 'memory-bank/archive/record-packs/journal/personal-fixture/week/record.md'
+        $localFiles = @($personalJournal,'memory-bank/activeContext/test-user.md','MCP/Memory/local/shared_memory.json',
+            'MCP/Memory/user_config.local.json','MCP/Memory/shared_memory.local.json','MCP/Memory/llm_config.local.json')
+        $ignored = @(Git (@('check-ignore','--')+$localFiles) $game)
+        Assert-That ($ignored.Count -eq $localFiles.Count) 'Memory credentials, identity and personal records should stay in this checkout.'
+        $remote=@(Git @('remote','get-url','relay') $game)[-1]
+        Assert-That ($remote -match '^http://127\.0\.0\.1:\d+/[^/]+/[^/]+\.git$') 'Remote is not loopback.'
+        $head=@(Git @('rev-parse','HEAD') $game)[-1]
+        Assert-That ($head -eq $first.gitRevision) 'Reported revision differs from local HEAD.'
+        $env:GIT_LFS_SKIP_SMUDGE='1'
+        try { $null=Git @('clone','--',$remote,$clone) $base -Auth } finally { $env:GIT_LFS_SKIP_SMUDGE=$null }
+        $map='Content/Maps/RelayStart.umap'
+        $seed=Join-Path $runtime ('seed/'+$map)
+        $expectedMap=(Get-FileHash -LiteralPath $seed).Hash
+        Assert-That ([IO.File]::ReadAllText((Join-Path $clone $map)) -match "oid sha256:$expectedMap") 'Clone did not contain expected LFS pointer.'
+        $null=Git @('lfs','pull','origin') $clone -Auth
+        Assert-That ((Get-FileHash -LiteralPath (Join-Path $clone $map)).Hash -eq $expectedMap) 'LFS map bytes differ from package.'
+        $null=Git @('lfs','fsck') $clone
+        foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $clone ".agents/skills/$name/SKILL.md") -PathType Leaf) "Clone missing $name" }
+        $verifyOutput=@(& (Join-Path $clone '.playablerelay/runtime/relay.cmd') verify 2>&1)
+        Assert-That ($LASTEXITCODE -eq 0) "Clone runtime verify failed: $verifyOutput"
+        $tracked=@(Git @('ls-files') $clone)
+        foreach($private in '.codex/config.toml','opencode.json','Saved/PlayableRelay/workspace.local.json') { Assert-That ($private -notin $tracked -and !(Test-Path -LiteralPath (Join-Path $clone $private))) "Private local file was committed: $private" }
+        Assert-That (!@($tracked | Where-Object { $_ -match '^\.playablerelay/mcp/|^\.ai-memory/' }).Count) 'Private MCP state was committed.'
+        $marker="`nUser-edited acceptance marker $([guid]::NewGuid().ToString('N'))`n"
+        [IO.File]::AppendAllText($tasks,$marker)
+        $hash=(Get-FileHash -LiteralPath $tasks).Hash
+        $second=Provision 'resume'
+        Assert-That ((Get-FileHash -LiteralPath $tasks).Hash -eq $hash) 'Resume changed the user-edited SDD file.'
+        Assert-That ((@(Git @('remote','get-url','relay') $game)[-1]) -eq $remote) 'Resume changed repository.'
+        $report.steps=[ordered]@{sdd='passed';skills='passed';memory='passed';cloneLfs='passed';runtimeVerify='passed';privateFiles='passed';resume='passed'}
+        $report.passed=$true
+    } finally { Pop-Location }
+} catch { $report.passed=$false; $report.failure=$_.Exception.Message; throw }
+finally {
+    try {
+        $root=Join-Path $profile 'PlayableRelay/gitea'
+        if ($env:LOCALAPPDATA -ceq $profile -and (Test-Path -LiteralPath $root -PathType Container)) {
+            try {
+                $deadline = [datetime]::UtcNow.AddMinutes(2)
+                do {
+                    $instance = Get-RelayGiteaState
+                    if (!$instance.ProcessActive -or $instance.Running) { break }
+                    Start-Sleep -Seconds 2
+                } while ([datetime]::UtcNow -lt $deadline)
+                $stop=@(& (Join-Path $runtime 'relay.cmd') git-service -ServiceAction stop 2>&1)
+                if ($LASTEXITCODE) { throw "Failed to stop isolated Gitea: $stop" }
+                $report.stopped=$true
+            } catch {
+                $report.stopError=$_.Exception.Message
+                if ($report.passed) { $report.passed=$false; throw }
+            }
+        }
+    } finally {
+        foreach($name in $vars.Keys) { [Environment]::SetEnvironmentVariable($name,$vars[$name]) }
+        [IO.File]::WriteAllText((Join-Path $base 'evidence.json'),($report | ConvertTo-Json -Depth 10))
+        if ($EvidencePath) { [IO.File]::Copy((Join-Path $base 'evidence.json'),$EvidencePath,$true) }
+        Write-Host "PROJECT_BOOTSTRAP_EVIDENCE=$base\evidence.json"
+    }
+}

@@ -50,7 +50,14 @@ try {
     Expect-RelayFailure { Install-RelayCapabilities $pkg $project } '*SHA256 mismatch: offline/check_runtime.py*'
     [IO.File]::WriteAllBytes($sourceTool, $originalTool)
     $plan = @(Get-RelayUpdatePlan $pkg $project)
-    Assert-RelayTest ($plan.Count -eq 6 -and @($plan | Where-Object Status -ne 'add').Count -eq 0) 'first plan'
+    $managedSources = @((Get-RelayCapabilityMap).Values | ForEach-Object { $_ })
+    Assert-RelayTest (@(Compare-Object $managedSources @($plan.Source)).Count -eq 0 -and
+        @($plan | Where-Object Status -ne 'add').Count -eq 0) 'first plan includes every managed file exactly once'
+    $assetScripts = @(Get-ChildItem (Join-Path $pkg 'skills/unreal-asset-reimport/scripts') -Filter '*.py' -File)
+    foreach ($file in $assetScripts) {
+        $source = 'skills/unreal-asset-reimport/scripts/' + $file.Name
+        Assert-RelayTest (@($plan | Where-Object { $_.Capability -eq 'asset-reimport' -and $_.Source -eq $source }).Count -eq 1) "independent reimport capability includes $source"
+    }
     Install-RelayCapabilities $pkg $project 'offline-tools' | Out-Null
     Assert-RelayTest (!(Test-Path -LiteralPath $targetSkill)) 'selective installation'
     Install-RelayCapabilities $pkg $project 'deploy-skill' | Out-Null

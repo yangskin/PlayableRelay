@@ -1,0 +1,84 @@
+{
+  "gameRevision": "448005f0191cc9dc9b5af541ed443468c670a301",
+  "archiveSha256": "089188dc06f78c34b56449f50479dd5c7fa9d1e792c959cbbb108c7f93d11ee5",
+  "launcher": "RelaySeed.exe",
+  "renderer": "default",
+  "gameplay": {
+    "status": "passed",
+    "footOnDeck": true,
+    "crossed": true
+  },
+  "visual": {
+    "status": "passed",
+    "method": "fixed 1024x576 bridge regions; warm pixels >= 20%",
+    "open": {
+      "samples": 888,
+      "warm": 823,
+      "ratio": 0.9268
+    },
+    "crossed": {
+      "samples": 924,
+      "warm": 836,
+      "ratio": 0.9048
+    }
+  },
+  "exit": 0,
+  "screenshots": {
+    "warm-open.png": {
+      "sha256": "3f1601c990fd030cdf421907b2c92943f682b29c59b30df4e6b79e2dc3316c27",
+      "bytes": 116961
+    },
+    "warm-crossed.png": {
+      "sha256": "9f0297e174cdc4f2b6cab8f4c10d699283bf2dc7485d356ff411f757267727e1",
+      "bytes": 102456
+    },
+    "dark-open.png": {
+      "sha256": "7737dc538dfc91967d033637d4c676bfcceb83f54359ca1173a8fcc64fbaac32",
+      "bytes": 105297
+    },
+    "dark-crossed.png": {
+      "sha256": "86b9cff18bc752ad480ec011e0ab8f96fca6b70918848e731ab916506f7c5e79",
+      "bytes": 90521
+    }
+  },
+  "priorDarkVisual": {
+    "status": "failed",
+    "warmOpenRatio": 0,
+    "warmCrossedRatio": 0
+  },
+  "notes": [
+    "Both captures use the same packaged game revision and default rendering in separate fresh directories.",
+    "The gameplay replay passed in both; the earlier image was dark. Cause of the transient dark image is not established.",
+    "Visual classification samples fixed 1024x576 deck regions and requires warm pixels at least 20%."
+  ],
+  "materialUsageHelper": {
+    "engine": "UE 5.9.0",
+    "scope": "two independent temporary projects",
+    "idempotentExit": 0,
+    "missingExit": 1,
+    "idempotentMaterials": [
+      {
+        "path": "/Game/Bridge/Art/M_DeckWood",
+        "before": true,
+        "after": true,
+        "changed": false
+      },
+      {
+        "path": "/Game/Bridge/Art/M_DeckIron",
+        "before": true,
+        "after": true,
+        "changed": false
+      }
+    ],
+    "missingStatus": "failed",
+    "missingError": "Missing base material: /Game/Bridge/Art/M_DeckIron",
+    "materialSha256Before": {
+      "M_DeckWood.uasset": "c16d51ff90a859685769973148a2c13694afe61d65b92629213245536b5813fe",
+      "M_DeckIron.uasset": "13b591849b46e967fcec75b3863f21c2cb167df3a1a9324bb28749edcd03ad72"
+    },
+    "materialSha256After": {
+      "M_DeckWood.uasset": "c16d51ff90a859685769973148a2c13694afe61d65b92629213245536b5813fe",
+      "M_DeckIron.uasset": "13b591849b46e967fcec75b3863f21c2cb167df3a1a9324bb28749edcd03ad72"
+    }
+  }
+}

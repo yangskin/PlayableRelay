@@ -1,0 +1,43 @@
+{
+  "actor": "/Game/Bridge/Art/ComparisonFixture.ComparisonFixture:PersistentLevel.StaticMeshActor_0",
+  "location": [
+    0,
+    0,
+    100
+  ],
+  "camera_location": [
+    1000,
+    -900,
+    650
+  ],
+  "camera_rotation": [
+    4.3037527125967724e-07,
+    -25.751820647930227,
+    127.87498365109819
+  ],
+  "fov": 42.0,
+  "light_class": "DirectionalLight",
+  "light_intensity": 10.0,
+  "skylight": "SkyLight",
+  "variants": [
+    {
+      "name": "v1",
+      "mesh": "/Game/Bridge/Art/SM_Deck_V1.SM_Deck_V1",
+      "materials": [
+        "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ],
+      "file": "ue-preview-v1.png"
+    },
+    {
+      "name": "v2",
+      "mesh": "/Game/Bridge/Art/SM_Deck_V2.SM_Deck_V2",
+      "materials": [
+        "/Game/Bridge/Art/M_DeckStone.M_DeckStone",
+        "/Game/Bridge/Art/M_DeckBrass.M_DeckBrass"
+      ],
+      "file": "ue-preview-v2.png"
+    }
+  ],
+  "status": "passed"
+}

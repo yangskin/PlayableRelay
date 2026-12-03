@@ -1,0 +1,2 @@
+# Reimport helpers are compared byte-for-byte when updating and rolling back.
+* -text

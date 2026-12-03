@@ -1,0 +1,340 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "engine": "5.9.0-60738873+++UE5+Release-5.9",
+  "editorPython": "3.11.8",
+  "scope": "Isolated copy of the historical B06 Joint fixture; actual saved values are the source of truth. This is not a claim that the historical in-session material assignments were persisted.",
+  "qa5ArchiveSha256": "3b3c1e67db4ddf75580f3a69af346f331955130716dc081027d99bf637409e95",
+  "qa6ArchiveSha256": "ad7c4eb0ebea3164487bb624b5d2df1c58a40dfdafbafa55d89474ad19e080e4",
+  "sourceAsset": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+  "originalSavedSlots": [
+    "Deck_Brass",
+    "Deck_Stone"
+  ],
+  "originalSavedMeshMaterials": [
+    "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+    "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+  ],
+  "reverse": {
+    "status": "passed",
+    "oldSlots": [
+      "Deck_Brass",
+      "Deck_Stone"
+    ],
+    "newSlots": [
+      "Deck_Planks",
+      "Deck_Iron"
+    ],
+    "mapping": {
+      "Deck_Planks": "Deck_Stone",
+      "Deck_Iron": "Deck_Brass"
+    },
+    "before": {
+      "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+      "component": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+      "location": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collisionProfile": "BlockAll",
+      "overrides": [
+        null,
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ]
+    },
+    "after": {
+      "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+      "component": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+      "location": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collisionProfile": "BlockAll",
+      "overrides": [
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+        null
+      ]
+    }
+  },
+  "forward": {
+    "status": "passed",
+    "oldSlots": [
+      "Deck_Planks",
+      "Deck_Iron"
+    ],
+    "newSlots": [
+      "Deck_Brass",
+      "Deck_Stone"
+    ],
+    "mapping": {
+      "Deck_Brass": "Deck_Iron",
+      "Deck_Stone": "Deck_Planks"
+    },
+    "before": {
+      "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+      "component": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+      "location": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collisionProfile": "BlockAll",
+      "overrides": [
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+        null
+      ]
+    },
+    "after": {
+      "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+      "component": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+      "location": [
+        0.0,
+        0.0,
+        100.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "collisionProfile": "BlockAll",
+      "overrides": [
+        null,
+        "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+      ]
+    }
+  },
+  "postReopen": {
+    "status": "passed",
+    "slots": [
+      "Deck_Brass",
+      "Deck_Stone"
+    ],
+    "meshMaterials": [
+      "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+    ],
+    "position": [
+      0.0,
+      0.0,
+      100.0
+    ],
+    "componentMaterials": [
+      "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+    ],
+    "collisionProfile": "BlockAll",
+    "collisionMode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+    "simpleCollisionCount": 0
+  },
+  "invalidMapping": {
+    "status": "failed",
+    "error": "slot_mapping_required",
+    "originalPackagesRestored": true,
+    "meshSha256": "14a25ca851d5e1adbee0c96422adeebb6bfa1cc372a086dbb1c98a8e1a9fa874",
+    "mapSha256": "768b1d80f01b1ee854ffbef43da6d9c585def0ea84e0ffc9c97fc8a4d4bfeeb3",
+    "backupHashesMatch": true
+  },
+  "limits": [
+    "Only zero simple collision shapes supported; nonzero rejected before import.",
+    "External actor/object package directories rejected before import.",
+    "Slot reorder rejected if other saved assets reference the mesh.",
+    "The live screenshot/lighting comparison belongs to a separate test."
+  ],
+  "finalCandidate": {
+    "archiveSha256": "57e20acd5d9328e0d10b45e209d0a4aa96c5380f32258ce6324ffe39cc874c6d",
+    "fixture": "Separate copy of saved B06 Joint project",
+    "negative": {
+      "status": "failed",
+      "error": "slot_mapping_required",
+      "originalPackagesRestored": true,
+      "files": {
+        "uasset": {
+          "sha256": "ab164895356c0aa67cd7cc2c553c9faaf907144c93dbe324ccb0b6f9120ec1b7",
+          "matches_after_failed_run": true
+        },
+        "umap": {
+          "sha256": "816c808de3eab96ee549b41871d500fd8ee6e5f8dfeeb9d0263cee382a5745da",
+          "matches_after_failed_run": true
+        }
+      }
+    },
+    "reimport": {
+      "status": "passed",
+      "asset": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "oldSlots": [
+        "Deck_Brass",
+        "Deck_Stone"
+      ],
+      "newSlots": [
+        "Deck_Planks",
+        "Deck_Iron"
+      ],
+      "slotMapping": {
+        "Deck_Planks": "Deck_Stone",
+        "Deck_Iron": "Deck_Brass"
+      },
+      "before": [
+        {
+          "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+          "component": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+          "location": [
+            0.0,
+            0.0,
+            100.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "collisionProfile": "BlockAll",
+          "overrides": [
+            null,
+            "/Game/Bridge/Art/M_DeckIron.M_DeckIron"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+          "component": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+          "location": [
+            0.0,
+            0.0,
+            100.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "collisionProfile": "BlockAll",
+          "overrides": [
+            "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+            null
+          ]
+        }
+      ],
+      "collisionTrace": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "simpleCollisionCount": 0
+    },
+    "reopenedSnapshot": {
+      "status": "passed",
+      "asset": {
+        "requested": "/Game/Bridge/Art/SM_Joint",
+        "path": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+        "class": "StaticMesh",
+        "bounds": {
+          "min": [
+            -8.742277714191005e-06,
+            -100.00005340576172,
+            -16.0
+          ],
+          "max": [
+            600.0,
+            100.0,
+            21.0
+          ]
+        },
+        "materials": [
+          "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+          "/Game/Bridge/Art/M_DeckWood.M_DeckWood"
+        ],
+        "imported_slots": [
+          "Deck_Planks",
+          "Deck_Iron"
+        ],
+        "collision_mode": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+        "simple_collision_count": 0
+      },
+      "actor": {
+        "query": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+        "label": "JointReimportDeck",
+        "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2",
+        "location": [
+          0.0,
+          0.0,
+          100.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "rotation": [
+          -0.0,
+          0.0,
+          0.0
+        ],
+        "components": [
+          {
+            "class": "StaticMeshComponent",
+            "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_2.StaticMeshComponent0",
+            "materials": [
+              "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+              "/Game/Bridge/Art/M_DeckWood.M_DeckWood"
+            ],
+            "collision_profile": "BlockAll",
+            "mesh": "/Game/Bridge/Art/SM_Joint.SM_Joint"
+          }
+        ]
+      },
+      "editor_python": "3.11.8",
+      "engine_version": "5.9.0-60738873+++UE5+Release-5.9"
+    }
+  }
+}

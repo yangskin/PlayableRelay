@@ -1,0 +1,60 @@
+{
+  "map": "/Game/Maps/RelayStart",
+  "actor": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_3",
+  "asset": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+  "lights": [
+    {
+      "actor": "DirectionalLight",
+      "class": "DirectionalLight"
+    }
+  ],
+  "camera_location": [
+    1000,
+    -900,
+    650
+  ],
+  "camera_fov": 42.0,
+  "variants": [
+    {
+      "name": "v1",
+      "triangles": 240,
+      "asset": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "instance_mesh": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "imported_slots": [
+        "Deck_Planks",
+        "Deck_Iron"
+      ],
+      "surface_material": "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "trim_override": "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+      "surface_index": 0,
+      "trim_index": 1,
+      "collision": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "position": [
+        0,
+        0,
+        100
+      ]
+    },
+    {
+      "name": "v2",
+      "triangles": 288,
+      "asset": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "instance_mesh": "/Game/Bridge/Art/SM_Joint.SM_Joint",
+      "imported_slots": [
+        "Deck_Brass",
+        "Deck_Stone"
+      ],
+      "surface_material": "/Game/Bridge/Art/M_DeckWood.M_DeckWood",
+      "trim_override": "/Game/Bridge/Art/M_DeckIron.M_DeckIron",
+      "surface_index": 1,
+      "trim_index": 0,
+      "collision": "<CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE: 3>",
+      "position": [
+        0,
+        0,
+        100
+      ]
+    }
+  ],
+  "status": "passed"
+}

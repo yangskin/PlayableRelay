@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "objects": [
+    {"map": "/Game/Maps/RelayStart", "label": "RelayCube", "aliases": ["方块", "机关方块"]},
+    {"map": "/Game/Maps/RelayStart", "label": "Floor", "aliases": ["地面"]}
+  ]
+}

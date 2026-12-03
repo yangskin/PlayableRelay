@@ -1,0 +1,227 @@
+{
+  "version": "0.2.0.dev13",
+  "date": "2026-12-03",
+  "release": "https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev13",
+  "runtimeSha256": "2091f47e47474d326567bdfdf4cc1ad9766b93bba9ceef7fb371592b28852308",
+  "initSkillSha256": "ab9867379960553747ce4fa8556eae1c00bb9d0b43a0930c2ff3d139a35f68b1",
+  "operationsSkillSha256": "12c5670afa1f050bb871d57b3285930ea72e4b1283879a0b2f7eeba209019660",
+  "remote": {
+    "client": "WorkBuddy 5.11.3",
+    "model": "Hy4 flash (default)",
+    "interaction": "Remote Computer Use, normal workspace, empty directory. The user conversation referenced the independently verified sibling Skill by absolute path.",
+    "example": "drawbridge",
+    "engine": "5.9.0",
+    "gameCommit": "0b32d4e1b838587c9e6bcd4857095e4885644c3c",
+    "plan": {
+      "status": "planned",
+      "exitCode": 0
+    },
+    "firstProvision": {
+      "status": "ready",
+      "stage": "complete",
+      "exitCode": 0,
+      "checks": {
+        "environment": "passed",
+        "project": "passed",
+        "sdd": "passed",
+        "skills": "passed",
+        "memory": "passed",
+        "gitService": "passed",
+        "build": "passed",
+        "editorMcp": "passed",
+        "playtest": "passed"
+      },
+      "pieRun": "750fb3dfdb004859b83502c4764ab7ec"
+    },
+    "verify": {
+      "status": "ready",
+      "stage": "complete",
+      "exitCode": 0,
+      "checks": {
+        "environment": "passed",
+        "project": "passed",
+        "sdd": "passed",
+        "skills": "passed",
+        "memory": "passed",
+        "gitService": "passed",
+        "build": "passed",
+        "editorMcp": "passed",
+        "playtest": "passed"
+      },
+      "pieRun": "c8c689499f1f46ac878c972778a693a6"
+    },
+    "taskMemory": {
+      "backend": "local-memory-mcp",
+      "remoteTaskSync": "not-tested"
+    },
+    "postReady": {
+      "action": "project.test",
+      "transport": "project-bound UEEditorMCP stdio",
+      "schemaDiscovery": "ue_actions_schema",
+      "test": "PlayableRelay.Drawbridge.Play",
+      "runId": "6fde93500c5c4510881adab1f24528b2",
+      "reportCreatedOn": "2026.12.03-03.26.21",
+      "succeeded": 1,
+      "failed": 0,
+      "warnings": 0,
+      "errors": 0,
+      "durationSeconds": 13.019153594970703,
+      "assertions": [
+        "Same real movement crossed with invisible but colliding deck: visual defect reproduced",
+        "Same player input crossed visible collidable bridge",
+        "A and B phases, retry, actual movement and visual comparison passed"
+      ],
+      "indexSha256": "823eb954fac8649e4dc133c5ad127e0a4e236d6bc9851c7faaeb91ab62373275",
+      "originalPng": {
+        "pixels": [
+          1280,
+          688
+        ],
+        "sha256": "36b1a712b0aa163606ed748a45862e755e4e4ba3bb15c38bcfdd7200b4a29818"
+      },
+      "preview": {
+        "path": "drawbridge/dev13-workbuddy-pie.jpg",
+        "bytes": 3938,
+        "sha256": "d395472e3d1a21694143bbcd4908a3e0644588f52237bcac06139fda712fd2a1"
+      },
+      "automationLogSha256": "ce7dfdbf19603b5013d20ad5a334c12edc5ebf17418afb53c0562a079c630c42"
+    },
+    "restore": {
+      "source": "private local Gitea",
+      "checks": [
+        "independent clone",
+        "git lfs pull",
+        "git lfs fsck",
+        "LFS object size and SHA-256"
+      ],
+      "commit": "0b32d4e1b838587c9e6bcd4857095e4885644c3c",
+      "mapBytes": 20625,
+      "mapSha256": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c"
+    },
+    "deploymentEvidence": {
+      "export": "passed",
+      "tests": 1,
+      "assertions": 3,
+      "bytes": 136114,
+      "sha256": "e66e02be8bd9b4c13ad4dbaab08ba8041a6434aefac330953b98dc22e0551826"
+    },
+    "crossClientHandoff": {
+      "writer": "WorkBuddy",
+      "reader": "Codex",
+      "backend": "local project Memory MCP",
+      "lookupInputs": [
+        "project",
+        "task name"
+      ],
+      "task": "drawbridge-dev13-ready-handoff",
+      "recordId": "mem_20261203_033550_ce14e7672c3545a68a0b8cf9023308b9",
+      "checks": [
+        "record ID",
+        "run ID",
+        "test name",
+        "state",
+        "succeeded/failed",
+        "three engine assertions"
+      ],
+      "result": "passed",
+      "firstAttempt": "Unsupported tag was rejected. A second write using the accepted vocabulary succeeded."
+    }
+  },
+  "local": {
+    "stages": [
+      "verify and create first save",
+      "toolchain and C++ Editor target",
+      "compile database for a bound project C++ source",
+      "offline Python in tool and editor",
+      "PIE from the released seed",
+      "separate material history and hand-tuned placement",
+      "repeat attach with uncommitted creator edits",
+      "recover independent checkout with LFS bodies"
+    ],
+    "pie": {
+      "first-pie": {
+        "indexSha256": "aa605d477f1b4e85f277d322017c6d90cf067f67fb49945dd32b4e783c60c53e",
+        "succeeded": 1,
+        "id": "b034d5896216480c81584d9d6548f9f6",
+        "failed": 0,
+        "test": "PlayableRelay.Seed.Play"
+      },
+      "restored-pie": {
+        "indexSha256": "8f9b3fb2208290d42128866ad6ccfbcc39f5daf079e94a6450d199555ef09918",
+        "succeeded": 1,
+        "id": "15cd0e29da2e4df5a4b80a0e7eef9a4e",
+        "failed": 0,
+        "test": "PlayableRelay.Seed.Play"
+      }
+    },
+    "engine": "5.9.0",
+    "tunedHandoff": {
+      "firstLookup": "be5b564bf61c4d86b4c155366a9da267",
+      "secondLookup": "d2e511e4a3334c4b9ffa18ced67630f5",
+      "result": "passed",
+      "cubePositionCm": [
+        0,
+        65,
+        65
+      ],
+      "map": "221d97ba4cc606559f3309eb02821cedb0a9897a2158491543e0e511796889d4",
+      "material": "e1ad25912d69987160fd786607c9efd6a26415c9537c6f36debee0cd2ce7aac4"
+    },
+    "offlineSandbox": {
+      "status": "passed",
+      "stage": "complete",
+      "releaseSha256": "2091f47e47474d326567bdfdf4cc1ad9766b93bba9ceef7fb371592b28852308",
+      "hostControl": {
+        "appContainer": 0,
+        "capabilities": 0,
+        "probes": {
+          "local": "connected",
+          "external": "connected"
+        }
+      },
+      "isolation": {
+        "appContainer": 1,
+        "capabilities": 0,
+        "probes": {
+          "local": "timeout",
+          "external": 10013
+        }
+      },
+      "toolPython": "PLAYABLERELAY_OFFLINE_TOOL_OK python=3.11.9 third_party_packages=0",
+      "action": "project.find_object",
+      "engine": "5.9.0",
+      "editorPython": "3.11.8",
+      "runId": "481bc805de704c629a7dcdd6a2b9a578",
+      "resultSha256": "535d87801a8f517a2733e9f326d1e503591ebde4607964086437690e7062ed81",
+      "editorLogSha256": "455b3facbdbce7bf312f5e495bd6970c84a4962e8f5b91c11f6f65eaa5861a11",
+      "map": "/Game/Maps/RelayStart",
+      "actor": {
+        "label": "RelayCube",
+        "level": "/Game/Maps/RelayStart",
+        "instance": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.StaticMeshActor_0",
+        "type": "StaticMeshActor",
+        "folder": "None",
+        "positionCm": [
+          0,
+          65,
+          65
+        ],
+        "meshes": [
+          "/Engine/BasicShapes/Cube.Cube"
+        ],
+        "materials": [
+          "/Game/RelayEdits/CubeColor.CubeColor"
+        ]
+      },
+      "independentEditorProcessToken": {
+        "appContainer": 1,
+        "capabilities": 0,
+        "observedDuring": "first successful isolation trial",
+        "resultSha256": "535d87801a8f517a2733e9f326d1e503591ebde4607964086437690e7062ed81"
+      },
+      "mode": "Isolated processes. Physical host remained online.",
+      "missingMaterial": "python-3.11.9-embed-amd64.zip",
+      "cloudToolRegression": "https://github.com/yangskin/PlayableRelay/actions/runs/47027981042"
+    }
+  }
+}

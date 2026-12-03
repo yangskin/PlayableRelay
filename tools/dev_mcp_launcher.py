@@ -1,0 +1,79 @@
+"""Launch an MCP server with the embedded Python's isolated path configuration."""
+import os
+import runpy
+import sys
+
+source, packages, module, *arguments = sys.argv[1:]
+sys.path[:0] = [source, packages]
+sys.path[:0] = [os.path.join(packages, 'win32'), os.path.join(packages, 'win32', 'lib')]
+if hasattr(os, 'add_dll_directory'):
+    _dll_directory = os.add_dll_directory(os.path.join(packages, 'pywin32_system32'))
+if module == 'servers.memory_server':
+    # Suppress MCP request bookkeeping, while retaining warnings and errors.
+    import logging
+    logging.getLogger('mcp.server.lowlevel.server').setLevel(logging.WARNING)
+    # Preserve explicitly configured upstream identities; only replace the OS-name fallback.
+    from pathlib import Path
+    from servers.memory_server import memory_config
+    # New upstream configuration is deterministic and offline by default.
+    # Existing project configuration remains authoritative and is not edited.
+    defaults = memory_config.DEFAULT_CONFIG_CONTENT['key_documents']
+    defaults['renderers']['prefer_order'] = ['deterministic']
+    defaults['auto_rebuild']['llm_gate'] = 'off'
+    defaults['auto_team_settlement']['llm_gate'] = 'off'
+    memory_config.DEFAULT_CONFIG_CONTENT['llm_defaults']['enabled'] = False
+    from servers.memory_server.memory_events import get_current_user_source
+    root = Path(arguments[arguments.index('--root') + 1]) if '--root' in arguments else None
+    current = get_current_user_source(root)
+    if current.get('source') in ('default', 'env') and not os.environ.get('MEMORY_MCP_USER'):
+        # Upstream Hub accepts local user_id as well as user_name; align the
+        # event identity with that pre-existing explicit setting if present.
+        import json
+        configured = None
+        local_config = root / 'MCP' / 'Memory' / 'user_config.local.json' if root else None
+        if local_config and local_config.is_file():
+            try:
+                local_data = json.loads(local_config.read_text(encoding='utf-8-sig'))
+                candidate = local_data.get('user_id') if isinstance(local_data, dict) else None
+                if isinstance(candidate, str) and candidate.strip():
+                    configured = candidate.strip()
+            except (OSError, UnicodeError, ValueError):
+                pass
+        if configured:
+            os.environ['MEMORY_MCP_USER'] = configured
+        else:
+            sys.path.insert(0, os.path.dirname(__file__))
+            from task_memory_identity import identity
+            os.environ['MEMORY_MCP_USER'] = identity()
+if os.name == 'nt' and module == 'servers.memory_server' and any(a.startswith('\\\\?\\') for a in arguments):
+    # Upstream strips the extended prefix after resolving paths. Keep it for
+    # both candidates and allowed roots, preserving the existing containment
+    # checks while allowing the journal to exceed Windows MAX_PATH.
+    from servers.memory_server import memory_paths
+    from pathlib import Path
+    def _normalize_long_path(path):
+        value = str(path.resolve())
+        if not value.startswith('\\\\?\\'):
+            value = ('\\\\?\\UNC\\' + value[2:]) if value.startswith('\\\\') else ('\\\\?\\' + value)
+        return Path(value)
+    memory_paths._normalize_path = _normalize_long_path
+sys.argv = [module, *arguments]
+if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT'):
+    import logging
+    logging.basicConfig(level=logging.WARNING)
+    from ue_editor_mcp import server_unified
+    # The pinned 5.9 plugin already implements these reflected-property options.
+    # Advertise them to bound clients while keeping their installed plugin and project binding.
+    actor_schema = server_unified.get_registry().get('editor.get_actor_properties').input_schema['properties']
+    actor_schema.setdefault('detailed', {'type':'boolean', 'default':False,
+                                        'description':'Include reflected property values, types, categories and editability.'})
+    actor_schema.setdefault('editable_only', {'type':'boolean', 'default':False,
+                                             'description':'With detailed=true, return only properties marked editable.'})
+    actor_schema.setdefault('category', {'type':'string',
+                                        'description':'With detailed=true, keep properties whose category contains this text.'})
+    sys.path.insert(0, os.path.dirname(__file__))
+    from ue_mcp_workflows import register
+    register(server_unified, os.environ['UE_MCP_PROJECT'])
+    server_unified.main()
+else:
+    runpy.run_module(module, run_name="__main__")

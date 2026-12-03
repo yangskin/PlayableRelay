@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "provider": "ue-editor-mcp",
+  "mcpAction": "editor.render_asset_preview",
+  "runId": "37e898103ce44e9eb7a5c54f9b1b6ed4",
+  "sourceRun": "isolated editor visual validation",
+  "evidence": "Saved/PlayableRelay/VisualEvidence/37e898103ce44e9eb7a5c54f9b1b6ed4",
+  "imageSha256": "a04bb7281d05b1202669cbf335c569124250db0d83371d59e9074fbd613373e6",
+  "logSha256": "c5bc1bb4514f9861aec8d362caa380ee6955fb1a20780389de5519e970aac4dd",
+  "readBackInAnotherProcess": true,
+  "remoteTaskSync": "not-used"
+}

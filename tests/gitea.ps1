@@ -26,7 +26,7 @@ $evidence = [IO.Directory]::CreateDirectory($EvidenceDirectory).FullName
 $reportPath = Join-Path $evidence ("gitea-" + $id.Substring(0,8) + ".json")
 $report = [ordered]@{ package=$zip; sha256=$hash; steps=[ordered]@{} }
 $originalEnv = @{}
-foreach ($name in 'LOCALAPPDATA','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GCM_INTERACTIVE','GIT_LFS_SKIP_SMUDGE','NO_PROXY','UE_5_8_ROOT') {
+foreach ($name in 'LOCALAPPDATA','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GCM_INTERACTIVE','GIT_LFS_SKIP_SMUDGE','NO_PROXY','UE_5_9_ROOT') {
     $originalEnv[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 
@@ -93,7 +93,7 @@ Write-Output "GITEA_EVIDENCE=$reportPath"
 try {
     $null = [IO.Directory]::CreateDirectory($profile)
     $env:LOCALAPPDATA = $profile
-    $env:UE_5_8_ROOT = Join-Path $fixture 'missing-engine'
+    $env:UE_5_9_ROOT = Join-Path $fixture 'missing-engine'
     $env:GIT_CONFIG_GLOBAL = Join-Path $fixture 'gitconfig'
     $env:GIT_TERMINAL_PROMPT = '0'
     $env:GCM_INTERACTIVE = 'Never'
@@ -105,6 +105,9 @@ try {
     $canStop = $true
     Run-Step 'Start isolated loopback service from extracted release' {
         $setup = Call-Service 'setup' $options
+        $ini = [IO.File]::ReadAllText((Join-Path $instanceRoot 'app.ini'))
+        if ($ini -notmatch '(?m)^SSH_CREATE_AUTHORIZED_KEYS_FILE = false\s*$' -or
+            $ini -notmatch '(?m)^SSH_ROOT_PATH = data/ssh\s*$') { throw 'Loopback repository must isolate SSH files from the Windows account.' }
         if ($setup -notmatch '(?m)^GITEA_READY\b' -or !(Test-Path -LiteralPath $instanceRoot -PathType Container)) { throw "Service is not ready in the isolated profile. $setup" }
         $status = Call-Service 'status'
         if ($status -notmatch '(?im)^GITEA_STATUS\b[^\r\n]*running=true\b') { throw "Unexpected service status. $status" }

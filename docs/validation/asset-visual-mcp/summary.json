@@ -1,0 +1,62 @@
+{
+  "status": "passed",
+  "engine": "5.9.0",
+  "project": "isolated fixture",
+  "operationId": "23bc78131cea45cfaa050ecaf8a18c61",
+  "triangles": 240,
+  "tests": [
+    "async pending/completed",
+    "same operation id retry",
+    "operation conflict",
+    "existing asset refusal",
+    "render preview",
+    "set custom thumbnail",
+    "export saved thumbnail",
+    "missing asset refusal",
+    "independent second client log read"
+  ],
+  "renderedSha256": "a04bb7281d05b1202669cbf335c569124250db0d83371d59e9074fbd613373e6",
+  "savedSha256": "f7636a47fb4670d0077f063b766cf94ebbefa7cc18391e847ca66511803797d3",
+  "sameProcessSecondExportSha256": "f7636a47fb4670d0077f063b766cf94ebbefa7cc18391e847ca66511803797d3",
+  "assetSha256BeforeRead": "3dbfd3feb0206156cd50ab9796d4c26b61efd961a853951696e0cf748a5ad807",
+  "assetSha256AfterRead": "3dbfd3feb0206156cd50ab9796d4c26b61efd961a853951696e0cf748a5ad807",
+  "events": [
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 terminal import_static_mesh completed 23BC78131CEA45CFAA050ECAF8A18C61",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end import_static_mesh",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin render_asset_preview",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end render_asset_preview",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin set_asset_thumbnail",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end set_asset_thumbnail",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin export_asset_thumbnail",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end export_asset_thumbnail",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 begin export_asset_thumbnail",
+    "UE_EVIDENCE 23bc78131cea45cfaa050ecaf8a18c61 end export_asset_thumbnail"
+  ],
+  "notes": [
+    "UE cached custom thumbnail can be lossy",
+    "read-only asset SHA was unchanged before and after all three exports"
+  ],
+  "reopenedSha256": "f7636a47fb4670d0077f063b766cf94ebbefa7cc18391e847ca66511803797d3",
+  "reopenedEvidenceId": "6a5ee52bc2544db4ac137b7d3779a2a8",
+  "reopenedEvents": [
+    "UE_EVIDENCE 6a5ee52bc2544db4ac137b7d3779a2a8 begin export_asset_thumbnail",
+    "UE_EVIDENCE 6a5ee52bc2544db4ac137b7d3779a2a8 end export_asset_thumbnail"
+  ],
+  "finalNegativeCases": [
+    "output_exists",
+    "invalid PNG suffix",
+    "invalid UE package path",
+    "input_not_found"
+  ]
+}

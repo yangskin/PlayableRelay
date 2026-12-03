@@ -15,35 +15,35 @@ try {
         [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file)) | Out-Null
     }
     [IO.File]::WriteAllText($editorFile, '')
-    [IO.File]::WriteAllText($versionFile, '{"MajorVersion":5,"MinorVersion":8,"PatchVersion":0}')
+    [IO.File]::WriteAllText($versionFile, '{"MajorVersion":5,"MinorVersion":9,"PatchVersion":0}')
     [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":""}')
     $resolved = Get-RelayEngine -Project $projectFile
     if ($resolved.Root -ne $engineRoot) { throw 'Engine root was not inferred from the source tree.' }
 
-    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.8"}')
+    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.9"}')
     $resolved = Get-RelayEngine -EngineRoot $engineRoot -Project $projectFile
     if ($resolved.Editor -ne $editorFile) { throw 'An explicit engine root must select its editor.' }
-    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"4.27"}')
+    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.8"}')
     $rejected = $false
     try { $null = Get-RelayEngine -EngineRoot $engineRoot -Project $projectFile }
-    catch { if ($_.Exception.Message -notmatch '4\.27') { throw }; $rejected = $true }
+    catch { if ($_.Exception.Message -notmatch '5\.8') { throw }; $rejected = $true }
     if (!$rejected) { throw 'A different project engine association was silently accepted.' }
 
-    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.8"}')
+    [IO.File]::WriteAllText($projectFile, '{"FileVersion":3,"EngineAssociation":"5.9"}')
     [IO.File]::WriteAllText($versionFile, '{"MajorVersion":5,"MinorVersion":7,"PatchVersion":4}')
     $rejected = $false
     try { $null = Get-RelayEngine -EngineRoot $engineRoot -Project $projectFile }
-    catch { if ($_.Exception.Message -notmatch 'Missing UE 5\.8 editor') { throw }; $rejected = $true }
+    catch { if ($_.Exception.Message -notmatch 'Missing UE 5\.9 editor') { throw }; $rejected = $true }
     if (!$rejected) { throw 'An incompatible engine binary was silently accepted.' }
     Write-Output 'ENGINE_SELECTION_OK source-tree, explicit root, incompatible descriptor and binaries'
 
     # Synthetic inventory only. Never run an installer or touch a real VS installation.
     & {
         $env:LOCALAPPDATA = $scratch
-        $profilePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.8-win64.v1.json'
+        $profilePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
         $fake = [pscustomobject]@{
             Profile = Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Json
-            Instances = @(); Compilers = @(); SDKs = @(); WindowsBuild = 22631; WindowsType = 'Client'
+            Instances = @(); Compilers = @(); SDKs = @(); NetFxSdk = 'fixture'; WindowsBuild = 22631; WindowsType = 'Client'
         }
         function Get-RelayToolchain { param($Engine); $fake }
         $calls = [System.Collections.Generic.List[object]]::new()
@@ -103,6 +103,13 @@ try {
         $plan = (Install-RelayToolchain -PlanOnly) -join ' '
         if (!$plan.Contains($fake.Profile.SdkComponent) -or $plan.Contains($fake.Profile.CompilerComponent)) { throw "Incorrect SDK-only plan: $plan" }
         $fake.SDKs = @('10.0.26100.0')
+        $fake.NetFxSdk = $null
+        $plan = (Install-RelayToolchain -PlanOnly) -join ' '
+        if (!$plan.Contains($fake.Profile.NetFxSdkComponent) -or $plan.Contains($fake.Profile.CompilerComponent) -or $plan.Contains($fake.Profile.SdkComponent)) { throw "Incorrect NETFXSDK-only plan: $plan" }
+        $reason = ''
+        try { Write-RelayDoctor -Engine $null -Project $null | Out-Null } catch { $reason = $_.Exception.Message }
+        if ($reason -notmatch 'NETFXSDK') { throw "Missing NETFXSDK diagnosis: $reason" }
+        $fake.NetFxSdk = 'fixture'
         if ((Install-RelayToolchain) -ne 'TOOLCHAIN_REUSED' -or $calls.Count -ne 3) { throw 'Rerun attempted to reinstall a working toolchain.' }
         if ((Install-RelayToolchain -Offline -InstallerDirectory $scratch) -ne 'TOOLCHAIN_REUSED') { throw 'Healthy offline installation requested a layout.' }
         $fake.SDKs = @()
@@ -146,6 +153,14 @@ try {
         if ($reason -notmatch 'busy.*1618.*Log: (.+)$' -or (Get-Content -LiteralPath $Matches[1] -Raw) -notmatch 'exitCode=1618') {
             throw 'Retryable installer collision was not recorded.'
         }
+        $fake.Instances = @([pscustomobject]@{installationVersion='18.1';installationPath='C:\Licensed VS';productId='Microsoft.VisualStudio.Product.Professional'})
+        $fake.Compilers = @('14.44.35230'); $fake.SDKs = @('10.0.26100.0'); $fake.NetFxSdk = $null
+        $simulate.Elevated = $true; $simulate.Exit = 3010
+        $before = $calls.Count
+        $rows = @(Install-RelayToolchain -Engine $null)
+        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls.Count -ne ($before + 1) -or $calls[$before].Args -notlike "*--add $($fake.Profile.NetFxSdkComponent)" -or $calls[$before].Args -like "*--add $($fake.Profile.SdkComponent)*") { throw 'NETFXSDK-only installation did not request precisely the missing component.' }
+        $fake.NetFxSdk = 'fixture'
+        if ((Install-RelayToolchain -Engine $null) -ne 'TOOLCHAIN_REUSED') { throw 'NETFXSDK retry did not reuse the repaired installation.' }
     }
     Write-Output 'TOOLCHAIN_SETUP_OK quiet Build Tools, OS-specific plans, component reuse, offline IDE layout, UAC, retry and reboot logs'
 } finally {

@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "release": "0.2.0.dev9",
+  "runtimeArchiveSha256": "2f5a5bb909bcc05f87fe8699c3a987e89e842de2c40f99a1ebc2313d78915377",
+  "engine": "5.9.0",
+  "result": "passed",
+  "stages": {
+    "verify_and_create_first_save": "passed",
+    "toolchain_and_cpp_editor_target": "passed",
+    "bound_project_compile_database": "passed",
+    "offline_tool_and_editor_python": "passed",
+    "seed_pie": "passed",
+    "material_history_and_hand_tuned_placement": "passed",
+    "repeat_attach_preserves_creator_edits": "passed",
+    "independent_clone_and_lfs_recovery": "passed"
+  },
+  "compileDatabase": {
+    "status": "ready",
+    "target": "RelaySeedEditor",
+    "source": "RelaySeed.cpp",
+    "entryCount": 1,
+    "negativeCases": "passed"
+  },
+  "offline": {
+    "toolPython": "3.11.8",
+    "editorPython": "3.11.8",
+    "socketDenied": true
+  },
+  "history": {
+    "redCommit": "8a4766a8176223d94495899f7f50a73865738fca",
+    "blueCommit": "7ed16408bb9e89d41b4da04775a6d5ceb70019de",
+    "restoredCommit": "b4bcef0a2ab24ded30b8fb7686a316784887f4ee"
+  },
+  "restoredBytes": {
+    "map": {
+      "bytes": 18617,
+      "sha256": "fda6089ab739c02d4e61e62c7942a4a0eef411c606f667b0030f0624129e20c1"
+    },
+    "material": {
+      "bytes": 3256,
+      "sha256": "68153020b013eb05e3f07812fa6f95730142b4de8b18971ca228ce53c119e5a2"
+    },
+    "sourceAndCloneMatch": true
+  },
+  "screenshots": {
+    "sourcePie": {
+      "width": 1280,
+      "height": 688,
+      "sha256": "0b04a67115513799036f29e879813723e5dfb6e0037c90ba6e4b9c00049814a2"
+    },
+    "clonePie": {
+      "width": 1280,
+      "height": 688,
+      "sha256": "484028f3c66609b807d0beac3490a3e4ff04fdf1ce27d554ae6d0a8214a3218e"
+    }
+  },
+  "scope": "Disposable fixture projects; original seed PIE and screenshots preserved. Source and independent clone both built and tested through project MCP workflows.",
+  "laterRuntimeRecheck": {
+    "runtimeArchiveSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+    "result": "passed",
+    "scope": "Existing independently restored clone, bound project.test and real PIE screenshot; not a repeat of all eight stages.",
+    "screenshot": {
+      "width": 1280,
+      "height": 688,
+      "sha256": "2fe658605df4fb0cd88f24892568d5f501f59387be899649271f99b308229c3f"
+    }
+  }
+}

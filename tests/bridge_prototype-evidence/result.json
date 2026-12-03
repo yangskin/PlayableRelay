@@ -1,0 +1,10 @@
+{
+  "method": "isolated headless Edge via Playwright",
+  "input": "keyboard and file import",
+  "A": "failure from start; success after approaching edge; successful replay",
+  "B": "success while moving immediately on open",
+  "model": "v2",
+  "export": "drawbridge-choice.json",
+  "replay": "success",
+  "errors": []
+}

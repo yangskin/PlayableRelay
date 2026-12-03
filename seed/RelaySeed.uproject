@@ -1,9 +1,12 @@
 {
   "FileVersion": 3,
-  "EngineAssociation": "5.8",
+  "EngineAssociation": "5.9",
   "Category": "Games",
   "Description": "PlayableRelay starter project",
   "Modules": [
     { "Name": "RelaySeed", "Type": "Runtime", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [
+    { "Name": "SceneCaptureToolset", "Enabled": true, "TargetAllowList": ["Editor"] }
   ]
 }

@@ -1,0 +1,198 @@
+{
+  "clock": "UE platform seconds",
+  "firstMarker": 17838066.4779456,
+  "lastMarker": 17838073.8013108,
+  "markers": [
+    {
+      "timestamp": 17838066.4779456,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin start_pie"
+    },
+    {
+      "timestamp": 17838066.4799286,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end start_pie"
+    },
+    {
+      "timestamp": 17838066.548342,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin native_capture_worlds"
+    },
+    {
+      "timestamp": 17838066.5486998,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end native_capture_worlds"
+    },
+    {
+      "timestamp": 17838066.797336,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin native_capture_frame"
+    },
+    {
+      "timestamp": 17838066.8303124,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end native_capture_frame"
+    },
+    {
+      "timestamp": 17838067.0806747,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin send_pie_key"
+    },
+    {
+      "timestamp": 17838067.0808382,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end send_pie_key"
+    },
+    {
+      "timestamp": 17838067.2258637,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin send_pie_key"
+    },
+    {
+      "timestamp": 17838067.2260001,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end send_pie_key"
+    },
+    {
+      "timestamp": 17838067.5417154,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin send_pie_key"
+    },
+    {
+      "timestamp": 17838067.541883,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end send_pie_key"
+    },
+    {
+      "timestamp": 17838067.715601802,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin send_pie_key"
+    },
+    {
+      "timestamp": 17838067.7158102,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end send_pie_key"
+    },
+    {
+      "timestamp": 17838068.8051326,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin native_capture_frame"
+    },
+    {
+      "timestamp": 17838068.8381826,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end native_capture_frame"
+    },
+    {
+      "timestamp": 17838069.2454561,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin send_pie_key"
+    },
+    {
+      "timestamp": 17838069.245629698,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end send_pie_key"
+    },
+    {
+      "timestamp": 17838070.9924604,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin native_capture_frame"
+    },
+    {
+      "timestamp": 17838071.0302893,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end native_capture_frame"
+    },
+    {
+      "timestamp": 17838071.9864058,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin send_pie_key"
+    },
+    {
+      "timestamp": 17838071.9866792,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end send_pie_key"
+    },
+    {
+      "timestamp": 17838073.0025174,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin native_capture_frame"
+    },
+    {
+      "timestamp": 17838073.0349286,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end native_capture_frame"
+    },
+    {
+      "timestamp": 17838073.8008933,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 begin native_capture_worlds"
+    },
+    {
+      "timestamp": 17838073.8013108,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE 5513a68b91c4494ba691e3a4efde6c38 end native_capture_worlds"
+    }
+  ],
+  "events": [
+    {
+      "timestamp": 17838067.5590298,
+      "category": "LogDrawbridge",
+      "verbosity": "Display",
+      "message": "phase=warning",
+      "secondsFromFirstFrameRequestEstimate": 0.762
+    },
+    {
+      "timestamp": 17838068.4601309,
+      "category": "LogDrawbridge",
+      "verbosity": "Display",
+      "message": "phase=lowering",
+      "secondsFromFirstFrameRequestEstimate": 1.663
+    },
+    {
+      "timestamp": 17838069.0647765,
+      "category": "LogDrawbridge",
+      "verbosity": "Display",
+      "message": "phase=open",
+      "secondsFromFirstFrameRequestEstimate": 2.267
+    },
+    {
+      "timestamp": 17838071.10203,
+      "category": "LogDrawbridge",
+      "verbosity": "Display",
+      "message": "player=crossed x=658.8 z=62.1",
+      "secondsFromFirstFrameRequestEstimate": 4.305
+    }
+  ],
+  "firstFrameClock": {
+    "engineBegin": 17838066.797336,
+    "hostRequest": 0.032,
+    "hostAck": 0.172
+  }
+}

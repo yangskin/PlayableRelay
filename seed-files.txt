@@ -1,8 +1,15 @@
 RelaySeed.uproject
 Config/DefaultEngine.ini
+Design/Gameplay.md
+Design/Names.md
+Design/ObjectNames.json
+Design/Assets.md
+Design/Tools.md
 Content/Maps/RelayStart.umap
 Source/RelaySeed.Target.cs
 Source/RelaySeedEditor.Target.cs
 Source/RelaySeed/RelaySeed.Build.cs
 Source/RelaySeed/Private/RelaySeed.cpp
-Source/RelaySeed/Private/Tests/SeedPlayTest.cpp
+Source/RelaySeed/Private/SeedPlayTest.cpp
+Source/RelaySeed/Private/RelaySample.h
+Source/RelaySeed/Private/RelaySample.cpp

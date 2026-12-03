@@ -216,7 +216,11 @@ namespace PlayableRelay {
 function Start-RelayGitea($State, $Package, [string] $InstallerDirectory, [switch] $Offline) {
     if ($State.Occupied) { throw "Gitea port $($State.Port) belongs to another process. Its service and data were preserved." }
     Install-RelayGiteaFiles $State $Package $InstallerDirectory -Offline:$Offline
-    if ($State.Running) { return $State }
+    if ($State.Running) {
+        try {
+            if ((Invoke-RelayGiteaApi $State '/api/healthz').status -eq 'pass') { return $State }
+        } catch { Write-Verbose 'The owned listener is up. Waiting for database readiness.' }
+    }
     foreach ($folder in 'data','logs','credentials') { [IO.Directory]::CreateDirectory((Join-Path $State.Root $folder)) | Out-Null }
     $config = Join-Path $State.Root 'app.ini'
     if (![IO.File]::Exists($config)) {
@@ -235,6 +239,8 @@ HTTP_PORT = $($State.Port)
 ROOT_URL = $($State.Url)/
 APP_DATA_PATH = data
 DISABLE_SSH = true
+SSH_ROOT_PATH = data/ssh
+SSH_CREATE_AUTHORIZED_KEYS_FILE = false
 LFS_START_SERVER = true
 OFFLINE_MODE = true
 [repository]
@@ -256,13 +262,25 @@ ROOT_PATH = logs
 LEVEL = Warn
 "@
         Set-RelayGiteaText $config $settings
+    } elseif (!$State.ProcessActive) {
+        # Upgrade this package's loopback-only configuration on the next cold start.
+        # Preserve explicitly configured SSH paths and authorized-keys settings.
+        $settings = [IO.File]::ReadAllText($config)
+        $server = [regex]::Match($settings, '(?ims)^\[server\][^\r\n]*\r?\n(.*?)(?=^\[|\z)')
+        if ($settings -match '(?im)^APP_NAME\s*=\s*PlayableRelay\s*$' -and
+            $server.Success -and $server.Groups[1].Value -match '(?im)^DISABLE_SSH\s*=\s*true\s*$' -and
+            $server.Groups[1].Value -notmatch '(?im)^SSH_(ROOT_PATH|CREATE_AUTHORIZED_KEYS_FILE)\s*=') {
+            $settings = $settings.Insert($server.Groups[1].Index,"SSH_ROOT_PATH = data/ssh`nSSH_CREATE_AUTHORIZED_KEYS_FILE = false`n")
+            Set-RelayGiteaText $config $settings
+        }
     }
     $logs = Join-Path $State.Root 'logs'
     $process = Get-Process -Name gitea -ErrorAction SilentlyContinue | Where-Object Path -eq $State.Exe | Select-Object -First 1
     if (!$process) {
         $process = Start-RelayGiteaProcess $State $config
     }
-    $deadline = [datetime]::UtcNow.AddMinutes(4)
+    # A cold start of the SQLite-backed instance took over five minutes on a busy host.
+    $deadline = [datetime]::UtcNow.AddMinutes(10)
     do {
         if ($process.HasExited) { throw "Gitea exited $($process.ExitCode). See $logs" }
         Start-Sleep -Milliseconds 350
@@ -272,7 +290,7 @@ LEVEL = Warn
             if ($health.status -eq 'pass') { return $current }
         }
     } while ([datetime]::UtcNow -lt $deadline)
-    throw "Gitea did not become ready on the configured loopback port. See $logs"
+    throw "Gitea readiness timed out on loopback port $($State.Port), pid $($process.Id). Inspect $logs and retry the same setup."
 }
 
 function New-RelayGiteaRepository($State, [string] $Name) {

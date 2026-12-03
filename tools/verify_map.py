@@ -1,4 +1,4 @@
-"""Verify the deployed default world in a freshly opened UE 5.8 editor."""
+"""Verify the deployed default world in a freshly opened UE 5.9 editor."""
 
 from configparser import ConfigParser
 from pathlib import Path

@@ -1,0 +1,33 @@
+{
+  "gameRevision": "8b86a904c75a8c5980547b29294ad8c1473314ad",
+  "archiveSha256": "495db3878ae2b10fb5a0d7c8cf6f24219ea29cdc35543c313a1a5708a9bc365b",
+  "result": {
+    "hostedWarp": {
+      "lit": 0,
+      "samples": 6400,
+      "colorBins": 0,
+      "status": "failed"
+    },
+    "localHardware": {
+      "lit": 601,
+      "samples": 6400,
+      "colorBins": 12,
+      "status": "passed"
+    },
+    "localWarp": {
+      "lit": 601,
+      "samples": 6400,
+      "colorBins": 12,
+      "status": "passed"
+    },
+    "localLowSettingsWarp": {
+      "lit": 608,
+      "samples": 6400,
+      "colorBins": 5,
+      "status": "passed"
+    }
+  },
+  "coldFrameSha256": "3a8330bdbee1a718454f8dda15042f8c8626825f7c1dfc32cf097824c01f781f",
+  "workflow": "https://github.com/yangskin/PlayableRelay/actions/runs/46838015072",
+  "sample": "World below the HUD, 6400 points, minimum 5% lit and two lit color bins"
+}

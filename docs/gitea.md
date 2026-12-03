@@ -29,3 +29,8 @@ git @gitArgs clone '<GITEA_REPOSITORY URL>' D:\Games\MyGame-Restored
 `git-service -ServiceAction stop` 正常关闭本实例。再次运行 `git-service -ServiceAction setup` 会启动它并复用仓库和 LFS 对象。退出和重开 Agent 后也可重复运行这组命令。
 
 先执行 `git-service -ServiceAction stop`，再使用部署入口的 `git-service -ServiceAction backup -BackupDirectory D:\RelayBackup` 创建一致备份。`git-service -ServiceAction restore -BackupDirectory D:\RelayBackup` 将已校验的备份还原到空实例位置。使用原 Windows 用户恢复仓库凭据，随后运行 `git-service -ServiceAction setup`、从私有远端克隆并核对 LFS 文件本体。详细参数见包内 `relay.cmd help`。备份含仓库、数据库、认证和服务配置，应只保存到本用户控制的位置。
+## 本机启动诊断
+
+在繁忙的 Windows 验收机上，新用户目录首次启动 SQLite 服务超过了原先的四分钟，随后的同一实例通过了 `/api/healthz`。初始化现在等待本实例的监听进程和数据库健康检查，超过十分钟时返回端口、进程和日志位置。Agent 可先调用 `relay.cmd git-service -ServiceAction status`，核对实例与日志后使用原工程续跑。
+
+新建本机服务只使用回环 HTTP 传输 Git/LFS，SSH 目录位于实例数据目录，并显式关闭系统 SSH 的 authorized_keys 文件管理。[Gitea 服务端配置](https://docs.gitea.com/administration/config-cheat-sheet/#server-server)

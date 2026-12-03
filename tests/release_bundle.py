@@ -42,6 +42,51 @@ def check_release(directory):
                 assert (ROOT / name).read_bytes() == data, name
         for name in (ROOT / "seed-files.txt").read_text("utf-8-sig").splitlines():
             assert "seed/" + name in manifest["files"], name
+        example = "examples/snake-3d/"
+        for name in bundle.read(example + "files.txt").decode().splitlines():
+            assert example + name in manifest["files"], name
+        assert example + "tasks.md" in manifest["files"]
+        test_file = "Source/RelaySeed/Private/SeedPlayTest.cpp"
+        assert b"PlayableRelay.Snake3D.Play" in bundle.read(example + test_file)
+        assert b"PlayableRelay.Seed.Play" in bundle.read("seed/" + test_file)
+        bridge = "examples/drawbridge/"
+        for name in bundle.read(bridge + "files.txt").decode().splitlines():
+            assert bridge + name in manifest["files"], name
+        for name in ("Art/Drawbridge_Source.blend", "Art/blender-validation.json", "Art/ue-validation.json",
+                     "Design/BridgePlaytest.lisp", "Design/CaptureBridge.json", "Tools/Art/New-BridgeCandidate.ps1",
+                     "Prototype/index.html",
+                     "Content/Bridge/BP_Drawbridge.uasset", "Content/Bridge/Art/AN_Deck.uasset", "tasks.md"):
+            assert bridge + name in manifest["files"], name
+        # These historical editor-driving helpers stay in the source checkout;
+        # shipped agents use the project's named UEEditorMCP actions instead.
+        for name in ("Editor/author_bridge.py", "Editor/ensure_skeletal_material_usage.py",
+                     "Tools/Art/ue_import_reimport.py", "Tools/Art/Invoke-BridgeImportCheck.ps1",
+                     "Tools/Art/test_bridge_visual.py", "Tools/Art/Invoke-BridgeVisualCheck.ps1"):
+            assert bridge + name not in manifest["files"], name
+        for model in ("deck-v1.glb", "deck-v2.glb"):
+            model_bytes = bundle.read(bridge + "Art/Exports/" + model)
+            assert model_bytes[:8] == b"glTF\x02\x00\x00\x00"
+            assert int.from_bytes(model_bytes[8:12], "little") == len(model_bytes)
+        choice = json.loads(bundle.read(bridge + "Prototype/selected-run.json"))
+        assert choice["selected"] in choice["parameters"] and choice["result"] == "success"
+        for path in (ROOT / "skills").glob("unreal-*/SKILL.md"):
+            assert path.relative_to(ROOT).as_posix() in manifest["files"], path
+        for name in ("docs/project-api.md", "scripts/project-workspace.ps1", "scripts/dev-mcp.ps1",
+                     "tools/dev_mcp_launcher.py", "tools/dev_mcp_verify.py", "tools/dev_mcp_sources.py",
+                     "tools/task_memory.py", "tools/task_memory_identity.py", "tools/run_sop.py",
+                     "tools/sop_definition.py", "tools/ue_package_playtest.py", "tools/ue_list_editor_tools.py",
+                     "workflows/windows-playtest.lisp", "offline/dev-mcp.lock.json",
+                     "scripts/visuals.ps1", "offline/media-tools.lock.json", "offline/prepare-media-tools.ps1",
+                     "docs/visual-evidence.md", "tools/ue_asset_request.py", "scripts/editor-workflow.ps1",
+                     "tools/ue_mcp_workflows.py", "tools/ue_mcp_client.py", "tools/project_mcp_session.py",
+                     "tools/ue_asset_contract.py", "tools/ue_asset_process.py", "tools/mcp_runtime_upgrade.py",
+                     "skills/unreal-asset-reimport/scripts/animation_reimport.py",
+                     "skills/unreal-asset-reimport/scripts/static_mesh_reimport.py",
+                     "tools/ue_mcp_capture.py", "docs/validation/agent-capture/README.md",
+                     "docs/validation/agent-capture/video.mp4", "docs/validation/agent-capture/timeline.json",
+                     "docs/validation/asset-visual-mcp/README.md", "docs/validation/asset-visual-mcp/reopened.png"):
+            assert name in manifest["files"], name
+        assert json.loads(bundle.read("seed/RelaySeed.uproject"))["EngineAssociation"] == "5.9"
         map_data = bundle.read("seed/Content/Maps/RelayStart.umap")
         assert map_data[:4] == bytes.fromhex("c1 83 2a 9e"), "LFS map payload missing"
         assert b"\r\n" in bundle.read("relay.cmd")

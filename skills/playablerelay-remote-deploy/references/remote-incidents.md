@@ -1,0 +1,65 @@
+# Windows 远端部署实测问题记录
+
+记录来自专用 Windows 10 验收机的连接会话、A09 首装记录，以及 UE 5.9.0（CL 60738873）贪吃蛇工程。阶段一使用 0.1.0 系列部署包，UE 5.9 实测使用 0.2.0 系列。每条记录列出可辨认的现象、Agent 采取的动作及复验依据。
+
+| 环节 | 实际现象 | 处置与复验 |
+| --- | --- | --- |
+| 远程连接 | 桌面客户端对中继发起直连，连接停在 `SYN_SENT`，约 21 秒后出现 Windows `10060`。浏览器能联网。 | 在该机已配置的系统代理下对照测试，客户端使用系统代理后 WebSocket 返回 `101`。用户重新连接后才开始设备操作。复用时只检查用户已有的网络配置，并让客户端重载已确认的改动。 |
+| 候选包传送 | 两台机器之间没有映射共享盘。早期把 ZIP 分成四段，会话将它们记为委派工具输出，只读取普通用户消息的接收器得到 `0/4`。 | 按已授权来源收齐片段并验证长度及 SHA-256 后，0.1.0.dev2 的 44,144 字节 ZIP 运行了 28 项命令记录。后续使用限时的单个构建产物地址，先核对外层归档，再核对独立 Skill。接收端无需保存仓库凭据。 |
+| Git 与 Python 检测 | Agent 客户端自带 Git/LFS/Python，普通用户 PATH 缺 Git/LFS，Python 命令是 Store 别名，uv 不存在。常规环境的 `attach/save/restore` 退出 1。 | 分别记录常规环境和临时进程的工具来源。独立进程使用客户端 Git 完成地图恢复后，又从正常环境实测初始化，安装专用 uv/Python 并通过原生探针。可用解释器要实际运行。 |
+| Git 安装交互 | 0.1.0.dev4 调起 Git 向导，停在 Install 和 Finish，外层脚本持续等待。远端旧会话也未及时收到主会话里已给出的安装授权。 | 当时用户确认后完成安装。初始化 Skill 后续使用校验过的 Git 安装器静默运行，复跑先检查实际 Git/LFS 版本。该远端最终复用了已装的 Git/LFS；无 Git 时的静默参数另有安装器回归。 |
+| PowerShell 宿主 | 从客户端宿主启动 Windows PowerShell 5.1 时，继承的模块路径令 `Get-FileHash` 加载失败，首轮计划退出 1。独立 Git 证据脚本读取加密凭据时也遇到系统模块加载错误。 | 入口优先使用 Windows PowerShell 5.1 自带 Modules；独立脚本需要相应系统模块。0.1.0.dev5 在原始宿主环境下的计划、初始化和 doctor 均退出 0。远端从私有 Gitea 独立克隆并取回 18,461 字节地图。 |
+| 开发工具首装 | Windows 10 起点缺 uv、可用 Python、Gitea、MSVC 与 Windows SDK。仅恢复 Git 文件无法完成原生编译。 | Agent 用锁定材料初始化 uv、CPython、SQLite Gitea，静默安装微软 Build Tools 2022 和 SDK。微软安装器退出 0。实际用 MSVC 14.44 和 Windows SDK 26100 编译、链接并运行 Win64 探针。 |
+| 可选云端执行 | Cloud CLI 已登录，提交时出现 `no cloud environments are available for this workspace`，该会话的仓库 API 查询返回 404，网页版需要登录。 | 当次未创建 Cloud 任务。构建包用已授权的构建通道交付，游戏在两台 Windows 机器上运行。普通本地 Gitea 工作流无需 GitHub 或 Cloud 授权。 |
+| 引擎定位 | 早期仅从常用目录、注册表和 Launcher 清单读取，没有找到正在准备的 UE；旧包的 `check` 也曾因缺 UE 5.8 失败。 | 重新读取远端当前清单及实际安装目录，核对 `Build.version`、两个 Editor 程序和 `Build.bat`，确认 UE 5.9.0、CL 60738873。引擎安装期间可先验收 Git 和外部工具；已知路径使用 `-EngineRoot`。 |
+| 编辑器构建 | 0.2.0.dev4 的 Memory、Git 和 C++ 探针已过。UBT 在 `SwarmInterface` 报 `Could not find NetFxSDK install dir`，工程部署停在 `build`。排查时猜测的模块源码目录也不存在。 | 读取 `Saved/Logs/RelayBuild-*.log`，按已安装 UE 的 UBT 源码确认注册表查找方式。补装 `Microsoft.Net.Component.4.8.SDK` 后原工程越过该错误并真实编译成功。0.2.0.dev5 将检查加入初始化，验证 `mscoree.h` 和 x64 `mscoree.lib`。需要查看源码时先用文件搜索定位。 |
+| 微软安装参数 | 对已安装的 VS Installer 执行 `setup.exe modify ... --wait`，实际退出码 87。 | 保留 `--quiet --norestart`，从 `setup.exe modify` 参数中去掉 `--wait`，由 PowerShell `Start-Process -Wait -PassThru` 等待，退出码为 0。新装使用的 Build Tools 引导程序有自己的参数。正式安装器按产品和执行文件构造命令。 |
+| Git 克隆复验 | 0.2.0.dev5 首次手工克隆检查假定创作工程的远端名为 `origin`，实际只有 `relay`。 | 使用部署报告中的 `gitRemote`，独立克隆后对克隆自身的 `origin` 执行 LFS 拉取。远端 `git lfs fsck` 通过，地图本体与 HEAD 的 LFS 指针一致。运维脚本 `Test-RelayPrivateGitRestore.ps1` 已按此区分来源仓库与克隆。 |
+| 证据回传 | 远端生成的证据 ZIP 有 191,098 字节。一次命令输出整份 Base64，读取聊天历史时每项最多返回 20,000 字符。同一工具调用内的进度通知没有变为独立的命令记录。 | 改为每个分片一次独立命令。接收端用 `Transfer-RelayEvidence.ps1 -Action JoinChunks` 拼回了全部 32 片，长度一致，SHA-256 为 `4f7b9c81bc19952f53aa002b76621aefd6cc942ed1a06981a95267c75dfa7a42`。解包核实了九条玩法记录和 1280 × 722 的远端截图。 |
+
+阶段一原始报告保存在验收归档的 `0.1.0.dev4/remote-a09.json` 与 `0.1.0.dev5/remote-a09.json`。本轮每次实际使用的候选 SHA、报告、Git/LFS 恢复与 PIE 画面从该次证据目录取。真实设备指纹、完整路径以及详细日志保存在授权的验收设备上。
+
+## WorkBuddy 图形客户端，新工程实测
+
+| 发生时 | 观察与处理 | 复查 |
+| --- | --- | --- |
+| 远端 WorkBuddy 首次运行 | Windows 显示公用网络入站通信提示。测试沿用现有网络设置，继续在已连接的桌面会话操作。 | 同一会话完成工程部署，返回 `ready`。 |
+| 默认模型为新工程编译 HUD | WorkBuddy 首次编译反馈 `UCanvas::StrLen` 的调用与 UE 5.9 签名不符。 | WorkBuddy 修改调用后再次编译成功，独立 PIE 结果按该工程的 Automation 报告核对。 |
+| 独立启动的 VC++ 运行库 | WorkBuddy 测试机报告运行库为 `14.44.35211.0`，UE 启动器提示需要 `14.50.35719.0` 或更新版本。 | dev6 复查采用微软签名安装程序，返回 0，读回版本 `14.50.35719.0`。再次启动后出现编辑器窗口和单独的显卡提示。发布入口为 `ue_playtest_prerequisites.ps1 -Action ensure -RootDirectory <引擎或试玩解压根目录>`。 |
+| NVIDIA 驱动提示 | 运行库更新后，远端 UE 5.9 报告当前显卡驱动为 536.25，提示建议 582.28 或更新。 | 随后在原驱动上实际看到了旧方块工程的编辑器、RelayStart 关卡和方块。先识别提示类型，再用真实视口核对工程是否成功打开。 |
+| Skill 的发现方式 | WorkBuddy 5.11.3 默认 Hy4 flash 会话从解压目录读取了 `SKILL.md` 并完成工程。 | 该次记录验证了目录调用方式。技能管理页导入与会话显式调用各自保留界面和运行证据。 |
+| 项目级 Skill 工作区 | dev6 初始化包通过内外两层哈希校验后，进入独立工作区的 `.codebuddy/skills/playablerelay-init/`。WorkBuddy 打开该目录时提示选择打开方式，说明受限模式会跳过项目配置。 | 文件就位、正常打开工作区、原生列表可见、默认模型实际运行分别记录。当前该次检查停在选择打开方式。 |
+
+## Windows 云端回归
+
+GitHub Windows 运行器使用短路径 `RUNNER~1` 作为 TEMP，Git 报告的工作区路径则含完整用户名。独立试玩包测试检出成功，随后在计算嵌套工程相对路径时返回 `ValueError: ... is not in the subpath`。打包脚本现在先解析描述文件、仓库根和临时克隆的实际路径，再计算相对路径。回归使用带空格和中文的嵌套工程，从两个提交分别取回 LFS 本体和当时的试玩说明。
+
+私有 Windows 运行器的 WorkBuddy 安装测试曾输出成功标记，作业却以 1 退出。最后一条用例有意传入损坏的 ZIP，Windows PowerShell 5.1 将其子进程退出码留在 `$LASTEXITCODE`。验收脚本现在只在全部断言和清理完成后显式退出 0。坏包的安装动作仍返回失败码。
+
+向私有草稿暂存约 350 MB 的试玩 ZIP 时，整包请求在 900 秒后超时，16 MiB 分片也遭到连接重置。维护脚本 `tests/publish_playtest_parts.ps1` 可按大小分片上传。它在服务端逐片核对长度和 SHA-256，断线后复用已确认的分片，并保留原 ZIP 总摘要。只有全部分片确认后才触发试玩验收和整体校验。
+
+## WorkBuddy 吊桥工程，0.2.0.dev12
+
+| 环节 | 实际现象 | 处置与复验 |
+| --- | --- | --- |
+| 私有制品 | 接收端请求制品时收到 HTTP 404。 | 发送端提供限时只读下载，接收端核对外层归档和三个组件的 SHA-256，再运行初始化 Skill。 |
+| 项目 Skill | 正常打开工作区后，输入框键入 `/` 未出现该 Skill。在新任务的 workspace 分组中，从“更多操作 → 技能”搜索 `playablerelay`，5.11.3 显示“未找到技能”。 | 默认 Hy4 flash 从项目的 `.codebuddy/skills/playablerelay-init/SKILL.md` 引用后得到 `planned`，新建工程编译通过。该次验收覆盖项目路径调用。 |
+| 工程绑定 | 之前的方块测试编辑器监听 55558，新工程在 `editor-mcp` 阶段返回 `editor_port_in_use`。尝试改为 55559 后包校验失败。旧插件的关闭动作只接受 `force`。 | 恢复了通过清单校验的脚本，重新打开旧工程。吊桥工程自己的 `project.test` 另启引擎自动化。两边均取得新报告，部署的 `editor-mcp` 阶段仍未达到 `ready`。 |
+| 已登记工程试玩 | dev12 的独立宿主查找 `Read-RelayJson` 失败，UE 尚未启动。 | 远端使用工作区兼容处理后得到了真实吊桥 PIE 报告。dev13 在宿主中直接读取登记文件，修正包已在本机通过同一测试。分别记录包版本、兼容处理和 UE 结果。 |
+| 工程 Memory | 首次写入把带点的测试全名放入标签，工具拒绝写入。 | 测试全名保存在正文，标签改为工具接受的 `validation`、`mcp`、`workflow`。在同一任务重试，用 `memory_read` 读回项目共享记录。 |
+| 复核脚本 | PowerShell 序列化单次调用时丢掉 JSON 数组。第一版数值解析把正文句点读入最后一个数值，未从 UE Info 行取得对应字段。 | 将调用列表按数组序列化，从同轮 `index.json` 的 Info 取值，分别解析 Memory 与引擎的三个十进制数。在原报告上重验，三个字段均匹配。 |
+
+## WorkBuddy 吊桥工程，0.2.0.dev13
+
+| 环节 | 首次现场情况 | 处置与复验 |
+| --- | --- | --- |
+| 打开工作区 | 预置了项目 Skill 的目录触发 WorkBuddy 的信任提示，无法用它证明从空工作区开始。 | 保留原目录，另建空工作区。经 SHA-256 核验的 Skill 位于旁边。默认 Hy4 flash 在对话中按绝对路径读取 Skill，计划返回 `planned`，首次部署与独立复验均返回 `ready`。 |
+| 引擎定位 | 环境里保留了过期的 UE 路径。 | 记录实际编译用的 UE 5.9.0 和项目身份。工程创建前 55558 空闲，原版初始化包完成九项检查。 |
+| 证据导出 | 旧导出器只识别方块与贪吃蛇。本机用真实吊桥报告重现了 `unknown_example`。 | 修正导出器后，远端成功导出 136,114 字节证据包。另一次独立 MCP 试玩通过三条过桥断言。本机回归同时验证缺少可见桥面断言的报告会被拒绝。 |
+| 跨客户端记忆 | WorkBuddy 首次写入 dev13 交接记录时使用了词表外的标签，原生 Memory 拒绝，保留首份失败回执。 | 使用受支持的标签重试，独立 Codex 只凭工程与任务名读回同一条记录，并与原始引擎报告逐项核对。部署与试玩均未重跑。 |
+
+本轮四个工程动作均成功，未产生部署失败回执。实测保留了工程原始报告和 UE 截图。[版本验收记录](https://github.com/yangskin/PlayableRelay/blob/v0.2.0.dev13/docs/validation/dev13-release.json)
+
+## 添加本次新问题
+
+每次新失败保留原来的尝试目录。写下候选版本和 SHA、目标环境、失败阶段、退出码、可检索的原始错误、实际采取的操作及重跑证据。尚未复现或尚未验证的原因写成待核实。不要把另一个设备的用例、演练注入的故障、可预期的状态码写成远端事故。

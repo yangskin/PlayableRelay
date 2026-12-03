@@ -1,0 +1,20 @@
+{
+  "clock": "UE platform seconds",
+  "firstMarker": 17837571.159837298,
+  "lastMarker": 17837571.2065951,
+  "markers": [
+    {
+      "timestamp": 17837571.159837298,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE e07d8b9f2b0c47649b77f8d85cab98aa begin native_capture_editor_frame"
+    },
+    {
+      "timestamp": 17837571.2065951,
+      "category": "LogMCP",
+      "verbosity": "Display",
+      "message": "UE_EVIDENCE e07d8b9f2b0c47649b77f8d85cab98aa end native_capture_editor_frame"
+    }
+  ],
+  "events": []
+}

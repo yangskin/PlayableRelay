@@ -1,0 +1,101 @@
+{
+  "status": "passed",
+  "blender": "5.2.0 LTS",
+  "variants": [
+    {
+      "name": "Deck_V1_WoodIron",
+      "bounds_m": [
+        [
+          0.0,
+          6.0
+        ],
+        [
+          -1.0,
+          1.0
+        ],
+        [
+          -0.1599999964237213,
+          0.20999999344348907
+        ]
+      ],
+      "vertices": 160,
+      "materials": [
+        "Deck_Planks",
+        "Deck_Iron"
+      ]
+    },
+    {
+      "name": "Deck_V2_StoneBrass",
+      "bounds_m": [
+        [
+          0.0,
+          6.0
+        ],
+        [
+          -1.0,
+          1.0
+        ],
+        [
+          -0.1599999964237213,
+          0.20999999344348907
+        ]
+      ],
+      "vertices": 192,
+      "materials": [
+        "Deck_Stone",
+        "Deck_Brass"
+      ]
+    }
+  ],
+  "angles": [
+    0,
+    -60,
+    0
+  ],
+  "files": {
+    "deck-v1.glb": {
+      "bytes": 18936,
+      "sha256": "be8112a0c0318b34c581ebc51c19f0bdb55565ee0da799ab450be9aaa9c12045"
+    },
+    "deck-v2.glb": {
+      "bytes": 22312,
+      "sha256": "b43b5671eb7fdf288a745f809db50767fe6272419984fc7ccc5cc64368445c22"
+    },
+    "deck-v1-static.fbx": {
+      "bytes": 19036,
+      "sha256": "be458defc4faf50b4899464bfc5ea3f83cae1c6163c367400e2140ffa8097512"
+    },
+    "deck-v2-static.fbx": {
+      "bytes": 19564,
+      "sha256": "8b5dbba4dc41b064f0818316f44bde8e08a0be604565e87f955e44448bc936ee"
+    },
+    "deck-v1-skeletal.fbx": {
+      "bytes": 30556,
+      "sha256": "8eaff2e6d7704ef202b518ab2158de41114bf4dccf430f3b2b1a170f84647499"
+    },
+    "deck-v2-skeletal.fbx": {
+      "bytes": 31148,
+      "sha256": "6591e3723a862c598bc6ea58c407112f6856d676ba7351edfa35ebcf4a6766ff"
+    },
+    "deck-action.fbx": {
+      "bytes": 18412,
+      "sha256": "edf1dc2d96561eae944b629825a766708d2dce9e39928de574419f1c287c0d51"
+    },
+    "deck-action-v2.fbx": {
+      "bytes": 18412,
+      "sha256": "1f8e691fb74fc446d420d20a7dcf58cdf94bbea7c8d5fc3eb01ea798590d34de"
+    },
+    "Drawbridge_Source.blend": {
+      "bytes": 106048,
+      "sha256": "22c9642283b943ec23715e477c834b91e6c178457cd23970fe2d28fa1bcbf335"
+    },
+    "blender-preview-v1.png": {
+      "bytes": 875197,
+      "sha256": "8ed707c323faf17e6214ed04e225e257acd63bb062c0e8e27f1c05278d8cbd73"
+    },
+    "blender-preview-v2.png": {
+      "bytes": 880859,
+      "sha256": "c5665eeb56b3606e40a8563895c300134868a5a9d56fad0889755e4ec6f93c61"
+    }
+  }
+}

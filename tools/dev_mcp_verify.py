@@ -1,0 +1,157 @@
+"""Exercise the upstream MCP servers through their actual stdio protocol."""
+import asyncio
+from contextlib import asynccontextmanager
+import json
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+packages, launcher, memory, editor, python, project, mode = sys.argv[1:]
+sys.path.insert(0, packages)
+sys.path[:0] = [os.path.join(packages, "win32"), os.path.join(packages, "win32", "lib")]
+if hasattr(os, "add_dll_directory"):
+    _dll_directory = os.add_dll_directory(os.path.join(packages, "pywin32_system32"))
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+
+config_path = Path(project).parent / ".codex" / "config.toml"
+with config_path.open("rb") as file:
+    config = tomllib.load(file)["mcp_servers"]
+
+
+@asynccontextmanager
+async def open_session(server_name):
+    env = dict(os.environ, PYTHONUTF8="1", MEMORY_MCP_NO_AUTO_REPAIR="1", MEMORY_MCP_NO_FALLBACK_SERVER="1")
+    entry = config[server_name]
+    env.update(entry.get("env", {}))
+    server = StdioServerParameters(command=entry["command"], args=entry.get("args", []), env=env)
+    async with stdio_client(server) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            async def call(tool, arguments):
+                result = await session.call_tool(tool, arguments)
+                if result.isError:
+                    raise RuntimeError(str(result))
+                text = "\n".join(item.text for item in result.content if item.type == "text")
+                return json.loads(text)
+            yield call
+
+
+async def invoke(server_name, tool, arguments):
+    async with open_session(server_name) as call:
+        return await call(tool, arguments)
+
+
+async def main():
+    if mode == "editor-session":
+        # Keep the owning stdio server alive until the Editor has been verified
+        # and, where the installed action supports it, safely closed.
+        async with open_session("ue-editor-mcp") as call:
+            opened = None
+            try:
+                result = await call("ue_actions_run", {"action_id": "project.open_editor", "params": {
+                    "EngineRoot": os.environ["RELAY_VERIFY_ENGINE_ROOT"], "Mode": "offscreen"}})
+                if not result.get("success") or result.get("exitCode") != 0:
+                    raise RuntimeError("Editor startup failed: " + str(result))
+                opened = json.loads(result["stdout"])
+                if opened.get("status") not in ("started", "reused") or not opened.get("pid"):
+                    raise RuntimeError("Editor startup returned no process identity")
+                identity = await call("ue_actions_run", {"action_id": "editor.get_project_identity", "params": {}})
+                pid = identity.get("pid") or identity.get("data", {}).get("pid")
+                if not identity.get("success") or pid != opened["pid"]:
+                    raise RuntimeError("MCP identity does not match the listening editor")
+                parsed = await call("ue_actions_run", {"action_id": "editor.get_actors", "params": {}})
+                if not parsed.get("success") or not (parsed.get("actors") or parsed.get("data", {}).get("actors")):
+                    raise RuntimeError("UE actor query returned no instances: " + str(parsed))
+                print("UE_MCP_ACTOR_QUERY_OK " + json.dumps(parsed, ensure_ascii=False), flush=True)
+            finally:
+                if opened and opened.get("status") == "started":
+                    reason = "safe_shutdown_refused_or_unavailable"
+                    try:
+                        schema = await call("ue_actions_schema", {"action_id": "editor.request_shutdown"})
+                        props = schema.get("input_schema", {}).get("properties", {})
+                        if not schema.get("success") or not {"expected_pid", "force"} <= props.keys():
+                            raise RuntimeError("Identity-guarded shutdown unavailable")
+                        identity = await call("ue_actions_run", {"action_id": "editor.get_project_identity", "params": {}})
+                        pid = identity.get("pid") or identity.get("data", {}).get("pid")
+                        if not identity.get("success") or pid != opened["pid"]:
+                            raise RuntimeError("Editor identity changed")
+                        closed = await call("ue_actions_run", {"action_id": "editor.request_shutdown", "params": {
+                            "expected_pid": pid, "force": False}})
+                        if not closed.get("success"):
+                            raise RuntimeError("Editor shutdown refused")
+                        reason = "shutdown_requested_check_log_for_cancellation"
+                    except Exception:
+                        pass
+                    print("UE_MCP_EDITOR_CLEANUP pid=" + str(opened["pid"]) + " status=" + reason, flush=True)
+        return
+    if mode == "containment":
+        data = await invoke("project-memory-mcp", "memory_read", {"operation": "get", "path": "../relay-outside-probe.txt"})
+        if data.get("ok") or data.get("error") != "path_not_allowed":
+            raise RuntimeError("Out-of-project path was not rejected: " + str(data))
+        print("LONG_PATH_CONTAINMENT_OK", flush=True)
+        return
+
+    marker = "PlayableRelayMCPProjectDecision20261202"
+    content = marker + "\n\n开发前阅读已确认的设计文档和工程约定；保留创作者手调值，修改前先核对现有工程状态。"
+    task_marker = "PlayableRelayTaskMemoryReadinessV1"
+
+    async def search(call, query, task_id=None):
+        arguments = {"operation": "search_records", "query": query}
+        if task_id:
+            arguments["task_id"] = task_id
+        data = await call("memory_read", arguments)
+        if data.get("error") == "not_found":
+            return []
+        if not data.get("ok"):
+            raise RuntimeError("Memory record search failed: " + str(data.get("error")))
+        return [row for row in data.get("results", []) if query in (row.get("snippet", "") + row.get("title", ""))]
+
+    # One service process handles setup. A second independent process verifies readback.
+    async with open_session("project-memory-mcp") as call:
+        records = await search(call, marker)
+        if not records:
+            result = await call("memory_write", {"operation": "record", "content_markdown": content,
+                "record_kind": "decision", "scope": "project_shared", "author": "playablerelay", "distill": False})
+            if not result.get("ok"):
+                raise RuntimeError("Project decision write failed: " + str(result.get("error")))
+        context = await call("memory_read", {"operation": "task_context", "agent_id": "playablerelay",
+            "client_session_id": "playablerelay-readiness", "user_goal": "Verify project task memory readiness",
+            "include_task_brief": False, "brief_use_llm": False})
+        if not context.get("ok") or not context.get("context_token") or not context.get("task_id"):
+            raise RuntimeError("Memory task context unavailable: " + str(context.get("error")))
+        task_id = context["task_id"]
+        if not await search(call, task_marker, task_id):
+            written = await call("memory_write", {"operation": "record", "context_token": context["context_token"],
+                "task_id": task_id, "record_kind": "decision", "scope": "project_shared", "distill": False,
+                "content_markdown": task_marker + "\n\n任务记忆已接入；下一步按工程规则继续工作。"})
+            if not written.get("ok"):
+                raise RuntimeError("Task record write failed: " + str(written.get("error")))
+        checkpoint = await call("memory_write", {"operation": "checkpoint", "context_token": context["context_token"],
+            "task_id": task_id, "task_phase": "implementation"})
+        if not checkpoint.get("ok"):
+            raise RuntimeError("Task checkpoint failed: " + str(checkpoint.get("error")))
+
+    async with open_session("project-memory-mcp") as readback:
+        records = await search(readback, marker)
+        tasks = await search(readback, task_marker, task_id)
+    if not records:
+        raise RuntimeError("Project decision was not found by a fresh MCP process")
+    if not tasks:
+        raise RuntimeError("Task-attributed record was not found by a fresh Memory MCP process")
+    print("MEMORY_MCP_DECISION_ROUNDTRIP_OK id=" + str(records[0]["id"]), flush=True)
+    print("MEMORY_MCP_TASK_READY task=" + task_id + " id=" + str(tasks[0]["id"]), flush=True)
+    if mode == "memory":
+        return
+    parsed = await invoke("ue-editor-mcp", "ue_actions_run", {"action_id": "editor.get_actors", "params": {}})
+    if not parsed.get("success"):
+        raise RuntimeError("UE actor query failed: " + str(parsed))
+    actors = parsed.get("actors") or parsed.get("data", {}).get("actors")
+    if not actors:
+        raise RuntimeError("UE query returned no instance objects: " + str(parsed))
+    print("UE_MCP_ACTOR_QUERY_OK " + json.dumps(parsed, ensure_ascii=False), flush=True)
+
+
+asyncio.run(main())

@@ -13,24 +13,40 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def release_files(root):
     seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
-    for path in map(PurePosixPath, seed):
-        if path.is_absolute() or ".." in path.parts or ":" in str(path):
-            raise ValueError(f"Unexpected path in seed-files.txt: {path}")
     files = {
-        "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes",
+        "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
         "tools/verify_map.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
     }
+    for example in ("snake-3d", "drawbridge"):
+        directory = f"examples/{example}"
+        entries = (root / directory / "files.txt").read_text(encoding="utf-8").splitlines()
+        files.update(f"{directory}/{name}" for name in [*entries, "files.txt", "tasks.md"])
+    for name in files:
+        path = PurePosixPath(name)
+        if path.is_absolute() or ".." in path.parts or ":" in name or "\\" in name or path.as_posix() != name:
+            raise ValueError(f"Unexpected project file path: {name}")
     for pattern in ("scripts/*.ps1", "docs/*.md", "offline/*.py", "offline/*.json",
-                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1"):
+                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/*mcp*.py",
+                    "tools/task_memory*.py", "tools/run_sop.py", "tools/sop_definition.py", "workflows/*.lisp",
+                    "skills/unreal-*/SKILL.md", "skills/unreal-*/.gitattributes",
+                    "skills/unreal-*/references/*.md", "skills/unreal-*/scripts/*.py"):
         files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
+    # The visual SOP links to these two self-contained examples in the offline distribution.
+    for case in ("agent-capture", "asset-visual-mcp"):
+        evidence = root / "docs" / "validation" / case
+        files.update(path.relative_to(root).as_posix() for path in evidence.iterdir()
+                     if path.is_file() and path.suffix in {".md", ".json", ".png", ".mp4"})
     # This maintainer report cites the final ZIP digest.
     files.discard("docs/phase-one.md")
+    files.discard("offline/toolchain-ue5.8-win64.v1.json")
     return sorted(files)
 
 
 def checked_data(root, name):
     data = (root / name).read_bytes()
+    if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+        raise ValueError(f"Missing Git LFS content in {name}. Run git lfs pull.")
     if name.endswith((".umap", ".uasset")) and data[:4] != bytes.fromhex("c1 83 2a 9e"):
         raise ValueError(f"Missing UE package data in {name}. Run git lfs pull.")
     return data

@@ -15,7 +15,7 @@ $map = Join-Path $project 'Content/Maps/RelayStart.umap'
 foreach ($parent in @([IO.Path]::GetDirectoryName($config),[IO.Path]::GetDirectoryName($map))) {
     [IO.Directory]::CreateDirectory($parent) | Out-Null
 }
-[IO.File]::WriteAllText($file,'{"FileVersion":3,"EngineAssociation":"5.8","Plugins":[]}')
+[IO.File]::WriteAllText($file,'{"FileVersion":3,"EngineAssociation":"5.9","Plugins":[]}')
 [IO.File]::WriteAllText($rules,'The creator names this level First Room.')
 [IO.File]::WriteAllText($config,"[Creator]`nPlacement=65`n")
 [IO.File]::Copy((Join-Path $bundle 'seed/Content/Maps/RelayStart.umap'),$map)

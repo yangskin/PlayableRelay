@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "action": "project.generate_cpp_database",
+  "source": "Source/RelaySeed/Private/Drawbridge.cpp",
+  "sourceLine": 46,
+  "symbol": "SetCollisionEnabled",
+  "target": "RelaySeedEditor",
+  "engine": "5.9.0 CL 60738873",
+  "declaration": "Engine/Source/Runtime/Engine/Classes/Components/PrimitiveComponent.h",
+  "declarationLine": 2034,
+  "fixture": "Isolated copy of drawbridge source and configuration; no game content changed."
+}

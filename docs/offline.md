@@ -18,19 +18,17 @@ Agent 可以从任意工作目录调用解压包的 `relay.cmd agent-setup`。�
 
 在没有引擎的电脑上，运行 `relay.cmd tool-python` 可以准备专用工具解释器。它从 Python 官方取得锁定的 Win64 嵌入式发行包，按 SHA-256 核验，在临时目录实际运行工具脚本后再安装到当前用户的 PlayableRelay 目录。已有的系统 Python 和其他工程继续使用原来的路径。需要断网运行时，预先将 `tool-python.lock.json` 指定的 ZIP 放进材料目录，执行 `relay.cmd tool-python -Offline -InstallerDirectory "<材料目录>"`。可用 `-Destination` 选择专用运行目录。[Python 官方 Windows 发行文件](https://www.python.org/downloads/release/python-3119/)
 
-Windows x64 版本针对 CPython 3.11 和 UE 5.8 编辑器 Python。两个独立锁文件各自列出平台、解释器及依赖。此版两套依赖列表均为空，脚本所用标准库随解释器安装，UE 的 `unreal` 模块由官方编辑器插件提供。解压即含两套锁和检查脚本。维护端通过仓库 `uv.lock` 运行打包工具。
+Windows x64 版本针对 CPython 3.11 和 UE 5.9 编辑器 Python。两个独立锁文件各自列出平台、解释器及依赖。此版两套依赖列表均为空，脚本所用标准库随解释器安装，UE 的 `unreal` 模块由官方编辑器插件提供。解压即含两套锁和检查脚本。维护端通过仓库 `uv.lock` 运行打包工具。
 
-离线电脑请预先从官方取得 [UE 5.8](https://www.unrealengine.com/download)、[Microsoft C++ Build Tools 与 Windows SDK](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) 及用于版本管理的 [Git for Windows](https://gitforwindows.org/) 和 [Git LFS](https://git-lfs.com/)。若使用引擎自带的独立解释器，工具端可直接复用它。已有 SVN、Perforce 工作区沿用其客户端与访问配置。
+离线电脑请预先从官方取得 [UE 5.9](https://www.unrealengine.com/download)、[Microsoft C++ Build Tools 与 Windows SDK](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) 及用于版本管理的 [Git for Windows](https://gitforwindows.org/) 和 [Git LFS](https://git-lfs.com/)。若使用引擎自带的独立解释器，工具端可直接复用它。已有 SVN、Perforce 工作区沿用其客户端与访问配置。
 
-从解压目录进入 PowerShell，把变量改为本机引擎和工程的完整路径。命令使用本地材料，运行结果应分别包含 `PLAYABLERELAY_OFFLINE_TOOL_OK` 与 `PLAYABLERELAY_OFFLINE_EDITOR_OK`。后者也写入工程的 `Saved/Logs`。
+工具端由 `relay.cmd tool-python` 运行本地探针。安装了引擎的工程可通过已配置的 UEEditorMCP 核对编辑器解释器。先查询 `project.snapshot_asset_state` 的 schema，再读取已保存的关卡。种子工程可以发送以下 `ue_actions_run` 请求。
 
-```powershell
-$ue = 'C:\Program Files\Epic Games\UE_5.8'
-$project = 'D:\Games\MyFirstGame\RelaySeed.uproject'
-& "$ue\Engine\Binaries\ThirdParty\Python3\Win64\python.exe" -I .\offline\check_runtime.py
-$probe = (Resolve-Path .\offline\check_editor.py).Path.Replace('\','/')
-& "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $project "-ExecutePythonScript=`"$probe`"" -EnablePlugins=PythonScriptPlugin -unattended -nullrhi
+```json
+{"action_id":"project.snapshot_asset_state","params":{"map":"/Game/Maps/RelayStart","include_lights":true}}
 ```
+
+在成功的收据中读 `result.editor_python`、`result.engine_version` 和 `result.lights`，将实际版本与 `offline/editor-python.lock.json` 核对。若地图不同，传入本工程已保存的地图包路径。维护者可用仓库的 `tests/acceptance.ps1` 在临时工程重复禁网测试，该测试通过 `project.test` 调用编辑器，并核对 `PLAYABLERELAY_OFFLINE_EDITOR_OK` 和拒绝套接字的日志标记。
 
 ## 管理工程内的能力
 

@@ -1,0 +1,35 @@
+{
+  "units": "metres",
+  "forward": "+X",
+  "width": 2,
+  "up": "+Z",
+  "hinge": [
+    0,
+    0,
+    0
+  ],
+  "hinge_axis": "Y",
+  "length": 6,
+  "rig_bones": [
+    "Hinge"
+  ],
+  "animation": {
+    "name": "AN_Deck_OpenClose",
+    "frames": [
+      1,
+      30,
+      60
+    ],
+    "angles_degrees": [
+      0,
+      -60,
+      0
+    ],
+    "alternate_export": "Exports/deck-action-v2.fbx",
+    "alternate_middle_angle_degrees": "-45"
+  },
+  "variants": [
+    "wood-iron",
+    "stone-brass"
+  ]
+}

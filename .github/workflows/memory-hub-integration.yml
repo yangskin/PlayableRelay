@@ -1,0 +1,59 @@
+name: Isolated upstream Memory Hub task protocol
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/memory-hub-integration.yml'
+      - 'tests/task_memory_hub_integration.py'
+      - 'tools/task_memory.py'
+      - 'offline/dev-mcp.lock.json'
+
+permissions:
+  contents: read
+
+jobs:
+  task-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: python:3.11-slim
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: relay_hub_test
+          POSTGRES_USER: relay_test
+          POSTGRES_PASSWORD: disposable-fixture-only
+        options: >-
+          --health-cmd "pg_isready -U relay_test -d relay_hub_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      RELAY_ISOLATED_HUB_TEST: '1'
+      MEMORY_HUB_DATABASE_URL: postgresql+psycopg://relay_test:disposable-fixture-only@postgres/relay_hub_test
+      LLM_PROVIDER: fake
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare disposable tools and verified pinned upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y -qq curl unzip openssl ca-certificates
+          archive="$RUNNER_TEMP/memory-source.zip"
+          curl --fail --silent --show-error --location \
+            https://codeload.github.com/yangskin/Memory/zip/46e1a084f1099b9f7c713bf67c610971efd58be0 \
+            --output "$archive"
+          echo "f750e0060ba6a40d74669bdb004fa7f4cc8cdbec8fcab19ad1c3ae705c0468be  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/memory-source"
+          python -m venv "$RUNNER_TEMP/hub-venv"
+          "$RUNNER_TEMP/hub-venv/bin/python" -m pip install --quiet \
+            'mcp==1.29.0' "$RUNNER_TEMP/memory-source/Memory-46e1a084f1099b9f7c713bf67c610971efd58be0/memory_hub"
+      - name: Run actual MCP to isolated upstream Hub
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/hub-venv/bin/python" tests/task_memory_hub_integration.py \
+            --upstream-root "$RUNNER_TEMP/memory-source/Memory-46e1a084f1099b9f7c713bf67c610971efd58be0"

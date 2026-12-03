@@ -1,0 +1,309 @@
+"""Register this project's build and validation workflows on its UEEditorMCP server."""
+from functools import partial
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from contextlib import contextmanager, ExitStack
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).parent))
+import ue_asset_contract
+
+
+def extended_path(path):
+    value = os.path.abspath(os.fspath(path))
+    if os.name == 'nt' and not value.startswith('\\\\?\\'):
+        value = ('\\\\?\\UNC\\' + value[2:]) if value.startswith('\\\\') else ('\\\\?\\' + value)
+    return Path(value)
+
+
+@contextmanager
+def powershell_runtime(project):
+    """PS 5.1 cannot use extended paths as PSScriptRoot; stage only long roots."""
+    root = project.parent / '.playablerelay/runtime'
+    source = extended_path(root)
+    manifest_bytes = (source / 'release-manifest.json').read_bytes()
+    manifest = json.loads(manifest_bytes.decode('utf-8-sig'))
+    if len(str(root / 'scripts/editor-workflow.ps1')) < 240:
+        yield root, manifest
+        return
+    with TemporaryDirectory(prefix='relay-ue-host-') as tmp:
+        target = Path(tmp)
+        for name, digest in manifest.get('files', {}).items():
+            if not isinstance(name, str) or not name or '\\' in name or ':' in name:
+                raise ValueError('Invalid runtime manifest path')
+            parts = name.split('/')
+            candidate = Path(name)
+            if (candidate.drive or candidate.root or any(p in ('', '.', '..') for p in parts)
+                    or any(any(c in p for c in '<>|?*') or p.endswith(('.', ' ')) for p in parts)):
+                raise ValueError('Invalid runtime manifest path')
+            item = source.joinpath(*parts)
+            if item.is_symlink():
+                raise ValueError('Linked runtime files are not permitted')
+            data = item.read_bytes()
+            if sha256(data).hexdigest() != digest:
+                raise ValueError('Installed runtime differs from the release manifest: ' + name)
+            dest = target.joinpath(*parts)
+            if not dest.resolve().is_relative_to(target.resolve()):
+                raise ValueError('Runtime manifest path escapes staging directory')
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        (target / 'release-manifest.json').write_bytes(manifest_bytes)
+        yield target, manifest
+
+
+WORKFLOWS = {
+    'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
+    'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
+    'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode')),
+    'play': ('Launch this project in its playable mode.', ('EngineRoot','Map')),
+    'test': ('Run this project’s automation and return the PIE evidence.', ('EngineRoot','ReportDir')),
+    'find-object': ('Find named instances in the saved map, including ambiguous matches.', ('EngineRoot','Name','Map','ReportDir')),
+    'package-playtest': ('Build a Windows playtest from the specified project revision.',
+                         ('EngineRoot','Revision','Destination','ControlsFile','Map')),
+    'discover-editor-tools': ('Inspect the native UE toolsets available to this project.', ('EngineRoot','ReportPath')),
+}
+
+CAPTURE_PROPERTIES = {
+    'map': {'type': 'string'}, 'reportDir': {'type': 'string'},
+    'duration': {'type': 'integer', 'minimum': 2, 'maximum': 90},
+    'frameRate': {'type': 'integer', 'minimum': 1, 'maximum': 30},
+    'inputs': {'type': 'array', 'maxItems': 48, 'items': {
+        'type': 'object', 'properties': {'at': {'type': 'number', 'minimum': 0},
+          'key': {'type': 'string'}, 'event': {'type': 'string', 'enum': ['press', 'release']}},
+        'required': ['at', 'key', 'event'], 'additionalProperties': False}},
+    'logCategories': {'type': 'array', 'maxItems': 8, 'items': {'type': 'string'}},
+    'expectedLogEvents': {'type': 'array', 'maxItems': 32, 'items': {
+        'type': 'object', 'properties': {'category': {'type': 'string'}, 'contains': {'type': 'string'}},
+        'required': ['category', 'contains'], 'additionalProperties': False}},
+}
+
+
+def run_actor_handoff(project, mode, params):
+    recording = mode == 'record'
+    required = {'task', 'map', 'actor', 'properties'} if recording else {'task'}
+    if not isinstance(params, dict) or set(params) != required or not isinstance(params['task'], str):
+        return {'success': False, 'error': 'invalid_handoff_request', 'recovery': 'Supply the fields required by the action schema.'}
+    root = extended_path(project.parent / '.playablerelay/runtime')
+    script = 'tools/ue_actor_handoff.py'
+    try:
+        manifest = json.loads((root / 'release-manifest.json').read_text('utf-8-sig'))
+        if sha256((root / script).read_bytes()).hexdigest() != manifest['files'].get(script):
+            raise ValueError('Installed handoff script differs from the release manifest.')
+        command = [sys.executable, '-I', str(root / script), mode, '--project', str(project), '--task=' + params['task']]
+        request = ''
+        if recording:
+            command.append('--request-stdin')
+            request = json.dumps({key: params[key] for key in ('map', 'actor', 'properties')}, ensure_ascii=True)
+        proc = subprocess.run(command, input=request, capture_output=True,
+                              encoding='utf-8', errors='replace', timeout=180, cwd=project.parent,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        receipt = json.loads(proc.stdout)
+        if not isinstance(receipt, dict) or 'status' not in receipt:
+            raise ValueError('The actor handoff returned an invalid receipt.')
+        success = proc.returncode == 0 and receipt['status'] == ('recorded' if recording else 'matched')
+        if not success:
+            receipt['error'] = receipt.get('errorCode', 'actor_handoff_failed')
+        return dict(receipt, success=success)
+    except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {'success': False, 'error': 'actor_handoff_unavailable', 'message': str(exc),
+                'recovery': 'Check the installed project runtime and both project MCP servers. Retry with the same task.'}
+
+
+def run_capture(project, action, params):
+    allowed = set(CAPTURE_PROPERTIES) if action == 'capture-gameplay' else {'map', 'reportDir'}
+    if not isinstance(params, dict) or set(params) - allowed:
+        return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': sorted(allowed)}
+    if any(not isinstance(params[k], str) for k in ('map', 'reportDir') if k in params):
+        return {'success': False, 'error': 'invalid_workflow_arguments'}
+    for key, low, high in (('duration', 2, 90), ('frameRate', 1, 30)):
+        if key in params and (type(params[key]) is not int or not low <= params[key] <= high):
+            return {'success': False, 'error': 'invalid_workflow_arguments', 'field': key}
+    for key in ('inputs', 'logCategories', 'expectedLogEvents'):
+        if key in params and not isinstance(params[key], list):
+            return {'success': False, 'error': 'invalid_workflow_arguments', 'field': key}
+    inputs = params.get('inputs', [])
+    categories = params.get('logCategories', [])
+    expected = params.get('expectedLogEvents', [])
+    if len(inputs) > 48 or len(categories) > 8 or len(expected) > 32:
+        return {'success': False, 'error': 'invalid_workflow_arguments'}
+    last = 0
+    for step in inputs:
+        if (not isinstance(step, dict) or set(step) != {'at', 'key', 'event'}
+                or type(step['at']) not in (int, float) or not last <= step['at'] < params.get('duration', 6)
+                or not isinstance(step['key'], str) or step['event'] not in ('press', 'release')):
+            return {'success': False, 'error': 'invalid_workflow_arguments', 'field': 'inputs'}
+        last = step['at']
+    if (not all(isinstance(c, str) and c.isidentifier() for c in categories)
+            or not all(isinstance(e, dict) and set(e) == {'category', 'contains'}
+                       and e['category'] in categories and isinstance(e['contains'], str)
+                       and 0 < len(e['contains']) <= 256 for e in expected)):
+        return {'success': False, 'error': 'invalid_workflow_arguments', 'field': 'logCategories/expectedLogEvents'}
+    stack = ExitStack()
+    try:
+        root, manifest = stack.enter_context(powershell_runtime(project))
+        io_root = extended_path(root)
+        for rel in ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
+                    'tools/ue_mcp_client.py', 'offline/prepare-media-tools.ps1'):
+            if manifest.get('files', {}).get(rel) != sha256((io_root / rel).read_bytes()).hexdigest():
+                raise ValueError(f'Installed runtime differs from the release manifest: {rel}')
+        powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        command = [str(powershell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+                   str(root / 'scripts/deploy.ps1'), action, '-Project', str(project)]
+        for key, flag in (('map', '-Map'), ('reportDir', '-ReportDir'),
+                          ('duration', '-DurationSeconds'), ('frameRate', '-FrameRate')):
+            if key in params:
+                command.extend([flag, str(params[key])])
+        with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
+            request = Path(f.name)
+            json.dump({k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents') if k in params}, f)
+        try:
+            if action == 'capture-gameplay':
+                command.extend(['-ArgsFile', str(request)])
+            proc = subprocess.run(command, cwd=project.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  encoding='utf-8', errors='replace', timeout=600,
+                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        finally:
+            request.unlink(missing_ok=True)
+        lines = proc.stdout.strip().splitlines()
+        try:
+            receipt = json.loads(lines[-1]) if lines else None
+        except json.JSONDecodeError:
+            receipt = None
+        if not isinstance(receipt, dict):
+            receipt = None
+        success = proc.returncode == 0 and receipt is not None and receipt.get('status') == 'passed'
+        result = {'success': success, 'action': action, 'exitCode': proc.returncode}
+        if receipt is not None:
+            result['receipt'] = receipt
+        diagnostic = proc.stderr.strip()
+        if not receipt:
+            diagnostic = (diagnostic + '\n' + proc.stdout.strip()).strip()
+        if diagnostic:
+            result['diagnostic'] = diagnostic[-4096:]
+            result['diagnosticTruncated'] = len(diagnostic) > 4096
+        if not success:
+            result.update(error=(receipt or {}).get('error', 'project_capture_failed'),
+                          recovery=(receipt or {}).get('recovery', 'Inspect the capture receipt and log before retrying.'))
+            if receipt and receipt.get('message'):
+                result['message'] = receipt['message']
+        return result
+    except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {'success': False, 'error': 'project_capture_unavailable', 'message': str(exc),
+                'recovery': 'Verify the installed project runtime and retry the named capture.'}
+    finally:
+        stack.close()
+
+
+def run_workflow(project, action, params):
+    asset = action in ue_asset_contract.OPERATIONS
+    if asset:
+        try:
+            ue_asset_contract.validate(action, params)
+        except (ValueError, OSError) as exc:
+            return {'success':False, 'error':'invalid_asset_request', 'message':str(exc),
+                    'recovery':'Read the action schema and correct the indicated field.'}
+    else:
+        keys = WORKFLOWS[action][1]
+        if not isinstance(params, dict) or any(k not in keys or not isinstance(v, str) for k,v in params.items()):
+            return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': list(keys)}
+    stack = ExitStack()
+    try:
+        root, manifest = stack.enter_context(powershell_runtime(project))
+        script = root / 'scripts/editor-workflow.ps1'
+        rel = script.relative_to(root).as_posix()
+        if manifest.get('files', {}).get(rel) != sha256(extended_path(script).read_bytes()).hexdigest():
+            raise ValueError('Workflow script differs from the installed release manifest.')
+        if asset:
+            skill_dir = 'skills/unreal-asset-reimport/scripts/'
+            files = ['scripts/engine.ps1', 'tools/ue_asset_process.py', 'tools/ue_asset_contract.py']
+            backend = ue_asset_contract.OPERATIONS[action][3]
+            if backend:
+                files.append(skill_dir + backend)
+            if action == 'reimport-static-mesh':
+                files.append(skill_dir + 'remap_imported_slots.py')
+            for name in files:
+                if manifest.get('files', {}).get(name) != sha256(extended_path(root / name).read_bytes()).hexdigest():
+                    raise ValueError('Managed asset workflow file differs from the manifest: ' + name)
+        powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
+            request = Path(f.name)
+            json.dump(dict(params, _relay_action=action) if asset else params, f, ensure_ascii=False)
+        try:
+            command = [str(powershell), '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(script),
+                       '-Action','asset-workflow' if asset else action,'-Project',str(project),'-RequestPath',str(request)]
+            proc = subprocess.run(command, cwd=project.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  encoding='utf-8', errors='replace', timeout=7100,
+                                  creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        finally:
+            request.unlink(missing_ok=True)
+        result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
+        if proc.returncode:
+            result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
+        if (asset or action in ('open-editor', 'generate-cpp-database')) and proc.stdout.strip():
+            try:
+                receipt = json.loads(proc.stdout.strip().splitlines()[-1])
+            except json.JSONDecodeError:
+                receipt = None
+            if isinstance(receipt, dict):
+                result['receipt'] = receipt
+                if proc.returncode:
+                    for name in ('error', 'message', 'recovery', 'pid'):
+                        if receipt.get(name) is not None:
+                            result[name] = receipt[name]
+        return result
+    except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {'success': False, 'error': 'project_workflow_unavailable', 'action': action, 'message': str(exc),
+                'recovery': 'Verify the project runtime and run the same named action again.'}
+    finally:
+        stack.close()
+
+
+def register(server, project):
+    from ue_editor_mcp.registry import ActionDef
+    project = Path(project).resolve(strict=True)
+    if project.suffix.lower() != '.uproject':
+        raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
+    task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
+    for mode, fields, description in (
+        ('record', {'task': task, 'map': {'type':'string', 'pattern':'^/Game/'},
+                    'actor': {'type':'string', 'minLength':1, 'description':'Exact instance name in the open map.'},
+                    'properties': {'type':'array', 'items':{'type':'string', 'minLength':1}, 'minItems':1, 'uniqueItems':True}},
+         'Record selected live actor values in project Memory for handoff. Existing baselines are immutable.'),
+        ('compare', {'task': task}, 'Compare the live actor with the task baseline in project Memory. Return changed fields and their values.')
+    ):
+        name = mode + '_actor_properties'
+        definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project','memory','handoff'),
+                               description=description, input_schema={'type':'object','properties':fields,
+                               'required':list(fields),'additionalProperties':False}, risk='moderate' if mode == 'record' else 'low')
+        server.register_host_action(definition, partial(run_actor_handoff, project, mode))
+    for action, (description, *_) in ue_asset_contract.OPERATIONS.items():
+        name = action.replace('-', '_')
+        definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', 'asset', name),
+                               description=description, input_schema=ue_asset_contract.schema(action),
+                               risk='low' if action == 'snapshot-asset-state' else 'moderate')
+        server.register_host_action(definition, partial(run_workflow, project, action))
+    for action, (summary, fields) in WORKFLOWS.items():
+        name = action.replace('-', '_')
+        schema = {'type':'object', 'properties':{f:{'type':'string'} for f in fields}, 'additionalProperties':False}
+        if action == 'open-editor':
+            schema['properties']['Mode']['enum'] = ['window','offscreen']
+        if action == 'find-object':
+            schema['required'] = ['Name']
+        if action == 'generate-cpp-database':
+            schema['required'] = ['SourceFile']
+        if action == 'package-playtest':
+            schema['required'] = ['Revision','Destination']
+        definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),
+                               description=summary, input_schema=schema, risk='moderate')
+        server.register_host_action(definition, partial(run_workflow, project, action))
+    for action in ('capture-gameplay', 'capture-editor-viewport'):
+        name = action.replace('-', '_')
+        fields = CAPTURE_PROPERTIES if action == 'capture-gameplay' else {k: CAPTURE_PROPERTIES[k] for k in ('map', 'reportDir')}
+        definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', 'capture'),
+            description='Capture the bound project through its native UEEditorMCP viewport.',
+            input_schema={'type': 'object', 'properties': fields, 'additionalProperties': False}, risk='moderate')
+        server.register_host_action(definition, partial(run_capture, project, action))

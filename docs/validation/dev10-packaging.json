@@ -1,0 +1,143 @@
+{
+  "version": "0.2.0.dev10",
+  "sourceRevision": "dc5ac111f3d103eba561f1d013a0df26d97d4d4e",
+  "archives": {
+    "operations/playablerelay-remote-deploy-0.2.0.dev10.zip": "e8ae78e74b7a77a5349cb647abd4c9c69a24fc6552467a9d9842551ca11f240f",
+    "PlayableRelay-0.2.0.dev10.zip": "9d161d0b592b3f0a12e570b77fbc1071828cb8d247db4d825a912049bacbdb10",
+    "skills/playablerelay-init-0.2.0.dev10.zip": "78090c80dae5dbdb253687a1cfb510ad0e32541466e82ca4eac1d70467d86c9f"
+  },
+  "independentLocalBuilds": 2,
+  "releaseManifestEntries": 177,
+  "priorRuntime": "7f5eab20786ae3c872102dbc2f8aad35caae0f415b3243443eb785c9a18dc1c0",
+  "changedRuntimeEntries": [
+    "tools/ue_asset_process.py",
+    "release-manifest.json"
+  ],
+  "knownPrivatePathsAndHostnames": "No matches in extracted runtime members using UTF-8 and UTF-16LE, with both path separators.",
+  "upgradedSeed": {
+    "scope": "Compiled disposable Creator Game originally provisioned with dev9. Identical installed release manifest and same bound project for both named operations.",
+    "snapshot": {
+      "runId": "e7aab91aab9b41c690fb5a805c620c08",
+      "result": {
+        "status": "passed",
+        "assets": [],
+        "actors": [],
+        "lights": [
+          {
+            "path": "/Game/Maps/RelayStart.RelayStart:PersistentLevel.DirectionalLight_0",
+            "class": "DirectionalLight",
+            "intensity": 10.0
+          }
+        ],
+        "editor_python": "3.11.8",
+        "engine_version": "5.9.0-60738873+++UE5+Release-5.9"
+      }
+    },
+    "pie": {
+      "runId": "18e79fd616c04a6a89bdc659605b0b32",
+      "test": "PlayableRelay.Seed.Play",
+      "succeeded": 1,
+      "failed": 0,
+      "screenshot": {
+        "sha256": "3aa822cae17306b62b0b7e1e9205ab0df89d5f49ab27b7e38822add133676c75",
+        "bytes": 253415,
+        "width": 1280,
+        "height": 688,
+        "file": "dev10-upgrade-pie.png"
+      }
+    },
+    "assetOperations": {
+      "folder": "/Game/SharedAssetQA",
+      "scope": "New packages created in the upgraded seed after the PIE check.",
+      "runs": [
+        {
+          "operation": "import-skeletal-mesh",
+          "runId": "56488ead78604e44abddc2244d9d2ebb",
+          "status": "passed"
+        },
+        {
+          "operation": "import-animation",
+          "runId": "9347db5675d44e8ca86f97b2e539442a",
+          "status": "passed"
+        },
+        {
+          "operation": "reimport-animation",
+          "runId": "4a0cfb86368144b9ba6e06c30cb0976d",
+          "status": "failed",
+          "error": "bone_not_found",
+          "originalPackagesRestored": true
+        },
+        {
+          "operation": "reimport-animation",
+          "runId": "073777c4ff154f68a573aa5477032651",
+          "status": "passed"
+        }
+      ],
+      "mesh_sha256": "85a9081486437e0e2d62aceb82c23e60ee5883cae271acffc4f71ef5e3092498",
+      "skeleton_sha256": "2f068dd208d520ca7c477f81efa69fb3eae72ff510cd843e6d376c375cdf2726",
+      "before": {
+        "bone": "Hinge",
+        "time": 0.5,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          -2.5614081660579726e-24,
+          -0.1935345397837029,
+          -1.298466314589843e-23,
+          0.9810934623728313
+        ]
+      },
+      "after": {
+        "bone": "Hinge",
+        "time": 0.5,
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          -1.9263878817618364e-24,
+          -0.14555376104522075,
+          -1.3093942054805441e-23,
+          0.9893503437334982
+        ]
+      }
+    }
+  },
+  "existingProjectSelectiveUpdate": {
+    "status": "passed",
+    "baseArchive": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+    "candidateArchive": "9d161d0b592b3f0a12e570b77fbc1071828cb8d247db4d825a912049bacbdb10",
+    "capability": "asset-reimport",
+    "addedHelpers": [
+      "static_mesh_reimport.py",
+      "animation_reimport.py"
+    ],
+    "customizationSha256": "06BF4B71D20B8F4E3E0DBECD5277A45B3E172F949898AF30566F42D8D4A01471",
+    "mapSha256": "1337DB14EC98F2500373F81FC45505167EC611116993E009124CAA0258D7C924",
+    "rollback": true,
+    "reapply": true
+  },
+  "previousCandidateFullAcceptance": {
+    "runtime_sha256": "c75c4085d680b64930be016ce2026b3ba81c97eb2696461c8f617331ea565eaa",
+    "stages": {
+      "verify and create first save": "passed",
+      "toolchain and C++ Editor target": "passed",
+      "compile database for a bound project C++ source": "passed",
+      "offline Python in tool and editor": "passed",
+      "PIE from the released seed": "passed",
+      "separate material history and hand-tuned placement": "passed",
+      "repeat attach with uncommitted creator edits": "passed",
+      "recover independent checkout with LFS bodies": "passed"
+    },
+    "restoredRevision": "5d93b6987a36938955c08873f0f16bbd737cae25",
+    "restoredPIE": {
+      "runId": "388fbfae0cbf497fa1b1ee1e34fc7041",
+      "succeeded": 1,
+      "failed": 0
+    }
+  }
+}

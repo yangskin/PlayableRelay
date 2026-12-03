@@ -1,0 +1,15 @@
+{
+  "memory": {
+    "revision": "46e1a084f1099b9f7c713bf67c610971efd58be0",
+    "filename": "Memory-46e1a084f1099b9f7c713bf67c610971efd58be0.zip",
+    "url": "https://codeload.github.com/yangskin/Memory/zip/46e1a084f1099b9f7c713bf67c610971efd58be0",
+    "sha256": "f750e0060ba6a40d74669bdb004fa7f4cc8cdbec8fcab19ad1c3ae705c0468be"
+  },
+  "editor": {
+    "revision": "2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+    "filename": "UEEditorMCP-2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57.zip",
+    "url": "https://codeload.github.com/yangskin/UEEditorMCP/zip/2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+    "sha256": "d3fcd819631f510cf05b11ae3a8a8d28d84645d795d964be318d31b97cca6bab"
+  },
+  "mcp_version": "1.29.0"
+}

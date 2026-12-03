@@ -1,0 +1,310 @@
+{
+  "schema": 2,
+  "status": "passed",
+  "packageSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+  "editorPluginRevision": "2fcdeaafe6fbe59344c4996b2511e64cc5ad7c57",
+  "updatedRuntime": {
+    "packageSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+    "status": "passed",
+    "scope": "Verified release runtime installed in the already built isolated project from the 2f5a5b run; no fresh build under this release.",
+    "editorPid": 495588,
+    "node": {
+      "status": "passed",
+      "client": "Node stdio JSON-RPC",
+      "protocol": "2025-11-25",
+      "tools": 7,
+      "schemas": [
+        "project.capture_gameplay",
+        "project.capture_editor_viewport",
+        "editor.get_project_identity",
+        "editor.import_static_mesh",
+        "editor.set_asset_thumbnail",
+        "editor.export_asset_thumbnail",
+        "capture.editor_frame"
+      ],
+      "live": true,
+      "engine": "5.9.0-60738873+++UE5+Release-5.9",
+      "map": "/Game/Maps/RelayStart",
+      "pid": 495588,
+      "width": 887,
+      "height": 585,
+      "imageSha256": "6cc0c732288e6e645ec90bf235b9e7f079070841a3801af92e59a73d6cefad56",
+      "shortClip": {
+        "runId": "dfbb3c7feeca476bb9e8000c0faa4327",
+        "frames": 9,
+        "width": 960,
+        "height": 514,
+        "sha256": "8c3b86de2734fd153c6730041c7905b4b5a75fb503e3bec01db6d47ed925803d",
+        "timelineSha256": "f363bcbafd02b0a2b8ae74a1052100ebe22912e6bd955470b6b75df08417fd2f"
+      }
+    },
+    "assetReadback": {
+      "status": "passed",
+      "runId": "52b8b4894fc74318a6df543300f79a02",
+      "startedUtc": "2026-12-02T19:12:55.412317+08:00",
+      "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+      "logSha256": "69c6b162616311e98119e33b75f9a7fdefdeac717cda0247faebd06c2484dacf"
+    },
+    "viewport": {
+      "status": "passed",
+      "runId": "f867396261e0485ea30b60c545f91a2a",
+      "startedUtc": "2026-12-02T19:15:37.458662+08:00",
+      "endedUtc": "2026-12-02T19:15:39.837803+08:00",
+      "imageSha256": "bc8fb3425ca2e0801baf05e281b72491e57a5a40dc0b35e58de75492a4e5c6f9",
+      "width": 887,
+      "height": 585
+    },
+    "gameplay": {
+      "status": "passed",
+      "runId": "6d910d536bd14d3badab53369c91e3fe",
+      "startedUtc": "2026-12-02T19:16:22.749734+08:00",
+      "endedUtc": "2026-12-02T19:16:31.498566+08:00",
+      "sampleCount": 10,
+      "frameSequenceSha256": "cfa1ab208b221d2fe6f3684621ff21764c80a5970f8d5b30bc5f43cf16a88a64",
+      "videoSha256": "7a97f4834f03dedfa545166756104dbf69dfcd36a0f01ea74fc3ad1938efd02d",
+      "durationSeconds": 1.923,
+      "scenePixelChangesObserved": false
+    }
+  },
+  "previousCandidates": [
+    {
+      "schema": 1,
+      "packageSha256": "2f5a5bb909bcc05f87fe8699c3a987e89e842de2c40f99a1ebc2313d78915377",
+      "status": "partial",
+      "scope": "New independent UE 5.9 project; asset actions passed but Node live video failed.",
+      "editorPids": [
+        500568,
+        376940
+      ],
+      "assets": [
+        {
+          "action": "set-asset-thumbnail",
+          "status": "passed",
+          "error": null,
+          "runId": "078e8e28be8749998e7b361b48db5fb8",
+          "startedUtc": "2026-12-02T18:59:58.944022+08:00",
+          "imageSha256": null,
+          "logSha256": "0f63e5cb79e093341354691e628045959612a68a2947f0c91cd42b9f6947cb8c",
+          "triangles": null
+        },
+        {
+          "action": "export-asset-thumbnail",
+          "status": "passed",
+          "error": null,
+          "runId": "1584bc89076647ee8e8218c43b300f1e",
+          "startedUtc": "2026-12-02T19:01:21.982556+08:00",
+          "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+          "logSha256": "a8d200da7ac488a5dff59bc51ef5cc295062bf31a41fdc8429dce38960fc01c4",
+          "triangles": null
+        },
+        {
+          "action": "import-mesh",
+          "status": "failed",
+          "error": "asset_exists",
+          "runId": "4075eed2f6394713a1174d3a2430be93",
+          "startedUtc": "2026-12-02T18:59:43.168668+08:00",
+          "imageSha256": null,
+          "logSha256": "ed10d677bb2b957662aebb2224ea991170cfac24a9e06cf6397ad244c5c0eafc",
+          "triangles": null
+        },
+        {
+          "action": "import-mesh",
+          "status": "passed",
+          "error": null,
+          "runId": "50673eeb093d441d91f4c30ca5edec90",
+          "startedUtc": "2026-12-02T18:59:36.972093+08:00",
+          "imageSha256": null,
+          "logSha256": "533f236ee1788c96c1ece0f9f7172c5dbf5a4c2e1b0603ee0782189cc05ef580",
+          "triangles": 240
+        },
+        {
+          "action": "render-asset-preview",
+          "status": "passed",
+          "error": null,
+          "runId": "517ae5c1368746918ed591b9395ebb70",
+          "startedUtc": "2026-12-02T18:59:49.328982+08:00",
+          "imageSha256": "a04bb7281d05b1202669cbf335c569124250db0d83371d59e9074fbd613373e6",
+          "logSha256": "22be4195c4911301d544284e9df17b3bdd2e6df09cb4bf32afe68bcff2df3132",
+          "triangles": null
+        },
+        {
+          "action": "export-asset-thumbnail",
+          "status": "failed",
+          "error": "asset_not_found",
+          "runId": "a259b7fa449640eeb5bd527a048af5ec",
+          "startedUtc": "2026-12-02T19:01:27.353522+08:00",
+          "imageSha256": null,
+          "logSha256": "b06f89b4f46352b65b104adb7fe7cae9c7a54b12cfd95fa4ed9d6649f55053b4",
+          "triangles": null
+        },
+        {
+          "action": "export-asset-thumbnail",
+          "status": "passed",
+          "error": null,
+          "runId": "d2fd7e99f0674e62a6231559e5316e3a",
+          "startedUtc": "2026-12-02T19:00:03.314877+08:00",
+          "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+          "logSha256": "39dbbd5b49db165a9fc779c0046d0bf9f3637522becb1e2682b02d008f7784a8",
+          "triangles": null
+        }
+      ],
+      "node": {
+        "status": "failed",
+        "error": "media_decode_failed",
+        "captureRunId": "b9d829de076d40e28f5e3ecb6a96aed4",
+        "detail": "FFmpeg could not resolve relative frames from extended-path concat file."
+      }
+    },
+    {
+      "packageSha256": "6333ff7cbd0392d664acc561b9fa42c371371084000cdffaadb515f278c7f354",
+      "nodeStatus": "passed",
+      "nodePid": 492844,
+      "nodeImageSha256": "e6cee04ae017685fdcc8afcb2074906843e90bda4b43c0bff48d364543b928e3",
+      "viewportImageSha256": "d15b9d790b5e31bd83e3b538b714e1bea72e6c8c4a2d8e9aa055a655c8a325b2",
+      "gameplayVideoSha256": "c180f235b871c4280f287c6934775b085d6def8a03c2e76c02258b3d6c9224c0",
+      "gameplayHadInput": false
+    }
+  ],
+  "freshProject": {
+    "packageSha256": "7405881f7a8ef9f8d8989b3a8db13acb57683b3383a944e226a142cf8587fe48",
+    "status": "passed_after_resume",
+    "scope": "Fresh independent project created and built from this ZIP. Initial test script stopped during editor_open_in_progress after pending; remaining checks resumed through MCP on the same verified PID.",
+    "initialEditorPid": 492216,
+    "resumedEditorPid": 458504,
+    "assets": [
+      {
+        "action": "render-asset-preview",
+        "status": "passed",
+        "error": null,
+        "runId": "631f3ab97d5240fc913b22b63b723516",
+        "startedUtc": "2026-12-02T19:30:07.186646+08:00",
+        "imageSha256": "a04bb7281d05b1202669cbf335c569124250db0d83371d59e9074fbd613373e6",
+        "logSha256": "aedd774eafc6910de83d08b04a67bbb85da2af71b81e8bbed681960a94164dc9",
+        "triangles": null
+      },
+      {
+        "action": "import-mesh",
+        "status": "failed",
+        "error": "asset_exists",
+        "runId": "6740760fdead4967861bde616d9b79a9",
+        "startedUtc": "2026-12-02T19:30:02.168408+08:00",
+        "imageSha256": null,
+        "logSha256": "d5e625eb517299cbffe61892845d4843235f602519343a57c972fbfed6e83519",
+        "triangles": null
+      },
+      {
+        "action": "export-asset-thumbnail",
+        "status": "passed",
+        "error": null,
+        "runId": "c1b33446d6214c91a0c2379b34d92aec",
+        "startedUtc": "2026-12-02T19:30:22.04325+08:00",
+        "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+        "logSha256": "10f0bee7c69def0d3b94a92886a1396ea6f9f74b19360420af6163a346ef6205",
+        "triangles": null
+      },
+      {
+        "action": "import-mesh",
+        "status": "passed",
+        "error": null,
+        "runId": "ceb26c5226a34e6a96ef20f8e76d11a8",
+        "startedUtc": "2026-12-02T19:29:55.654647+08:00",
+        "imageSha256": null,
+        "logSha256": "606644fbc062575f04fdb129d4957a08dcdbdd0335f84f9481abfcd48ed53fd8",
+        "triangles": 240
+      },
+      {
+        "action": "set-asset-thumbnail",
+        "status": "passed",
+        "error": null,
+        "runId": "e631348968bd4d0895a1532a88fc27fd",
+        "startedUtc": "2026-12-02T19:30:15.80368+08:00",
+        "imageSha256": null,
+        "logSha256": "9be499f7a06200db9a4223de2a3ecacf6aae5c386b2ae87f7b89fcab7cfe70ea",
+        "triangles": null
+      }
+    ],
+    "reopenedThumbnail": {
+      "status": "passed",
+      "runId": "7ec07b1431384919acf48a3a3ff8c3da",
+      "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+      "logSha256": "041dfe37de2894fe9c8a7d4620f4d1a766646e86f08d0f50c7d3448f43198912",
+      "startedUtc": "2026-12-02T19:42:38.391731+08:00"
+    },
+    "node": {
+      "status": "passed",
+      "client": "Node stdio JSON-RPC",
+      "protocol": "2025-11-25",
+      "tools": 7,
+      "schemas": [
+        "project.capture_gameplay",
+        "project.capture_editor_viewport",
+        "editor.get_project_identity",
+        "editor.import_static_mesh",
+        "editor.set_asset_thumbnail",
+        "editor.export_asset_thumbnail",
+        "capture.editor_frame"
+      ],
+      "live": true,
+      "engine": "5.9.0-60738873+++UE5+Release-5.9",
+      "map": "/Game/Maps/RelayStart",
+      "pid": 458504,
+      "width": 887,
+      "height": 585,
+      "imageSha256": "c7239de0803fc666c48bd07d499297187c84a74871b40963ac4badc5aff420e5",
+      "shortClip": {
+        "runId": "2f0407fdd0974344b73041fd17652792",
+        "frames": 9,
+        "width": 960,
+        "height": 516,
+        "sha256": "9ce2efd1911ae58cb8dcdd3039653bb68fcafaa3618a35506ece533504254947",
+        "timelineSha256": "a63742faa142ec00008cfa1e0db12d8a1d25ad7f03ca94fc0cb338a245c476a5"
+      }
+    },
+    "viewport": {
+      "status": "passed",
+      "runId": "e76d6e7c79b444a8bcaf939965f64598",
+      "pid": 458504,
+      "startedUtc": "2026-12-02T19:46:21.573102+08:00",
+      "endedUtc": "2026-12-02T19:46:30.271595+08:00",
+      "imageSha256": "c58cd0ea50dfbed46288457a5eb36c13cccab37f5f3a13d26e6d8ac887c9c2c4",
+      "width": 887,
+      "height": 585
+    },
+    "gameplay": {
+      "status": "passed",
+      "runId": "f93edac8898e4cc1ac71f710570f42ee",
+      "pid": 458504,
+      "startedUtc": "2026-12-02T19:47:29.811043+08:00",
+      "endedUtc": "2026-12-02T19:47:39.920637+08:00",
+      "sampleCount": 10,
+      "frameSequenceSha256": "1e235632ef243a88cbdca6052b19e6f4ab5664550afa7102201d4877a6a74983",
+      "videoSha256": "d77d68a53783831c52c9d053783f0cf91d9027d241f14fcd46880d32ced9b3af",
+      "durationSeconds": 1.892,
+      "scenePixelChangesObserved": false
+    },
+    "shutdown": "MCP expected_pid, force=false; process and listener absent after request",
+    "additionalChecks": {
+      "editorPid": 495496,
+      "missingAsset": {
+        "status": "failed",
+        "error": "asset_not_found",
+        "runId": "7a35688183e54202b410d7a2f4c26ba8",
+        "startedUtc": "2026-12-02T19:52:25.931939+08:00",
+        "expectedExitCode": 1
+      },
+      "readOnlyExport": {
+        "status": "passed",
+        "runId": "c6fb50e21b2644148af0282f3b2335ef",
+        "imageSha256": "2cac065d9cb6b86b07e8ed4a8f113f03d1c8f3581eb919e17a9cb44fa8984ba2",
+        "assetSha256Before": "5b4aeb858b1f55dc83feb4e76c03a0546f2856499ed26e5164e0b6a11b4c2e47",
+        "assetSha256After": "5b4aeb858b1f55dc83feb4e76c03a0546f2856499ed26e5164e0b6a11b4c2e47",
+        "dimensions": [
+          64,
+          64
+        ],
+        "meanRGBError": 6.238362630208333
+      },
+      "shutdown": "MCP expected_pid, force=false; process and listener absent"
+    }
+  }
+}

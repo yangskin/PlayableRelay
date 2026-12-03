@@ -1,14 +1,14 @@
-# Windows PowerShell 5.1. UE 5.8 ships its own UBT, .NET and editor Python.
+# Windows PowerShell 5.1. UE 5.9 ships its own UBT, .NET and editor Python.
 function Get-RelayEngine {
     param([string] $Project, [string] $EngineRoot)
-    $association = '5.8'
+    $association = '5.9'
     $sourceRoot = $null
     if ($Project) {
         $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
         if ($descriptor.Extension -ne '.uproject') { throw "Expected a .uproject file: $Project" }
         $association = [string](Get-Content -LiteralPath $descriptor.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).EngineAssociation
-        if ($association -match '^\d+\.\d+$' -and $association -ne '5.8') {
-            throw "Project selects UE $association. This release supports 5.8. Keep the existing project association."
+        if ($association -match '^\d+\.\d+$' -and $association -ne '5.9') {
+            throw "Project selects UE $association. This release supports 5.9. Keep the existing project association."
         }
         if (!$association) {
             for ($ancestor = $descriptor.Directory; $ancestor; $ancestor = $ancestor.Parent) {
@@ -21,27 +21,28 @@ function Get-RelayEngine {
     }
     $registry = Get-Item -LiteralPath 'HKCU:/Software/Epic Games/Unreal Engine/Builds' -ErrorAction SilentlyContinue
     $registration = if ($registry -and $association) { $registry.GetValue($association) }
-    $boundRoot = if ($association -ne '5.8') { if ($registration) { $registration } else { $sourceRoot } }
+    $boundRoot = if ($association -ne '5.9') { if ($registration) { $registration } else { $sourceRoot } }
     if ($EngineRoot) {
         $EngineRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EngineRoot)
         $roots = @($EngineRoot)
         if ($boundRoot -and [IO.Path]::GetFullPath($EngineRoot).TrimEnd('\','/') -ne [IO.Path]::GetFullPath($boundRoot).TrimEnd('\','/')) {
             throw "Explicit engine root differs from the project registration: $boundRoot"
         }
-    } elseif ($association -ne '5.8') {
+    } elseif ($association -ne '5.9') {
         if (!$boundRoot) { throw "Cannot resolve project EngineAssociation '$association'. Supply its matching -EngineRoot." }
         $roots = @($boundRoot)
-    } elseif ($env:UE_5_8_ROOT) {
-        $roots = @($env:UE_5_8_ROOT)
+    } elseif ($env:UE_5_9_ROOT) {
+        $roots = @($env:UE_5_9_ROOT)
     } else {
         $roots = @()
         $manifest = Join-Path $env:ProgramData 'Epic/UnrealEngineLauncher/LauncherInstalled.dat'
         if (Test-Path -LiteralPath $manifest) {
             $catalog = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
-            $roots += @($catalog.InstallationList | Where-Object AppName -eq 'UE_5.8' | ForEach-Object InstallLocation)
+            $roots += @($catalog.InstallationList | Where-Object AppName -eq 'UE_5.9' | ForEach-Object InstallLocation)
         }
-        $roots += Join-Path $env:ProgramFiles 'Epic Games/UE_5.8'
+        $roots += Join-Path $env:ProgramFiles 'Epic Games/UE_5.9'
         $roots += $registration
+        if ($registry) { $roots += @($registry.GetValueNames() | ForEach-Object { $registry.GetValue($_) }) }
     }
     foreach ($candidate in $roots) {
         if (!$candidate) { continue }
@@ -50,21 +51,61 @@ function Get-RelayEngine {
         $editor = Join-Path $root 'Engine/Binaries/Win64/UnrealEditor.exe'
         if (!(Test-Path -LiteralPath $buildVersion -PathType Leaf) -or !(Test-Path -LiteralPath $editor -PathType Leaf)) { continue }
         $v = Get-Content -LiteralPath $buildVersion -Raw | ConvertFrom-Json
-        if ($v.MajorVersion -eq 5 -and $v.MinorVersion -eq 8) {
+        if ($v.MajorVersion -eq 5 -and $v.MinorVersion -eq 9) {
             return [pscustomobject]@{
                 Root = $root
                 Editor = $editor
                 CmdEditor = Join-Path $root 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
-                Version = "5.8.$($v.PatchVersion)"
+                Version = "5.9.$($v.PatchVersion)"
             }
         }
     }
-    throw "Missing UE 5.8 editor for '$association'. Install via Epic Games Launcher or supply the matching -EngineRoot."
+    throw "Missing UE 5.9 editor for '$association'. Install via Epic Games Launcher or supply the matching -EngineRoot."
+}
+
+function Get-RelayNetFxSdk {
+    # Match UBT's registry views and selection order; validate the selected SDK's actual build inputs.
+    $preferred = @('4.6.2','4.6.1','4.6')
+    $candidate = $null
+    if ($env:UE_SDKS_ROOT) {
+        foreach ($version in $preferred) {
+            $dir = Join-Path $env:UE_SDKS_ROOT "HostWin64/Win64/Windows Kits/NETFXSDK/$version"
+            if (Test-Path -LiteralPath (Join-Path $dir 'Include/um/mscoree.h') -PathType Leaf) { $candidate = $dir; break }
+        }
+    }
+    if (!$candidate) {
+        $roots = @()
+        try {
+            foreach ($view in @([Microsoft.Win32.RegistryView]::Registry64, [Microsoft.Win32.RegistryView]::Registry32)) {
+                foreach ($hive in @([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryHive]::LocalMachine)) {
+                    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+                    $key = $base.OpenSubKey('SOFTWARE\Microsoft\Microsoft SDKs\NETFXSDK')
+                    $roots += [pscustomobject]@{ Base = $base; Key = $key }
+                }
+            }
+            $names = @($roots | Where-Object { $_.Key } | ForEach-Object { $_.Key.GetSubKeyNames() } | Select-Object -Unique)
+            $ordered = @($preferred)
+            $max = @($names | Where-Object { $v = $null; [version]::TryParse($_, [ref]$v) } | Sort-Object { [version]$_ } -Descending | Select-Object -First 1)
+            $ordered += $max
+            foreach ($name in $ordered) {
+                foreach ($root in $roots) {
+                    if (!$root.Key) { continue }
+                    $sub = $root.Key.OpenSubKey($name)
+                    try { $value = if ($sub) { $sub.GetValue('KitsInstallationFolder') } else { $null } } finally { if ($sub) { $sub.Dispose() } }
+                    if ($value -and (Test-Path -LiteralPath $value -PathType Container)) { $candidate = $value; break }
+                }
+                if ($candidate) { break }
+            }
+        } finally { foreach ($root in $roots) { if ($root.Key) { $root.Key.Dispose() }; $root.Base.Dispose() } }
+    }
+    if ($candidate -and (Test-Path -LiteralPath (Join-Path $candidate 'Include/um/mscoree.h') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $candidate 'Lib/um/x64/mscoree.lib') -PathType Leaf)) { return $candidate }
+    return $null
 }
 
 function Get-RelayToolchain {
     param($Engine, [string] $Project)
-    $profileFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.8-win64.v1.json'
+    $profileFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
     $profile = Get-Content -LiteralPath $profileFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
     $policy = $profile
     if ($Engine) {
@@ -122,7 +163,7 @@ function Get-RelayToolchain {
     $os = Get-ItemProperty -LiteralPath 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion'
     [pscustomobject]@{
         Profile = $profile; Compilers = @($compilers | ForEach-Object { if ($_) { $_.Label } })
-        SDKs = $sdks; Instances = $instances; Compiler = $selectedCompiler
+        SDKs = $sdks; NetFxSdk = Get-RelayNetFxSdk; Instances = $instances; Compiler = $selectedCompiler
         KitDir = $kitDir; SdkVersion = $selectedSdk
         WindowsBuild = [int]$os.CurrentBuildNumber; WindowsType = $os.InstallationType
     }
@@ -135,6 +176,7 @@ function Write-RelayDoctor {
     else { Write-Output "TOOLCHAIN_PROFILE $($state.Profile.Profile) windows-x64" }
     Write-Output "MSVC $($state.Compilers -join ', ')"
     Write-Output "SDK $($state.SDKs -join ', ')"
+    Write-Output "NETFXSDK $($state.NetFxSdk)"
     $work = if ($Project) { (Get-Item -LiteralPath $Project -ErrorAction Stop).DirectoryName } else { $PWD.Path }
     $volumes = @([IO.Path]::GetPathRoot($work))
     if ($Engine) { $volumes += [IO.Path]::GetPathRoot($Engine.Root) }
@@ -146,6 +188,7 @@ function Write-RelayDoctor {
     }
     if (!$state.Compilers.Count) { $missing += 'compatible Visual Studio C++ x64 compiler' }
     if (!$state.SDKs.Count) { $missing += "Windows SDK x64 $($state.Profile.DocumentedMinimumWindowsSdk) or newer" }
+    if (!$state.NetFxSdk) { $missing += '.NET Framework SDK (NETFXSDK x64)' }
     if ($Engine) {
         foreach ($part in @('Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll', 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe')) {
             if (!(Test-Path -LiteralPath (Join-Path $Engine.Root $part) -PathType Leaf)) {
@@ -169,7 +212,7 @@ function Test-RelayElevated {
 function Install-RelayToolchain {
     param($Engine, [string] $Project, [switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory)
     $state = Get-RelayToolchain $Engine
-    if ($state.Compilers.Count -and $state.SDKs.Count) { Write-Output 'TOOLCHAIN_REUSED'; return }
+    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) { Write-Output 'TOOLCHAIN_REUSED'; return }
     $instances = @($state.Instances | Sort-Object { [version]$_.installationVersion } -Descending)
     $instance = $instances | Select-Object -First 1
     $layoutIssue = $null
@@ -192,6 +235,7 @@ function Install-RelayToolchain {
     $components = @()
     if (!$state.Compilers.Count) { $components += $state.Profile.CompilerComponent }
     if (!$state.SDKs.Count) { $components += $state.Profile.SdkComponent }
+    if (!$state.NetFxSdk) { $components += $state.Profile.NetFxSdkComponent }
     $arguments = @()
     $download = $null
     if ($instance) {
@@ -339,6 +383,40 @@ function Invoke-RelayBuild {
     Write-Output "BUILT project=$($descriptor.FullName) selector=$selector log=$log"
 }
 
+function New-RelayCppDatabase {
+    param($Engine, [string] $Project, [string] $SourceFile, [string] $Target)
+    $folder = [IO.Path]::GetDirectoryName($Project)
+    if (!$SourceFile) { throw 'Supply SourceFile as a project-relative .cpp path.' }
+    $relative = $SourceFile.Replace('\','/')
+    if ($relative -notmatch '^(?:Source/|Plugins/[^:]+/Source/)[^:]+\.cpp$' -or
+        $relative -match '(^|/)(\.{1,2}|)(/|$)' -or $relative -match '[*?"<>|]') {
+        throw 'Pass the project-relative path of one .cpp file in Source or a project plugin Source directory.'
+    }
+    $source = Get-Item -LiteralPath (Join-Path $folder $relative) -ErrorAction Stop
+    if ($source.PSIsContainer) { throw 'SourceFile must be a C++ translation unit.' }
+    for ($item = $source; $item.FullName -ine $folder; $item = Get-Item -LiteralPath ([IO.Path]::GetDirectoryName($item.FullName))) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The selected source crosses a reparse point. Select a source inside this project.' }
+    }
+    $targets = @(Get-ChildItem -LiteralPath (Join-Path $folder 'Source') -File -Filter '*.Target.cs')
+    if (!$Target) {
+        $editors = @($targets | Where-Object Name -like '*Editor.Target.cs')
+        if ($editors.Count -ne 1) { throw 'Supply the Editor Target name declared in this project Source directory.' }
+        $Target = $editors[0].Name -replace '\.Target\.cs$',''
+    }
+    if ($Target -notmatch '^[A-Za-z_][A-Za-z_0-9]*$' -or ($Target + '.Target.cs') -notin $targets.Name) { throw 'Target must name a declared project target.' }
+    $output = [IO.Directory]::CreateDirectory((Join-Path $folder ('Saved/PlayableRelay/CompileDatabases/' + [guid]::NewGuid().ToString('N')))).FullName
+    $runner = Join-Path $Engine.Root 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe'
+    $ubt = Join-Path $Engine.Root 'Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'
+    $log = Join-Path $output 'ubt.log'
+    & $runner $ubt '-Mode=GenerateClangDatabase' $Target Win64 Development "-Project=$Project" "-OutputDir=$output" "-Include=.../$relative" -NoPCH -NoUnity -WaitMutex "-Log=$log" | Out-Null
+    if ($LASTEXITCODE) { throw "UBT compilation database generation failed (exit $LASTEXITCODE). Inspect $log." }
+    $database = Join-Path $output 'compile_commands.json'
+    $entries = @(Get-Content -Raw -Encoding UTF8 -LiteralPath $database | ConvertFrom-Json)
+    $matches = @($entries | ForEach-Object { $_ } | Where-Object { $_.file -and [IO.Path]::GetFullPath($_.file) -ieq $source.FullName })
+    if (!$matches.Count) { throw "The compilation database contains no entry for the requested source. Inspect $log." }
+    [ordered]@{status='ready';source=$source.FullName;target=$Target;database=$database;log=$log} | ConvertTo-Json -Compress
+}
+
 function Invoke-RelayPlay {
     param($Engine, [string] $Project, [string] $Map)
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
@@ -353,6 +431,39 @@ function Invoke-RelayPlay {
     Write-Output "PLAY_REQUESTED pid=$($process.Id) project=$($descriptor.FullName)"
 }
 
+function Invoke-RelayObjectLookup {
+    param($Engine, [string]$Project, [string]$Name, [string]$Map, [string]$ReportDir)
+    if ([string]::IsNullOrWhiteSpace($Name)) { throw 'Pass -Name with a project alias, Outliner label, or instance path.' }
+    $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
+    if (!$ReportDir) { $ReportDir = Join-Path $descriptor.DirectoryName 'Saved/PlayableRelay/ObjectLookup' }
+    $reports = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportDir)
+    $run = [IO.Directory]::CreateDirectory((Join-Path $reports ([guid]::NewGuid().ToString('N')))).FullName
+    $request = Join-Path $run 'query.json'
+    $report = Join-Path $run 'result.json'
+    $log = Join-Path $run 'editor.log'
+    [IO.File]::WriteAllText($request,(@{name=$Name;map=$Map} | ConvertTo-Json))
+    $scriptFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'tools/ue_find_object.py'
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $Engine.CmdEditor
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.EnvironmentVariables['PLAYABLERELAY_OBJECT_QUERY'] = $request
+    $start.Arguments = @('"' + $descriptor.FullName + '"'
+        ('-ExecutePythonScript="' + $scriptFile.Replace('\','/') + '"')
+        ('-abslog="' + $log + '"')
+        '-EnablePlugins=PythonScriptPlugin -nowrite -unattended -nosplash -nullrhi -nosound -NoLiveCoding -NoAnalytics') -join ' '
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        if (!$process.WaitForExit(300000)) { $process.Kill(); throw "Object lookup timed out. Inspect $log" }
+        if ($process.ExitCode -ne 0 -or ![IO.File]::Exists($report)) { throw "Object lookup failed (exit $($process.ExitCode)). Inspect $log" }
+    } finally { $process.Dispose() }
+    $result = [IO.File]::ReadAllText($report) | ConvertFrom-Json
+    Write-Output "OBJECT_LOOKUP status=$($result.status) map=$($result.map) count=$($result.matches.Count) report=$report"
+    foreach ($match in $result.matches) {
+        Write-Output "OBJECT label=$($match.label) level=$($match.level) instance=$($match.instance) type=$($match.type) cm=$($match.positionCm -join ',')"
+    }
+}
+
 function Invoke-RelayAutomation {
     param($Engine, [string] $Project, [string] $ReportDir)
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
@@ -361,11 +472,20 @@ function Invoke-RelayAutomation {
     $run = [IO.Directory]::CreateDirectory((Join-Path $destination ([guid]::NewGuid().ToString('N')))).FullName
     $screenshot = Join-Path $run 'PIE.png'
     $log = Join-Path $run 'automation.log'
+    $testName = 'PlayableRelay.Seed.Play'
+    $registration = Join-Path $descriptor.DirectoryName '.playablerelay/project.json'
+    if ([IO.File]::Exists($registration)) {
+        $projectConfig = Get-Content -LiteralPath $registration -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        switch ($projectConfig.example) {
+            'snake-3d' { $testName = 'PlayableRelay.Snake3D.Play' }
+            'drawbridge' { $testName = 'PlayableRelay.Drawbridge.Play' }
+        }
+    }
     $arguments = @('"' + $descriptor.FullName + '"')
-    $arguments += @('-RenderOffscreen', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',
-        '-ExecCmds="Automation RunTests PlayableRelay.Seed.Play"', '-TestExit="Automation Test Queue Empty"',
+    $arguments += @('-RenderOffscreen', '-nowrite', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',
+        ('-ExecCmds="Automation RunTests ' + $testName + '"'), '-TestExit="Automation Test Queue Empty"',
         ('-ReportExportPath="' + $run + '"'), ('-abslog="' + $log + '"'), ('-RelayScreenshot="' + $screenshot + '"'))
-    Write-Output "TESTING PlayableRelay.Seed.Play log=$log"
+    Write-Output "TESTING $testName log=$log"
     $process = Start-Process -FilePath $Engine.CmdEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(900000)) {
         $process.Kill()
@@ -374,9 +494,10 @@ function Invoke-RelayAutomation {
     $report = Join-Path $run 'index.json'
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "UE Automation exited $($process.ExitCode). Inspect $log" }
     $summary = Get-Content -LiteralPath $report -Encoding UTF8 -Raw | ConvertFrom-Json
-    $tests = @($summary.tests | Where-Object fullTestPath -eq 'PlayableRelay.Seed.Play')
-    if ($tests.Count -ne 1 -or $tests[0].state -ne 'Success' -or !(Test-Path -LiteralPath $screenshot -PathType Leaf)) {
-        throw "Expected a successful PlayableRelay.Seed.Play and a rendered screenshot. Inspect $report"
+    $tests = @($summary.tests | Where-Object fullTestPath -eq $testName)
+    if ($tests.Count -ne 1 -or $tests[0].state -ne 'Success' -or $summary.failed -ne 0 -or
+        !(Test-Path -LiteralPath $screenshot -PathType Leaf) -or (Get-Item -LiteralPath $screenshot).Length -lt 8) {
+        throw "Expected a successful $testName and a rendered screenshot. Inspect $report"
     }
     Write-Output "PLAY_VERIFIED report=$report screenshot=$screenshot"
 }

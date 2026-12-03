@@ -1,0 +1,27 @@
+{
+  "Profile": "UE-5.9-Win64-v1",
+  "Source": "UE 5.9.0, Engine/Config/Windows/Windows_SDK.json",
+  "Documentation": "https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.9",
+  "MinimumVisualStudio": "17.14",
+  "DocumentedMinimumWindowsSdk": "10.0.22621.0",
+  "MainVersion": "10.0.26100.0",
+  "MinVersion": "10.0.22621.0",
+  "MaxVersion": "10.9.99999.0",
+  "MinimumVisualCppVersion": "14.38.33130",
+  "PreferredVisualCppVersions": [
+    "14.50.35717-14.50.99999",
+    "14.44.35207-14.44.99999"
+  ],
+  "BannedVisualCppVersions": [
+    "14.51.0-14.51.99999",
+    "14.50.0-14.50.35722",
+    "14.44.0-14.44.35210",
+    "14.40.0-14.43.99999",
+    "14.39.0-14.39.99999"
+  ],
+  "NetFxSdkComponent": "Microsoft.Net.Component.4.8.SDK",
+  "CompilerComponent": "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+  "SdkComponent": "Microsoft.VisualStudio.Component.Windows11SDK.26100",
+  "BuildToolsInstaller": "https://aka.ms/vs/stable/vs_buildtools.exe",
+  "BuildTools2022Installer": "https://aka.ms/vs/17/release/vs_buildtools.exe"
+}

@@ -1,0 +1,23 @@
+{
+  "status": "failed",
+  "revision": "8b86a904c75a8c5980547b29294ad8c1473314ad",
+  "sha256": "495db3878ae2b10fb5a0d7c8cf6f24219ea29cdc35543c313a1a5708a9bc365b",
+  "launcher": "RelaySeed.exe",
+  "renderer": "warp",
+  "exit": 0,
+  "elapsedSeconds": 74.4,
+  "screenshots": {
+    "user/Saved/Screenshots/Windows/ScreenShot00000.png": {
+      "width": 1024,
+      "height": 576,
+      "sha256": "3a8330bdbee1a718454f8dda15042f8c8626825f7c1dfc32cf097824c01f781f"
+    }
+  },
+  "scene": {
+    "lit": 0,
+    "samples": 6400,
+    "colorBins": 0,
+    "status": "failed"
+  },
+  "error": "Startup screenshot lacks visible world geometry below the HUD. Inspect the frame and game.log."
+}

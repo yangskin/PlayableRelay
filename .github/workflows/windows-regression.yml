@@ -1,12 +1,128 @@
 name: Windows release regression
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      playtest_asset_id:
+        description: Private release asset ID of the ZIP or its first part
+        required: false
+        type: string
+      additional_asset_ids:
+        description: Remaining part IDs in order, separated by commas
+        required: false
+        type: string
+      playtest_sha256:
+        description: Expected ZIP SHA-256
+        required: false
+        type: string
+      game_revision:
+        description: Full source game commit embedded in the artifact
+        required: false
+        type: string
+      renderer:
+        description: Runtime renderer on the clean Windows worker
+        type: choice
+        options: [warp, warp-d3d11, 'null']
+        default: warp
+      replay:
+        description: Replay the bridge controls and verify both screenshots
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  fetch-playtest:
+    if: github.event_name == 'workflow_dispatch' && github.event.repository.private && inputs.playtest_asset_id != ''
+    # Private draft assets require push visibility. Only this download job
+    # gets that token; the archive is opaque here and the game runs elsewhere.
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the private draft payload and check its digest
+        shell: pwsh
+        env:
+          ASSET_ID: ${{ inputs.playtest_asset_id }}
+          EXTRA_IDS: ${{ inputs.additional_asset_ids }}
+          EXPECTED_SHA256: ${{ inputs.playtest_sha256 }}
+          GAME_REVISION: ${{ inputs.game_revision }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:ASSET_ID -notmatch '^\d+$' -or $env:EXPECTED_SHA256 -notmatch '^[0-9a-f]{64}$' -or $env:GAME_REVISION -notmatch '^[0-9a-f]{40}$') { throw 'Invalid delivery identity.' }
+          $ids = @($env:ASSET_ID)
+          if ($env:EXTRA_IDS) {
+            if ($env:EXTRA_IDS -notmatch '^\d+(,\d+){0,126}$') { throw 'Invalid additional asset IDs.' }
+            $ids += $env:EXTRA_IDS -split ','
+          }
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'playtest.zip'
+          $piece = Join-Path $env:RUNNER_TEMP 'playtest.part'
+          $output = [IO.File]::Open($archive,[IO.FileMode]::CreateNew)
+          try {
+            foreach ($id in $ids) {
+              $url = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/releases/assets/$id"
+              & curl --silent --show-error --fail --location --retry 2 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' --output $piece $url
+              if ($LASTEXITCODE) { throw "Failed to fetch private asset $id." }
+              $inputStream = [IO.File]::OpenRead($piece)
+              try { $inputStream.CopyTo($output) } finally { $inputStream.Dispose() }
+            }
+          } finally { $output.Dispose() }
+          if ((Get-FileHash -LiteralPath $archive).Hash -ine $env:EXPECTED_SHA256) { throw 'Private draft download disagrees with the expected SHA-256.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-private-playtest
+          path: playtest.zip
+          compression-level: 0
+          retention-days: 1
+  standalone:
+    needs: fetch-playtest
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-private-playtest
+          path: verified-archive
+      - name: Run the versioned game on the hosted Windows image
+        shell: pwsh
+        env:
+          EXPECTED_SHA256: ${{ inputs.playtest_sha256 }}
+          GAME_REVISION: ${{ inputs.game_revision }}
+          RENDERER: ${{ inputs.renderer }}
+          REPLAY: ${{ inputs.replay }}
+        run: |
+          $engines = @(Get-ChildItem "${env:ProgramFiles}/Epic Games" -Filter UE_* -Directory -ErrorAction SilentlyContinue)
+          if ($engines.Count -or (Get-Command UnrealEditor.exe -ErrorAction SilentlyContinue)) { throw 'Test requires a worker without an installed Unreal Editor.' }
+          $archive = Join-Path $env:GITHUB_WORKSPACE 'verified-archive/playtest.zip'
+          $argsGame = @('--archive',$archive,'--revision',$env:GAME_REVISION,'--sha256',$env:EXPECTED_SHA256,'--evidence','standalone-evidence','--renderer',$env:RENDERER)
+          if ($env:REPLAY -eq 'true') { $argsGame += '--replay' }
+          python tests/standalone_drawbridge.py @argsGame
+          exit $LASTEXITCODE
+      - name: Preserve the runtime result and rendered frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-drawbridge-${{ inputs.renderer }}
+          path: |
+            standalone-evidence/standalone.json
+            standalone-evidence/game.log
+            standalone-evidence/user/Saved/Screenshots/**/*.png
+            standalone-evidence/replay/**/*.png
+            standalone-evidence/replay/**/result.json
+          if-no-files-found: warn
   release:
+    if: github.event_name != 'workflow_dispatch' || inputs.playtest_asset_id == ''
     runs-on: windows-latest
     defaults:
       run:
@@ -22,16 +138,96 @@ jobs:
         run: python tools/package.py
       - name: Verify reproducible release and standalone skill contents
         run: python tests/release_bundle.py
+      - name: Check project-bound workflow contracts
+        run: |
+          python tests/workflow_schema.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/actor_handoff.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/asset_host_contract.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/mcp_runtime_upgrade.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/static_mesh_reimport_contract.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/bridge_art_animation_backend.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/dev_mcp_workflow_short.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/dev_mcp_workflow_long.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\tests\editor_workflow_contract.ps1
+      - name: Decode the engine viewport recording and check its gameplay log
+        run: |
+          $media = (.\relay.cmd prepare-media-tools) | ConvertFrom-Json
+          if ($LASTEXITCODE -or $media.status -ne 'ready') { throw 'Pinned media tools unavailable.' }
+          python tests/capture_evidence.py --ffmpeg $media.ffmpeg --ffprobe $media.ffprobe
+      - name: Verify standalone delivery revision selection and archive manifest
+        run: python tests/playtest_delivery.py
+      - name: Build the standalone remote deployment skill and SOP
+        run: python tools/package_remote_skill.py
+      - name: Verify WorkBuddy project Skill installation and reuse
+        run: |
+          python tests/workbuddy_remote_package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
+          .\tests\workbuddy_project_skill.ps1 -SkillArchive $skill
+      - name: Upload the reproducible candidate for hardware tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlayableRelay-Windows
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+            dist/skills/*.zip
+            dist/skills/*.zip.sha256
+            dist/operations/*.zip
+            dist/operations/*.zip.sha256
+          if-no-files-found: error
       - name: Check standalone agent skill on a cold PATH
         run: |
           $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
           .\tests\init-skill.ps1 -Archive $skill
+      - name: Verify bounded evidence records and atomic assembly
+        run: .\tests\evidence_transfer.ps1
+      - name: Verify drawbridge deployment evidence export
+        run: .\tests\drawbridge_evidence.ps1
+      - name: Check conversational project API
+        run: |
+          $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
+          .\tests\project_api.ps1 -Archive $skill
       - name: Check engine selection
         run: .\tests\engine.ps1
       - name: Check Git installer selection
         run: .\tests\git-tools.ps1
       - name: Prepare pinned offline test materials
         run: .\offline\prepare-installers.ps1 -InstallerDirectory dist\installers
+      - name: Run the packaged tool with its outbound traffic blocked
+        run: |
+          $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
+          .\tests\offline_cloud_tool.ps1 -Archive $zip -InstallerDirectory dist\installers
+      - name: Provision and resume a standalone project
+        run: |
+          $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
+          .\tests\project_bootstrap.ps1 -Archive $skill -InstallerDirectory dist\installers -EvidencePath (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json')
+      - name: Verify native Memory and Lisp task recovery across clients
+        run: |
+          $evidence = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json') | ConvertFrom-Json
+          $env:LOCALAPPDATA = Join-Path $evidence.fixture 'profile'
+          $python = Join-Path $env:LOCALAPPDATA 'PlayableRelay/runtimes/python-3.11.9/python.exe'
+          $mcp = Join-Path $evidence.fixture 'game/.playablerelay/mcp'
+          $revision = (Get-Content -Raw offline/dev-mcp.lock.json | ConvertFrom-Json).memory.revision
+          $source = Join-Path $mcp ('memory-' + $revision)
+          $packages = Join-Path $mcp 'python-packages'
+          python tests/task_memory_integration.py --source $source --packages $packages --server-python $python
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/sop_integration.py --source $source --packages $packages
+      - name: Verify project-bound tools beyond the legacy Windows path length
+        run: |
+          $evidence = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json') | ConvertFrom-Json
+          $env:LOCALAPPDATA = Join-Path $evidence.fixture 'profile'
+          $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
+          .\tests\dev_mcp_long.ps1 -Archive $zip -InstallerDirectory dist\installers
       - name: Bootstrap uv and Python without system installs
         run: .\tests\agent_uv.ps1 -InstallerDirectory dist\installers
       - name: Push, back up, restore and clone a private Git LFS repository
@@ -44,6 +240,10 @@ jobs:
           .\tests\environment.ps1 -Archive $zip
       - name: Check real version history and recovery
         run: .\tests\history.ps1
+      - name: Pass a project task to an independent checkout
+        run: |
+          $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
+          .\tests\handoff.ps1 -Archive $zip
       - name: Check update conflicts, retry and rollback
         run: |
           $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
@@ -56,13 +256,3 @@ jobs:
         run: |
           $zip = Get-ChildItem -LiteralPath dist -Filter *.zip | Select-Object -ExpandProperty FullName
           python tests/package_download.py $zip
-      - name: Publish the verified deployment package and initialization skill
-        uses: actions/upload-artifact@v4
-        with:
-          name: PlayableRelay-Windows
-          path: |
-            dist/*.zip
-            dist/*.zip.sha256
-            dist/skills/*.zip
-            dist/skills/*.zip.sha256
-          if-no-files-found: error

@@ -1,8 +1,14 @@
 # PlayableRelay
 
-首次装机只需 Windows x64 和能执行本机命令的 Agent 客户端。把 `playablerelay-init-0.1.0.dev5.zip` 交给 Agent，说 **“请加载这个 Skill，帮我初始化 Unreal 开发环境和本地 Git 服务”**。Agent 可用 Windows 自带的解压功能打开包并读取顶层 `playablerelay-init/SKILL.md`，也可将整个 Skill 目录导入客户端。机器上可以没有 Python、uv、Git、Visual Studio 或 UE。[初始化 Skill](skills/playablerelay-init/SKILL.md)
+把 `playablerelay-init-0.2.0.dev11.zip` 交给能执行本机命令的 Windows Agent，说 **“做一个可以放下吊桥、走到对岸的小游戏，工程放在我的文档，规格放工程里的 Design/SDD”**。也可以要求制作 3D 贪吃蛇。Agent 会创建 UE 5.9 工程、配置工具并试玩。已有 Git、Python、uv 和 Visual Studio 均可复用，缺少的工具由初始化入口补齐。[初始化 Skill](skills/playablerelay-init/SKILL.md)
 
-初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools 与 Windows SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
+新工程包含九项 Unreal 开发 Skills、协作规则、编辑器与记忆 MCP、轻量本地私有 Git/LFS。吊桥案例自带离线网页原型，用来比较预警与通行时机。Agent 可按已保存的 Git 版本生成独立 Windows 试玩包。贪吃蛇支持三轴移动和 R 重开，通用种子提供点击方块的基础试玩。[开发工作流](docs/unreal-workflows.md) · [Agent 调用 API](docs/project-api.md)
+
+Agent 对 UE 工程的操作通过本工程的 UEEditor MCP stdio 通道发现 schema 并调用命名动作。命令行入口也通过这项服务执行。Agent 先查询当前工程支持的动作，再按返回的参数调用。Git、离线环境和 Memory 继续使用各自入口。
+
+也可以对 Agent 说“录下吊桥放平和角色过桥的过程，找出画面对应的日志”，或“导入这个 FBX，显示实际预览，并用这张 PNG 作为资产缩略图”。视频录制按需准备本机编码工具。资产操作使用工程中的 UE 5.9 编辑器模块。[视觉任务与调用示例](docs/visual-evidence.md)
+
+初始化会按需准备 uv、工具 Python、Git/LFS、Windows 原生 Gitea（SQLite 和内置 LFS）、微软 C++ Build Tools、Windows SDK 和 UE 编辑器编译所需的 .NET Framework SDK。Gitea 仅绑定本机。Git 和微软工具均使用静默安装参数；首次安装系统级组件时，Windows 可能显示管理员授权。安装后会用实际的 Win64 程序验证编译、链接和运行。[本机 Git 服务](docs/gitea.md)
 
 ## 自动搭建开发环境
 
@@ -31,11 +37,21 @@
 .\relay.cmd history -Project "..\MyFirstGame\RelaySeed.uproject"
 ```
 
-种子标记的引擎版本是 5.8。准备好对应引擎后，从下节的 `doctor` 继续。
+种子标记的引擎版本是 5.9。准备好对应引擎后，从下节的 `doctor` 继续。
 
 ## 可选的引擎联调
 
-已有 UE 5.8 时可以运行附带的 C++ 种子，默认关卡含方块、地面和玩家出生点。以下示例用于新目录；已通过 `-PrepareOnly` 建好工程时直接从 `doctor` 开始。
+### 用中文找到场景中的对象
+
+新工程在 `Design/` 里记录当前玩法、命名、资产和工具约定。构建编辑器目标后，对 Agent 说“帮我找一下机关方块”。Agent 执行下列查询，从已保存的关卡读回实例的完整路径、位置、网格和材质引用。打开同一地图，在 World Outliner 搜索返回的标签并按 `F`，即可聚焦对象。多个匹配项会同时列出。
+
+```powershell
+.\relay.cmd find-object -Project "..\MyFirstGame" -Map /Game/Maps/RelayStart -Name "机关方块"
+```
+
+### 构建与试玩
+
+已有 UE 5.9 时可以运行附带的 C++ 种子，默认关卡含方块、地面和玩家出生点。以下示例用于新目录；已通过 `-PrepareOnly` 建好工程时直接从 `doctor` 开始。
 
 ```powershell
 .\relay.cmd verify
@@ -47,7 +63,7 @@ $project = "..\MyFirstGame\RelaySeed.uproject"
 .\relay.cmd play -Project $project
 ```
 
-首次编译需要兼容的 MSVC 和 Windows SDK。若 `doctor` 报缺项，可运行 `.\relay.cmd install-toolchain -Project $project` 静默补齐缺少的组件。自定义引擎安装可传 `-EngineRoot "D:\Epic\UE_5.8"`。Git 和 Git LFS 用于首次存档，若 `create` 已写出工程，补齐它们后对同一路径运行 `attach` 续接。
+首次编译需要兼容的 MSVC 和 Windows SDK。若 `doctor` 报缺项，可运行 `.\relay.cmd install-toolchain -Project $project` 静默补齐缺少的组件。自定义引擎安装可传 `-EngineRoot "D:\Epic\UE_5.9"`。Git 和 Git LFS 用于首次存档，若 `create` 已写出工程，补齐它们后对同一路径运行 `attach` 续接。
 
 ## 接入自己的工程
 
@@ -58,6 +74,17 @@ $project = "D:\Games\MyDemo\MyDemo.uproject"
 ```
 
 `inspect` 列出工程描述、已有规则、插件、资产数量、版本库归属和补入计划。首次接入先保存基线，再安装工程专属的 `.playablerelay` 能力。已有的 `AGENTS.md`、关卡与插件配置沿用原样。上层 Git 仓库继续管理该工程。SVN、Perforce 工程按原工作流核对恢复点。
+
+## 换一个 Agent 继续工作
+
+对 Agent 说“把机关方块的进度交给下一个客户端”。新工程默认用本地 Memory MCP 保存决定、失败、证据和下一步。Lisp SOP 可通过任务标识接续，用户无需配置模型密钥。跨机器时可用工程原有的 Git 传递共享记忆。团队需要任务分派、上报和远端确认时，另行连接支持任务命令的 Memory Hub。[Lisp SOP](docs/lisp-sop.md) · [工程任务记忆](docs/task-memory.md)
+
+以下入口可读取早期工程保存在 `.playablerelay/memory/` 的 Markdown 交接。
+
+```powershell
+.\relay.cmd handoff -Project $project
+.\relay.cmd handoff -Project $project -Name "机关方块"
+```
 
 ## 存档与恢复
 
@@ -81,8 +108,9 @@ $revision = Read-Host "要恢复的提交号"
 ```powershell
 git lfs pull
 uv run --locked python tools/package.py
-.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.1.0.dev5.zip
-.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.1.0.dev5.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.8"
+.\tests\environment.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev11.zip
+.\tests\handoff.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev11.zip
+.\tests\acceptance.ps1 -Archive .\dist\PlayableRelay-0.2.0.dev11.zip -EngineRoot "C:\Program Files\Epic Games\UE_5.9"
 ```
 
-一次真实试玩可单独运行 `.\relay.cmd test -Project $project`。成功时输出本次 Automation JSON 报告和 PIE 截图路径。种子地图的生成脚本为 `tools/create_map.py`，可在单独的空白工程中通过 UE 的 `-ExecutePythonScript` 和 `-EnablePlugins=PythonScriptPlugin` 运行。发布包内的 `tools/verify_map.py` 可检查默认地图、方块引用和出生点。
+一次真实试玩可通过 `.\relay.cmd test -Project $project` 的 MCP 客户端入口运行。成功时输出本次 Automation JSON 报告和 PIE 截图路径；其他 UE 操作先发现工程 MCP 的可用动作，不直接运行编辑器脚本绕过缺失能力。

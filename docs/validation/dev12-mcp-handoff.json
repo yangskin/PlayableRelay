@@ -1,0 +1,64 @@
+{
+  "engine": "5.9.0-60738873+++UE5+Release-5.9",
+  "version": "0.2.0.dev12",
+  "archives": {
+    "PlayableRelay-0.2.0.dev12.zip": "945ab2353324a9bfd222059ac403e4b6f35512fea3d8ac2ea9f4586ce4d08c64",
+    "skills/playablerelay-init-0.2.0.dev12.zip": "b7de6940c4293c141ea5d0605f2c46f4b4b42c78b6a0d1f62bc908741ea368bd",
+    "operations/playablerelay-remote-deploy-0.2.0.dev12.zip": "19bc950368b008d6cc2c6fd749967641dc8499f33f7eced4234e98a7d4a38259"
+  },
+  "environment": "Local Windows and isolated saved drawbridge project",
+  "actions": [
+    "project.record_actor_properties",
+    "project.compare_actor_properties"
+  ],
+  "recordingClient": "Python MCP SDK",
+  "recordingStatus": "recorded",
+  "secondClient": "Node stdio JSON-RPC",
+  "protocol": "2025-11-25",
+  "task": "bridge-native-7094d2bb",
+  "comparisonStatus": "matched",
+  "observation": {
+    "selector": {
+      "map": "/Game/Maps/RelayStart",
+      "actor": "BP_Drawbridge_C_0",
+      "properties": [
+        "OpenB",
+        "TravelSeconds",
+        "WarningB"
+      ]
+    },
+    "actorClass": "BP_Drawbridge_C",
+    "properties": {
+      "OpenB": {
+        "type": "Float",
+        "value": 3
+      },
+      "TravelSeconds": {
+        "type": "Float",
+        "value": 0.6000000238418579
+      },
+      "WarningB": {
+        "type": "Float",
+        "value": 0.8999999761581421
+      }
+    }
+  },
+  "missingTask": {
+    "status": "failed",
+    "error": "actor_baseline_missing",
+    "recovery": "Record the original instance values under this task first."
+  },
+  "previousVersion": {
+    "task": "bridge-timing-70445239",
+    "status": "matched"
+  },
+  "mapSha256BeforeAndAfter": "6332776b49cb4ec6b81e015683a3ae712fde5a863ee6937fca8fd5e603cae55c",
+  "editor": {
+    "firstAttempt": "editor_start_pending",
+    "reconnectedToSameProcess": true,
+    "shutdownRequested": true,
+    "force": false,
+    "processExited": true
+  },
+  "scope": "The recorded values came from the saved game. Remote WorkBuddy native Skill discovery and handoff using its default model are still open."
+}

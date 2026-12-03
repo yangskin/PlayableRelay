@@ -2,11 +2,20 @@
 param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
-                 'test','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service')]
+                 'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
+                 'plan-project','provision-project','verify-project','sop-validate','sop-run','sop-status','task-memory','discover-editor-tools',
+                 'record-actor-properties','compare-actor-properties',
+                 'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime',
+                 'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail')]
     [string] $Action = 'doctor',
     [string] $Destination,
+    [string] $ProjectDirectory,
+    [ValidateSet('none','snake-3d','drawbridge')][string] $Example,
+    [string] $SddSpace,
+    [string] $SddReceipt,
+    [string] $ReportPath,
     [string] $Project,
-    [string] $EngineRoot = $env:UE_5_8_ROOT,
+    [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
     [string] $Map,
     [string] $ReportDir,
@@ -14,7 +23,13 @@ param(
     [string] $PathsFile,
     [string] $Message,
     [string] $Revision,
-    [ValidateSet('deploy-skill','offline-tools')]
+    [string] $ControlsFile,
+    [string] $SopFile,
+    [ValidateSet('memory_read','memory_write','memory_task_sync')][string] $MemoryTool,
+    [string] $ArgsFile,
+    [Nullable[int]] $DurationSeconds,
+    [Nullable[int]] $FrameRate,
+    [ValidateSet('deploy-skill','offline-tools','unreal-skills','asset-reimport')]
     [string[]] $Capability,
     [switch] $WholeProject,
     [switch] $PrepareOnly,
@@ -22,8 +37,10 @@ param(
     [switch] $Offline,
     [string] $InstallerDirectory,
     [switch] $WithLocalService,
+    [switch] $WithMediaTools,
     [ValidateSet('setup','status','stop','repository','backup','restore')][string] $ServiceAction = 'status',
     [string] $Name,
+    [string] $NoteFile,
     [ValidateRange(1,65535)][int] $Port,
     [string] $BackupDirectory,
     [switch] $EditorSaved,
@@ -31,6 +48,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 # A desktop agent can launch Windows PowerShell with a PowerShell 7 module path.
 # Put this process's bundled modules first before loading commands such as Get-FileHash.
 $nativeModules = [IO.Path]::Combine($PSHOME,'Modules')
@@ -124,7 +142,7 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
         if (!$gitTools.Ready) { $issues += 'Git for Windows / Git LFS' }
         try { Write-RelayDoctor @native } catch { $issues += $_.Exception.Message }
         if ($issues.Count) { throw ("Environment incomplete. Run setup -PlanOnly, then setup. " + ($issues -join ' | ')) }
-        Write-Output 'ENVIRONMENT_READY Git, LFS, MSVC and Windows SDK detected. Run probe to compile a native test.'
+        Write-Output 'ENVIRONMENT_READY Git, LFS, MSVC, Windows SDK and NETFXSDK detected. Run probe to compile a native test.'
         return
     }
     if ($Action -eq 'probe') { Invoke-RelayToolchainProbe -Engine $Engine; return }
@@ -152,29 +170,118 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 
 try {
     if ($Action -eq 'help') {
+        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-Example none|snake-3d|drawbridge] [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd package-playtest -Project FILE -Revision GIT_REV -Destination NEW.zip [-ControlsFile PROJECT_RELATIVE_MD] [-Map /Game/Maps/Level]'
+        Write-Output 'relay.cmd sop-validate -SopFile FILE.lisp | sop-run -Project FILE -Name TASK [-SopFile FILE.lisp] | sop-status -Project FILE -Name TASK'
+        Write-Output 'relay.cmd record-actor-properties -Project FILE -Name TASK -ArgsFile REQUEST.json | compare-actor-properties -Project FILE -Name TASK'
+        Write-Output 'relay.cmd task-memory -Project FILE -MemoryTool memory_read|memory_write|memory_task_sync -ArgsFile REQUEST.json'
+        Write-Output 'relay.cmd discover-editor-tools -Project FILE [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd prepare-media-tools [-Offline -InstallerDirectory DIR]'
+        Write-Output 'relay.cmd editor-mcp -Project FILE [-Name MCP_TOOL] [-ArgsFile REQUEST.json]'
+        Write-Output 'relay.cmd capture-gameplay -Project FILE [-DurationSeconds N] [-FrameRate N] [-ReportDir DIR]'
+        Write-Output 'relay.cmd capture-editor-viewport -Project FILE [-Map /Game/Maps/NAME] [-ReportDir DIR]'
+        Write-Output 'relay.cmd import-mesh | render-asset-preview | set-asset-thumbnail | export-asset-thumbnail -Project FILE -ArgsFile REQUEST.json [-ReportDir DIR]'
         Write-Output 'relay.cmd doctor | setup [-PlanOnly] | probe | install-toolchain [-PlanOnly]'
         Write-Output 'relay.cmd agent-setup [-PlanOnly] [-Offline] [-InstallerDirectory DIR]'
         Write-Output 'relay.cmd git-service -ServiceAction setup|status|stop|repository [-Name REPO] [-Port PORT]'
         Write-Output 'relay.cmd git-service -ServiceAction backup|restore -BackupDirectory DIR'
         Write-Output 'relay.cmd tool-python [-Offline] [-InstallerDirectory DIR] [-Destination DIR]'
-        Write-Output 'relay.cmd prepare-offline -InstallerDirectory DIR'
+        Write-Output 'relay.cmd prepare-offline -InstallerDirectory DIR [-WithMediaTools]'
         Write-Output 'relay.cmd verify | create -PrepareOnly -Destination DIR'
         Write-Output 'relay.cmd check | create -Destination DIR | build | play | test -Project FILE (requires UE)'
         Write-Output 'relay.cmd inspect | attach -Project FILE'
+        Write-Output 'relay.cmd find-object -Project FILE -Name NAME [-Map /Game/Maps/Level] [-ReportDir DIR]'
+        Write-Output 'relay.cmd handoff -Project FILE [-Name TASK [-NoteFile UTF8_MARKDOWN -Revision HASH_OR_none]]'
         Write-Output 'relay.cmd history | save | restore | plan-update | update | rollback -Project FILE'
+        Write-Output 'relay.cmd plan-mcp-runtime | update-mcp-runtime | rollback-mcp-runtime -Project FILE'
         Write-Output 'See README.md for arguments and the deployment Skill for the onboarding sequence.'
         exit 0
+    }
+    if ($Action -in 'plan-project','provision-project','verify-project') {
+        $workspaceArgs = @{ Action=$Action; ProjectDirectory=$ProjectDirectory; SddSpace=$SddSpace }
+        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example') {
+            if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
+        }
+        & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime') {
+        $descriptor = Resolve-RelayProject $Project
+        $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $packageRoot 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+        $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+        if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Run agent-setup to prepare tool Python, then retry.' }
+        $operation = $Action.Split('-')[0]
+        & $python -I (Join-Path $packageRoot 'tools/mcp_runtime_upgrade.py') --project $descriptor --package $packageRoot --action $operation
+        exit $LASTEXITCODE
+    }
+    if ($Action -in 'build','play','test','find-object','package-playtest','discover-editor-tools') {
+        $descriptor = Resolve-RelayProject $Project
+        $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $packageRoot 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+        $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+        if (!(Test-Path -LiteralPath $python -PathType Leaf)) {
+            [Console]::WriteLine('{"status":"failed","errorCode":"tool_python_missing","recovery":"Run agent-setup and configure project MCP, then retry."}')
+            exit 2
+        }
+        $allowed = @{
+            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir');
+            'find-object'=@('EngineRoot','Name','Map','ReportDir');
+            'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
+            'discover-editor-tools'=@('EngineRoot','ReportPath')
+        }
+        $request = @{}
+        foreach ($key in $allowed[$Action]) { if ($PSBoundParameters.ContainsKey($key) -and $PSBoundParameters[$key]) { $request[$key]=[string]$PSBoundParameters[$key] } }
+        $requestFile = Join-Path ([IO.Path]::GetTempPath()) ('relay-mcp-' + [guid]::NewGuid().ToString('N') + '.json')
+        try {
+            [IO.File]::WriteAllText($requestFile, ($request | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+            & $python -I (Join-Path $packageRoot 'tools/ue_mcp_client.py') --project $descriptor --workflow $Action --args-file $requestFile
+            $code=$LASTEXITCODE
+        } finally { Remove-Item -LiteralPath $requestFile -Force -ErrorAction SilentlyContinue }
+        exit $code
+    }
+    if ($Action -in 'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail') {
+        . (Join-Path $PSScriptRoot 'visuals.ps1')
+        Invoke-RelayVisualAction
+        exit $LASTEXITCODE
     }
     if ($PrepareOnly -and $Action -ne 'create') { throw '-PrepareOnly applies to create. Use verify to check the package without an engine.' }
     if ($PlanOnly -and $Action -notin 'setup','install-toolchain','agent-setup','git-service') { throw '-PlanOnly applies only to environment provisioning.' }
     if ($InstallerDirectory -and $Action -notin 'setup','install-toolchain','tool-python','prepare-offline','agent-setup','git-service') { throw 'Installer directory applies only to environment provisioning.' }
     if ($Offline -and $Action -notin 'setup','install-toolchain','tool-python','agent-setup','git-service') { throw '-Offline applies only to environment provisioning.' }
     if ($WithLocalService -and $Action -ne 'setup') { throw '-WithLocalService applies to setup.' }
+    if ($NoteFile -and $Action -ne 'handoff') { throw '-NoteFile applies only to handoff.' }
     . (Join-Path $PSScriptRoot 'package.ps1')
     . (Join-Path $PSScriptRoot 'history.ps1')
     . (Join-Path $PSScriptRoot 'engine.ps1')
     . (Join-Path $PSScriptRoot 'git-tools.ps1')
     . (Join-Path $PSScriptRoot 'gitea.ps1')
+    if ($Action -in 'sop-validate','sop-run','sop-status','task-memory','record-actor-properties','compare-actor-properties') {
+        $version = (Read-RelayJson (Join-Path $packageRoot 'offline/tool-python.lock.json')).standalone_archive.version
+        $toolPython = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
+        if (![IO.File]::Exists($toolPython)) {
+            [Console]::WriteLine('{"status":"failed","errorCode":"tool_python_missing","nextAction":"agent-setup","recovery":"Run agent-setup, then retry the same operation."}')
+            exit 2
+        }
+        if ($Action -in 'record-actor-properties','compare-actor-properties') {
+            if (!$Name -or !$Project) {
+                [Console]::WriteLine('{"status":"failed","errorCode":"actor_handoff_inputs_missing","recovery":"Supply -Project and -Name for the actor handoff."}')
+                exit 2
+            }
+            $mode = if ($Action -eq 'record-actor-properties') { 'record' } else { 'compare' }
+            $arguments = @($mode,'--project',(Resolve-RelayProject $Project),'--task',$Name)
+            if ($ArgsFile) { $arguments += @('--request',$ArgsFile) }
+            & $toolPython -I (Join-Path $packageRoot 'tools/ue_actor_handoff.py') @arguments
+        } elseif ($Action -eq 'task-memory') {
+            $descriptor = Resolve-RelayProject $Project
+            if (!$MemoryTool -or !$ArgsFile) { throw 'Supply -MemoryTool and -ArgsFile for task-memory.' }
+            & $toolPython -I (Join-Path $packageRoot 'tools/task_memory.py') --project $descriptor --tool $MemoryTool --args-file $ArgsFile
+        } else {
+            $arguments = @($Action.Substring(4))
+            if ($Action -ne 'sop-validate') { $arguments += @('--project',(Resolve-RelayProject $Project),'--task',$Name) }
+            if ($SopFile) { $arguments += @('--file',$SopFile) }
+            & $toolPython -I (Join-Path $packageRoot 'tools/run_sop.py') @arguments
+        }
+        exit $LASTEXITCODE
+    }
     if ($Action -in 'agent-setup','git-service') {
         $null = Test-RelayPackage -PackageRoot $packageRoot
         $options = @{ Offline=$Offline; PlanOnly=$PlanOnly }
@@ -212,7 +319,7 @@ try {
         $null = Test-RelayPackage -PackageRoot $packageRoot
     }
     if ($Action -in $environmentActions) {
-        # A standalone bootstrap uses the shipped profile, even if UE_5_8_ROOT is set.
+        # A standalone bootstrap uses the shipped profile, even if UE_5_9_ROOT is set.
         $engine = $null
         if ($PSBoundParameters.ContainsKey('EngineRoot')) {
             $engine = Get-RelayEngine @engineArgs
@@ -224,10 +331,16 @@ try {
         exit 0
     }
     switch ($Action) {
+        'handoff' {
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            . (Join-Path $PSScriptRoot 'handoff.ps1')
+            Invoke-RelayHandoff -ProjectRoot $root -Name $Name -NoteFile $NoteFile -Revision $Revision
+            break
+        }
         'verify' { Write-Output 'VERIFIED package files and seed'; break }
         'prepare-offline' {
             if (!$InstallerDirectory) { throw 'Pass -InstallerDirectory with the directory to hold the offline files.' }
-            & (Join-Path $packageRoot 'offline/prepare-installers.ps1') -InstallerDirectory $InstallerDirectory
+            & (Join-Path $packageRoot 'offline/prepare-installers.ps1') -InstallerDirectory $InstallerDirectory -WithMediaTools:$WithMediaTools
             break
         }
         'tool-python' {
@@ -315,13 +428,7 @@ try {
             break
         }
         default {
-            $engine = Get-RelayEngine @engineArgs
-            $argsUE = @{ Engine = $engine; Project = $descriptor }
-            switch ($Action) {
-                'build' { if ($Target) { $argsUE.Target = $Target }; Invoke-RelayBuild @argsUE }
-                'play' { if ($Map) { $argsUE.Map = $Map }; Invoke-RelayPlay @argsUE }
-                'test' { if ($ReportDir) { $argsUE.ReportDir = $ReportDir }; Invoke-RelayAutomation @argsUE }
-            }
+            throw "Unsupported action: $Action"
         }
     }
 } catch {
