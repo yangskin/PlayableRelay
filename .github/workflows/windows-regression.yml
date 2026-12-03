@@ -151,6 +151,11 @@ jobs:
           .\tests\remove_environment.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .\tests\managed_build_tools.ps1
+      - name: Acquire a pinned private GitHub release from Windows PowerShell
+        if: github.repository == 'yangskin/PlayableRelay'
+        env:
+          PLAYABLERELAY_GITHUB_TOKEN: ${{ github.token }}
+        run: .\tests\bootstrap_github.ps1
       - name: Verify creator brief decisions
         run: python tests/creator_brief.py
       - name: Check project-bound workflow contracts

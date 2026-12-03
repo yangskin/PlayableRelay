@@ -36,9 +36,9 @@ try {
                 $api='https://api.github.com/repos/yangskin/PlayableRelay/releases'
                 $headers=@{Authorization=('Bearer '+$env:PLAYABLERELAY_GITHUB_TOKEN);Accept='application/vnd.github+json'}
                 $tag=Invoke-RestMethod -UseBasicParsing -UserAgent 'PlayableRelay-bootstrap' -Uri ($api+'/tags/v'+$release.version) -Headers $headers -MaximumRedirection 0
-                $matches=@($tag.assets | Where-Object { $_.name -ceq $release.archive })
-                if ($matches.Count -ne 1 -or [string]$matches[0].id -notmatch '^[0-9]+$') { throw 'Pinned release asset is unavailable.' }
-                $privateAsset=$api+'/assets/'+$matches[0].id
+                $releaseAssets=@($tag.assets | Where-Object { $_.name -ceq $release.archive })
+                if ($releaseAssets.Count -ne 1 -or [string]$releaseAssets[0].id -notmatch '^[0-9]+$') { throw 'Pinned release asset is unavailable.' }
+                $privateAsset=$api+'/assets/'+$releaseAssets[0].id+'?download='+[guid]::NewGuid().ToString('N')
                 $parsed=[uri]$privateAsset
             }
             for ($redirect = 0; $redirect -lt 6; $redirect++) {
@@ -66,7 +66,10 @@ try {
                 } finally { $response.Dispose() }
             }
             if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Too many redirects.' }
-        } catch { throw 'Download failed. The private release may require access; provide an authorized HTTPS mirror or local archive.' }
+        } catch {
+            if ($_.Exception.Response) { $httpStatus=[int]$_.Exception.Response.StatusCode }
+            throw 'Download failed. Check access to the pinned release or provide an authorized HTTPS mirror or local archive.'
+        }
     }
     $code = 'HASH_MISMATCH'
     $stream = [IO.File]::OpenRead($zip)
@@ -107,7 +110,9 @@ try {
     } else { [IO.Directory]::Move($source, $dest) }
     [ordered]@{status=$status; version=$release.version; sha256=$actual; skillPath=(Join-Path $dest 'SKILL.md')} | ConvertTo-Json -Compress
 } catch {
-    [ordered]@{status='error'; code=$code; message=$_.Exception.Message} | ConvertTo-Json -Compress
+    $failure=[ordered]@{status='error';code=$code;message=$_.Exception.Message}
+    if ($httpStatus) { $failure.httpStatus=$httpStatus }
+    $failure | ConvertTo-Json -Compress
     exit 1
 } finally {
     if ($stage -and [IO.Directory]::Exists($stage)) {
