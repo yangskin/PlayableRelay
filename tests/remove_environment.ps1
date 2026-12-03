@@ -89,3 +89,4 @@ try {
     $env:LOCALAPPDATA = $oldLocal
     if ([IO.Directory]::Exists($test) -and [IO.Path]::GetDirectoryName($test).TrimEnd('\') -eq [IO.Path]::GetTempPath().TrimEnd('\')) { Remove-Item -LiteralPath $test -Force -Recurse }
 }
+exit 0

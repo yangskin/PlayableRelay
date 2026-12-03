@@ -39,3 +39,4 @@ try {
     $env:PATH = $oldPath
     if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force }
 }
+exit 0

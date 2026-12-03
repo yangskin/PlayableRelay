@@ -41,3 +41,4 @@ try {
     if ((Invoke-RelayBuildToolsRemoval 'remove-build-tools' $plan.planSha256 $true).reason -ne 'instance_absent' -or $script:calls -ne 1) { throw 'Retry invoked installer.' }
     Write-Output 'DEDICATED_BUILD_TOOLS_FIXTURE_OK'
 } finally { [IO.File]::Delete($receipt); [IO.Directory]::Delete($fixture,$false) }
+exit 0

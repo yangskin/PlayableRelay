@@ -456,9 +456,9 @@ try {
         'restore' {
             $paths = @(Get-RelaySelectedFiles)
             if (!$Revision -or ((!$paths.Count) -eq (!$WholeProject))) { throw 'Restore needs -Revision and exactly one of -Files/-PathsFile or -WholeProject.' }
-            $scope = @{}
-            if ($WholeProject) { $scope.WholeProject = $true } else { $scope.Files = $paths }
-            Restore-RelayHistory -Project $descriptor -Revision $Revision -EditorSaved:$EditorSaved @scope
+            $restoreScope = @{}
+            if ($WholeProject) { $restoreScope.WholeProject = $true } else { $restoreScope.Files = $paths }
+            Restore-RelayHistory -Project $descriptor -Revision $Revision -EditorSaved:$EditorSaved @restoreScope
             break
         }
         default {

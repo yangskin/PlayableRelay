@@ -82,3 +82,4 @@ try {
     [IO.File]::WriteAllBytes($brief,$original)
     Write-Output "CREATOR_BRIEF_EVIDENCE=$temporary"
 }
+exit 0
