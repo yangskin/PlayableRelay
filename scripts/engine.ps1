@@ -201,8 +201,6 @@ function Write-RelayDoctor {
     else { Write-Output "TOOLCHAIN_READY profile=$($state.Profile.Profile) scope=Windows-native-development" }
 }
 
-. (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
-
 function Test-RelayElevated {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     try {
@@ -213,6 +211,7 @@ function Test-RelayElevated {
 
 function Install-RelayToolchain {
     param($Engine, [string] $Project, [switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory)
+    . (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
     $state = Get-RelayToolchain $Engine
     if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) { Write-Output 'TOOLCHAIN_REUSED'; return }
     $instances = @($state.Instances | Sort-Object { [version]$_.installationVersion } -Descending)

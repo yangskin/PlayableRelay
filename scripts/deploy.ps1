@@ -280,6 +280,7 @@ try {
     . (Join-Path $PSScriptRoot 'git-tools.ps1')
     . (Join-Path $PSScriptRoot 'gitea.ps1')
     if ($Action -in 'plan-remove-build-tools','remove-build-tools') {
+        . (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
         try { $result=Invoke-RelayBuildToolsRemoval $Action $PlanSha256 $AcceptSharedImpact.IsPresent }
         catch { $result=[ordered]@{status='failed';problem=@{code='build_tools_installer_error';detail=$_.Exception.Message;recovery='Inspect Microsoft Installer and replan after the active operation ends.'}} }
         if ($ReportPath) { Write-RelayJson ([IO.Path]::GetFullPath($ReportPath)) $result }
