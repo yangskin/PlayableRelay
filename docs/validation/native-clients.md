@@ -19,6 +19,10 @@ The test supplied schema-1 requests for `plan-project`, `provision-project` and 
 | Provision | `ready`, all nine checks passed | `579650eaa88e4726b1d907f1b446d5ad` |
 | Verify | `ready`, all nine checks passed | `c6ecabd3289c46369288890b3756a072` |
 
+On the remote Windows QA host, the operator ran the entry point from the enabled WorkBuddy 1.0.1 installation against a fresh project. The plan returned `planned`. Provision and independent verification each returned `ready` with nine passed checks. Each UE 5.9 `PlayableRelay.Seed.Play` report counted one success and zero failures. The provision report ID was `c5dc7dccd8ce4a29b6dec699183523a1` and the verify report ID was `72a366d093404f81832d09b9c62fb0f5`. The default model's quota still blocked conversational acceptance.
+
+The archived remote deployment receipt has SHA-256 `3b711ca3553aaba7af806430a3f6b65d24cbc2819b9019d6790e347a2b57d175`. The independent verification receipt has SHA-256 `81ca07f5f9423efd4b0f8a863c5994442e927c9b2281a90dacfb7d6018293094`.
+
 The first 1.0.0 candidate hit a Windows PowerShell path-length limit in its unpacking directory. The same long-profile test passed after the staging path was shortened. A subsequent full provision returned `ready`, then verification returned `DESTINATION_CONFLICT`. A bytewise comparison found one extra Python bytecode file and no missing or altered original files. Client 1.0.1 uses a separate temporary verified runtime per action. The two receipts above followed this fix on the same Windows project.
 
 The archive regression builds all four outputs a second time and compares bytes. It validates the runtime pin, native formats, execution with a restricted PATH, chat handoff, repeated planning, rejected requests and a tampered archive. The standalone bootstrap regression passed all eight checks after the shorter staging path was introduced.
