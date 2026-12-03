@@ -11,6 +11,7 @@
 - 调整种子内容时更新 `seed-files.txt`。地图由 Git LFS 管理，打包前取回本体。保持用户工程的规则、资产、插件和版本控制归属；在临时目录构造验收样例。
 - 使用 `uv run --locked python tools/package.py` 构建发布包。环境改动用待发布 ZIP 运行 `tests/environment.ps1`，独立验证本地存档与 C++ 探针。部署或版本管理改动运行 `tests/history.ps1` 与包回归。引擎联调使用 `tests/acceptance.ps1`。以实际运行的报告、提交和截图记录结果。
 - 新人安装、编辑器编译、实际进入 PIE、材质画面各有独立证据。发布版本以包中清单为准。用户机器、私有工程路径和专用服务配置留在本地。
+- Agent 负责自动化功能验收，交付可玩版本、启动入口与按键。试玩由玩家亲自操作，玩家主动提供的反馈按原意关联到对应版本。
 - 首次装机的交付物是 `dist/skills/playablerelay-init-<版本>.zip`。测试已解压的独立 Skill 时，将工作目录放到仓库之外，覆盖无系统 uv/Python 的启动、缺项静默安装、Gitea 本机私有仓库的 Git/LFS 推送与重新克隆。系统级组件沿用 Windows 标准授权。
 - 远端验收使用 [运维 Skill](skills/playablerelay-remote-deploy/SKILL.md) 和[部署 SOP](skills/playablerelay-remote-deploy/references/deployment-sop.md)。每个真实远端故障记录到 [实测台账](skills/playablerelay-remote-deploy/references/remote-incidents.md)，保留首次失败和复验结果。`uv run --locked python tools/package_remote_skill.py` 将对应的初始化 ZIP、SOP 和验收脚本一起交付。
 - 第二阶段的工程约定放在 `seed/Design/`。查询已保存的关卡对象从 `relay.cmd find-object` 进入。改动对象命名或查询时，用 `tests/object_lookup.ps1 -Archive <待发布 ZIP>` 在独立 UE 工程检查中文别名、多候选、找不到对象、按实例路径复查和工程文件状态。

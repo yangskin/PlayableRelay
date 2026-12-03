@@ -19,6 +19,7 @@ param(
     [string] $Target,
     [string] $Map,
     [string] $ReportDir,
+    [string] $TestName,
     [string[]] $Files,
     [string] $PathsFile,
     [string] $Message,
@@ -44,7 +45,7 @@ param(
     [ValidateRange(1,65535)][int] $Port,
     [string] $BackupDirectory,
     [switch] $EditorSaved,
-    [switch] $Playtested
+    [Alias('Playtested')][switch] $PlayerTested
 )
 
 $ErrorActionPreference = 'Stop'
@@ -223,7 +224,7 @@ try {
             exit 2
         }
         $allowed = @{
-            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir');
+            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
             'find-object'=@('EngineRoot','Name','Map','ReportDir');
             'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
             'discover-editor-tools'=@('EngineRoot','ReportPath')
@@ -416,7 +417,7 @@ try {
         'save' {
             $paths = @(Get-RelaySelectedFiles)
             if (!$paths.Count -or !$Message) { throw 'Save needs -Message and -Files (or -PathsFile).' }
-            Save-RelayHistory -Project $descriptor -Files $paths -Message $Message -EditorSaved:$EditorSaved -Playtested:$Playtested
+            Save-RelayHistory -Project $descriptor -Files $paths -Message $Message -EditorSaved:$EditorSaved -PlayerTested:$PlayerTested
             break
         }
         'restore' {

@@ -465,25 +465,30 @@ function Invoke-RelayObjectLookup {
 }
 
 function Invoke-RelayAutomation {
-    param($Engine, [string] $Project, [string] $ReportDir)
+    param($Engine, [string] $Project, [string] $ReportDir, [string] $TestName)
+    $named = $PSBoundParameters.ContainsKey('TestName')
+    if ($named -and ($TestName.Length -gt 200 -or $TestName -cnotmatch '\A[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+\z')) {
+        throw 'TestName must be one fully qualified dotted automation identifier.'
+    }
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
     if (!$ReportDir) { $ReportDir = Join-Path $descriptor.DirectoryName 'Saved/PlayableRelay/Reports' }
     $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportDir)
     $run = [IO.Directory]::CreateDirectory((Join-Path $destination ([guid]::NewGuid().ToString('N')))).FullName
     $screenshot = Join-Path $run 'PIE.png'
     $log = Join-Path $run 'automation.log'
-    $testName = 'PlayableRelay.Seed.Play'
+    if (!$named) { $TestName = 'PlayableRelay.Seed.Play' }
     $registration = Join-Path $descriptor.DirectoryName '.playablerelay/project.json'
-    if ([IO.File]::Exists($registration)) {
+    if (!$named -and [IO.File]::Exists($registration)) {
         $projectConfig = Get-Content -LiteralPath $registration -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
         switch ($projectConfig.example) {
             'snake-3d' { $testName = 'PlayableRelay.Snake3D.Play' }
             'drawbridge' { $testName = 'PlayableRelay.Drawbridge.Play' }
         }
     }
+    $selector = if ($named) { '^' + $TestName + '$' } else { $TestName }
     $arguments = @('"' + $descriptor.FullName + '"')
     $arguments += @('-RenderOffscreen', '-nowrite', '-unattended', '-nosplash', '-nosound', '-NoLiveCoding',
-        ('-ExecCmds="Automation RunTests ' + $testName + '"'), '-TestExit="Automation Test Queue Empty"',
+        ('-ExecCmds="Automation RunTests ' + $selector + '"'), '-TestExit="Automation Test Queue Empty"',
         ('-ReportExportPath="' + $run + '"'), ('-abslog="' + $log + '"'), ('-RelayScreenshot="' + $screenshot + '"'))
     Write-Output "TESTING $testName log=$log"
     $process = Start-Process -FilePath $Engine.CmdEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -495,9 +500,15 @@ function Invoke-RelayAutomation {
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "UE Automation exited $($process.ExitCode). Inspect $log" }
     $summary = Get-Content -LiteralPath $report -Encoding UTF8 -Raw | ConvertFrom-Json
     $tests = @($summary.tests | Where-Object fullTestPath -eq $testName)
-    if ($tests.Count -ne 1 -or $tests[0].state -ne 'Success' -or $summary.failed -ne 0 -or
-        !(Test-Path -LiteralPath $screenshot -PathType Leaf) -or (Get-Item -LiteralPath $screenshot).Length -lt 8) {
-        throw "Expected a successful $testName and a rendered screenshot. Inspect $report"
+    if ($tests.Count -ne 1 -or ($named -and $summary.tests.Count -ne 1) -or $tests[0].state -ne 'Success' -or $summary.failed -ne 0) {
+        throw "Expected exactly one successful $TestName. Inspect $report"
     }
+    $hasImage = (Test-Path -LiteralPath $screenshot -PathType Leaf) -and (Get-Item -LiteralPath $screenshot).Length -ge 8
+    if ($named) {
+        [ordered]@{status='passed';test=$TestName;durationSeconds=$tests[0].duration;report=$report;
+            screenshot=$(if ($hasImage) { $screenshot } else { $null })} | ConvertTo-Json -Compress
+        return
+    }
+    if (!$hasImage) { throw "Expected a rendered screenshot. Inspect $report" }
     Write-Output "PLAY_VERIFIED report=$report screenshot=$screenshot"
 }

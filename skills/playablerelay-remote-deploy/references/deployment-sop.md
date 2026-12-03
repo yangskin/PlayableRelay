@@ -51,7 +51,7 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 
 ## 用户指定远端 WorkBuddy 桌面时
 
-吊桥的导出证据应包含 `PlayableRelay.Drawbridge.Play` 的三条引擎 Info，分别覆盖角色走过不可见桥面、走过可见桥面、A/B 时机与重试。完整部署同时需要同一工程的 provision 和 verify 报告均为 `ready`。若用户要求部署后再试玩，保留额外那次 `project.test` 的独立报告和引擎截图。
+吊桥的导出证据应包含 `PlayableRelay.Drawbridge.Play` 的三条引擎 Info，分别覆盖角色走过不可见桥面、走过可见桥面、A/B 时机与重试。完整部署同时需要同一工程的 provision 和 verify 报告均为 `ready`。若用户要求部署后复验，保留额外那次 `project.test` 的独立报告和引擎截图。若用户要试玩，将游戏入口和按键交给玩家，由玩家操作。
 
 在已授权的远端控制会话核对目标设备与 WorkBuddy 窗口。通过远端 Computer Use 打开一个新的本地任务，选择空工程目录，沿用 UI 显示的默认模型。将独立初始化 Skill 放在该客户端可访问的位置，在对话中引用它并给出项目、SDD 和玩法要求。记录 Skill 读取或调用、脚本退出码、工程提交、UE 测试名与结果。设备侧的空目录、模型回复或进程启动只能说明相应步骤。若工具仍在执行，观察同一任务并读取其新报告。
 
@@ -103,3 +103,11 @@ $install = Join-Path $skillDirectory 'scripts/Install-RelayWorkBuddyProjectSkill
 生成原生 Memory 写入请求时，使用 `operation=record`、`record_kind=validation_result`、`scope=project_shared`、同一 `task_id` 和 `distill=false`。把运行 ID、完整用例名、三项断言与证据摘要放在 `content_markdown`，可省略可选的 `tags` 字段。收到标签错误时保留该回执，用上述字段重试。第二客户端用 `memory_read` 的 `search_records` 按任务定位记录，随后用 `get` 读取正文；比较记录 ID、成功与失败数及独立 UE 报告的断言。
 
 `installed` 或 `reused` 只证明本地文件已就位；输出的 `clientDiscovery=not-verified` 和 `playtest=not-verified` 表明不能据此声称 WorkBuddy 已发现 Skill 或游戏已完成。已有工程工作区也可安装，安装过程保留现有工程和用户文件；创建新游戏时仍按 `plan-project` 确认适合的新工程目录。打开目标工作区后，通过该客户端实际发现和调用 Skill，再以项目 API 和真实测试证据分别验收。尚无该客户端或远端证据时明确报告缺口。
+
+## 用新人对话测试自带模板
+
+1. 记录清理对象、归属、字节数和删除结果。保留共享服务、独有证据和活动工程。新建空工作区时，另记已安装并复用的工具，供读者判断本轮是否覆盖首次装机。
+2. 在远端 WorkBuddy 默认模型输入玩家真正会说的话。保存首条原话和实际追问。运维侧的脚本、路径、工具名和诊断保存在验收记录里。
+3. 初始化返回 `ready` 后，查实际地图与玩家。用户要求自带第三人称跑酷时，目标为 Third Person 的 Platforming 变体。检查工程 MCP 能否找到对应模板动作，保存第一次结果。若需升级运行时，另记候选清单 SHA-256、调用方和重试结果。
+4. 通过工程 UEEditor MCP 在该地图进入 PIE。保存地图、玩家 Pawn、游戏输入、画面和同轮日志。幸存者用例分别检查移动与跳跃、怪物追击与自动攻击、经验拾取与升级选择、一分钟胜利及失败后的重开。每项写实际观测结果；种子工程的成功报告归在部署检查。
+5. 完成开发验收后交付游戏所在位置、版本、启动方法和操作。由玩家亲自开始一局。交付时保留可进入的关卡或开始界面。若玩家之后主动反馈手感、难度或喜好，将其原话连同版本记入工程。

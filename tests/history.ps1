@@ -43,6 +43,7 @@ function Test-Recovery {
     [IO.File]::WriteAllText((Join-Path $dir 'Saved/local.log'),'editor cache')
     Initialize-RelayHistory $dir -EditorSaved
     $base = Git-Line $dir @('rev-parse','HEAD')
+    if (!(Git-Line $dir @('log','-1','--format=%s')).EndsWith(' [saved]')) { throw 'Ordinary save must keep the saved marker.' }
     Assert-Equal (Git-Line $dir @('branch','--show-current')) main 'personal main branch'
     Assert-Equal (Git-Line $dir @('ls-files','Saved/local.log')) '' 'ignored cache'
     if ((Git-Line $dir @('show','HEAD:Cube Color.uasset')) -notmatch 'oid sha256:') { throw 'Git did not store LFS pointer' }
@@ -52,7 +53,9 @@ function Test-Recovery {
     Write-Sample $material 4
     $position = (Get-FileHash -LiteralPath $map).Hash
     $color2 = (Get-FileHash -LiteralPath $material).Hash
-    Save-RelayHistory $dir -Files 'Room.umap','Cube Color.uasset' -Message 'Move cube and change color' -Playtested -EditorSaved
+    if ('Playtested' -notin (Get-Command Save-RelayHistory).Parameters['PlayerTested'].Aliases) { throw 'Legacy playtest switch missing.' }
+    Save-RelayHistory $dir -Files 'Room.umap','Cube Color.uasset' -Message 'Move cube and change color' -PlayerTested -EditorSaved
+    Assert-Equal (Git-Line $dir @('log','-1','--format=%s')) 'Move cube and change color [playtested]' 'player-confirmed revision'
     $edited = Git-Line $dir @('rev-parse','HEAD')
     [IO.File]::WriteAllText((Join-Path $dir 'Game.cpp'),'work in progress')
     Restore-RelayHistory $dir -Revision $base -Files 'Cube Color.uasset' -EditorSaved

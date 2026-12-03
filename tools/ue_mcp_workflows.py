@@ -56,11 +56,12 @@ def powershell_runtime(project):
 
 
 WORKFLOWS = {
+    'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
     'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode')),
     'play': ('Launch this project in its playable mode.', ('EngineRoot','Map')),
-    'test': ('Run this project’s automation and return the PIE evidence.', ('EngineRoot','ReportDir')),
+    'test': ('Run the preset PIE check, or one fully qualified automation test by TestName, and return the engine report.', ('EngineRoot','ReportDir','TestName')),
     'find-object': ('Find named instances in the saved map, including ambiguous matches.', ('EngineRoot','Name','Map','ReportDir')),
     'package-playtest': ('Build a Windows playtest from the specified project revision.',
                          ('EngineRoot','Revision','Destination','ControlsFile','Map')),
@@ -217,6 +218,10 @@ def run_workflow(project, action, params):
         rel = script.relative_to(root).as_posix()
         if manifest.get('files', {}).get(rel) != sha256(extended_path(script).read_bytes()).hexdigest():
             raise ValueError('Workflow script differs from the installed release manifest.')
+        if action == 'install-platforming-template-assets':
+            for name in ('tools/ue_platforming_template.py', 'scripts/engine.ps1'):
+                if sha256(extended_path(root / name).read_bytes()).hexdigest() != manifest['files'].get(name):
+                    raise ValueError('Template workflow differs from the installed manifest: ' + name)
         if asset:
             skill_dir = 'skills/unreal-asset-reimport/scripts/'
             files = ['scripts/engine.ps1', 'tools/ue_asset_process.py', 'tools/ue_asset_contract.py']
@@ -243,7 +248,9 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
-        if (asset or action in ('open-editor', 'generate-cpp-database')) and proc.stdout.strip():
+        wants_receipt = (asset or action in ('open-editor', 'generate-cpp-database', 'install-platforming-template-assets')
+                         or (action == 'test' and 'TestName' in params))
+        if wants_receipt and proc.stdout.strip():
             try:
                 receipt = json.loads(proc.stdout.strip().splitlines()[-1])
             except json.JSONDecodeError:
@@ -295,6 +302,9 @@ def register(server, project):
             schema['required'] = ['Name']
         if action == 'generate-cpp-database':
             schema['required'] = ['SourceFile']
+        if action == 'test':
+            schema['properties']['TestName'].update(pattern=r'^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$',
+                maxLength=200, description='Exact dotted automation identifier, for example PlayableRelay.Seed.Win.')
         if action == 'package-playtest':
             schema['required'] = ['Revision','Destination']
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),

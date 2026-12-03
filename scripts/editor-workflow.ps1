@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database','asset-workflow')][string]$Action,
+    [Parameter(Mandatory=$true)][ValidateSet('build','play','test','find-object','package-playtest','discover-editor-tools','open-editor','generate-cpp-database','asset-workflow','install-platforming-template-assets')][string]$Action,
     [Parameter(Mandatory=$true)][string]$Project,
     [Parameter(Mandatory=$true)][string]$RequestPath
 )
@@ -21,7 +21,7 @@ function Get-OpeningProjectEditor([string] $ProjectFile) {
 try {
     $request = Get-Content -LiteralPath $RequestPath -Encoding UTF8 -Raw | ConvertFrom-Json
     if (!$request -or $request -isnot [pscustomobject]) { throw 'Expected a JSON object.' }
-    if ($Action -in 'asset-workflow','open-editor') {
+    if ($Action -in 'asset-workflow','open-editor','install-platforming-template-assets') {
         $bound = (Get-Item -LiteralPath $Project -ErrorAction Stop).FullName.ToUpperInvariant()
         $hasher = [Security.Cryptography.SHA256]::Create()
         try { $key = [BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($bound))).Replace('-','') }
@@ -59,9 +59,10 @@ try {
     $allowed = @{
         'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map');
         'generate-cpp-database'=@('EngineRoot','Target','SourceFile');
-        'test'=@('EngineRoot','ReportDir'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
+        'test'=@('EngineRoot','ReportDir','TestName'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
         'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
         'discover-editor-tools'=@('EngineRoot','ReportPath'); 'open-editor'=@('EngineRoot','Mode')
+        'install-platforming-template-assets'=@('EngineRoot')
     }
     $params = @{}
     foreach ($property in $request.PSObject.Properties) {
@@ -76,6 +77,11 @@ try {
     $engine=Get-RelayEngine @engineArgs
     $argsUE=@{Engine=$engine;Project=$descriptor}
     switch ($Action) {
+        'install-platforming-template-assets' {
+            $python = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
+            & $python -I (Join-Path $packageRoot 'tools/ue_platforming_template.py') --project $descriptor --engine $engine.Root
+            exit $LASTEXITCODE
+        }
         'open-editor' {
             # The local bridge listens on one port. Serialize launches until a listener can identify its owner.
             $openLock = [Threading.Mutex]::new($false,'Local\PlayableRelay-UEEditorMCP-55558-open')
@@ -160,7 +166,11 @@ try {
         'build' { if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
         'generate-cpp-database' { New-RelayCppDatabase @argsUE -SourceFile $params.SourceFile -Target $params.Target }
         'play' { if ($params.Map) { $argsUE.Map=$params.Map }; Invoke-RelayPlay @argsUE }
-        'test' { if ($params.ReportDir) { $argsUE.ReportDir=$params.ReportDir }; Invoke-RelayAutomation @argsUE }
+        'test' {
+            if ($params.ReportDir) { $argsUE.ReportDir=$params.ReportDir }
+            if ($params.ContainsKey('TestName')) { $argsUE.TestName=$params.TestName }
+            Invoke-RelayAutomation @argsUE
+        }
         'find-object' { Invoke-RelayObjectLookup @argsUE -Name $params.Name -Map $params.Map -ReportDir $params.ReportDir }
         'discover-editor-tools' {
             $report = $params.ReportPath
@@ -182,6 +192,16 @@ try {
     }
     exit 0
 } catch {
+    if ($Action -eq 'test' -and $request.PSObject.Properties['TestName']) {
+        [ordered]@{status='failed';error='named_test_failed';message=$_.Exception.Message;
+            recovery='Inspect the run log and report, verify the exact TestName in the built project, and retry.'} | ConvertTo-Json -Compress
+        exit 1
+    }
+    if ($Action -eq 'install-platforming-template-assets') {
+        [ordered]@{status='failed';error='template_host_unavailable';message=$_.Exception.Message;
+            recovery='Check the bound project and UE 5.9 installation. Retry the same named action.'} | ConvertTo-Json -Compress
+        exit 1
+    }
     if ($Action -eq 'asset-workflow') {
         [ordered]@{status='failed';error='asset_workflow_unavailable';message=$_.Exception.Message;
             recovery='Check the bound project and its UE 5.9 installation, then retry the same named asset action.'} | ConvertTo-Json -Compress

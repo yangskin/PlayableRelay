@@ -8,6 +8,8 @@
 | `provision-project` | 准备开发工具，创建工程、规格、Skills、MCP 和私有仓库，推送工程，构建并试玩。中断后对同一工程及 SDD 空间再次调用。 | `ready` |
 | `verify-project` | 在已登记的工程上复查规格、Skills、Git 和两项 MCP，重新构建并运行小游戏 PIE。 | `ready` |
 
+部署报告中的 `playtest` 字段记录引擎自动化检查。交付时向玩家提供可玩版本、启动入口和按键。玩家自己操作后提供的反馈才记入玩家试玩记录。
+
 已初始化工程的 `sop-validate`、`sop-run` 和 `sop-status` 让客户端按定义运行同一组脚本并从 Memory MCP 续接。原生调用入口为 `task-memory -Project "<描述文件>" -MemoryTool memory_read -ArgsFile "<请求.json>"`。后端返回的错误码和任务权威状态保留给调用方。[Lisp SOP](lisp-sop.md)
 
 工程 UEEditorMCP 提供 `project.record_actor_properties` 和 `project.compare_actor_properties`。记录动作接收 `task`、`map`、`actor` 和 `properties`，将已打开关卡里的实例值存入工程 Memory，返回 `recorded`。比较动作只接收同一个 `task`，所有选中值及类型一致时返回 `matched`，有变化时返回 `changed`、原值和现值。CLI 可用 `record-actor-properties -Project "<描述文件>" -Name "<任务>" -ArgsFile "<请求.json>"` 和 `compare-actor-properties -Project "<描述文件>" -Name "<任务>"`。CLI 的请求文件含地图、实例和属性三个字段，变化会产生非零退出码。[MCP 请求示例](../skills/unreal-editor/SKILL.md)
@@ -17,6 +19,10 @@
 已有受管 MCP 工程升级运行时时，在候选发行包先运行 `relay.cmd plan-mcp-runtime -Project "<工程.uproject>"`，核对计划后运行 `update-mcp-runtime`；用同包的 `rollback-mcp-runtime` 撤销，并可再运行更新。仅支持第三方 MCP 锁相同的迁移；本地定制或不同锁会返回冲突并保留现场。客户端配置、插件、资产和运行时额外文件不属于本动作。更新或回滚后重新连接该工程的 UEEditorMCP stdio 会话，在新的服务进程中发现并核对动作 schema；不要关闭其他工程或用户占用的 Editor。中断时按报告重试同一操作恢复，先处理冲突。
 
 UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原生 MCP 的 Agent 读取工程内的 `.playablerelay/mcp/stdio.json`，仅有命令行的 Agent 可用 `relay.cmd editor-mcp` 调用同一服务。用 `ue_actions_search`、`ue_actions_schema` 发现安装版本的动作，随后用 `ue_actions_run` 执行。视觉任务保留引擎视口图像和同一次运行的日志。[视觉证据](visual-evidence.md)
+
+需要虚幻自带第三人称跑酷地图时，先查询 `project.install_platforming_template_assets` 的 schema。该动作首次加入开发候选，已发布的 dev13 尚未提供。它接受可选的 `EngineRoot`，从目标机的 UE 5.9 安装取得蓝图版跑酷地图、角色、输入和共享资产。首次成功返回 `installed`，内容相同返回 `reused`，遇到同名但内容不同的资产返回 `template_asset_conflict` 和相对路径。用回执中的 `map` 在工程 MCP 打开地图或指定地图试玩，再核对实际控制的 Pawn。工程的默认地图、输入配置和玩法绑定由工程作者维护。
+
+开发候选的 `project.test` 接受可选的 `TestName`，如 `PlayableRelay.Seed.Win`。省略时运行原有预设试玩。指定时精确运行一个已编译的测试；其名称由点分隔的 ASCII 字母、数字和下划线组成，最长 200 字符。工程 CLI 对应 `relay.cmd test -Project "<工程.uproject>" -TestName "<名称>"`。通过回执含 `test`、`durationSeconds` 和原始 `report` 路径；该用例自行产出截图时提供 `screenshot`，否则该字段为空。测试名和截图分别证明各自覆盖的内容。
 
 `ue_actions_search` 和 `ue_actions_schema` 可发现 `project.capture_gameplay` 与 `project.capture_editor_viewport`。两者接受可选 `map` 和 `reportDir`；前者还接受整数 `duration`（2–90 秒）、`frameRate`（1–30）及内联 `inputs`、`logCategories`、`expectedLogEvents`。输入按时间排序，例如 `{"at":1.0,"key":"E","event":"press"}`；预期日志项为 `{"category":"LogExample","contains":"started"}`，类别须列入 `logCategories`。调用返回执行结果和包含收据路径的输出；失败时保留诊断。采集会使用工程绑定的同一个 UEEditorMCP 会话和已校验运行时，不接受任意命令。
 
