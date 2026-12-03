@@ -89,6 +89,8 @@ An independent Windows executor planned a new neutral project. Provision and ver
 
 The original WorkBuddy conversation subsequently resumed. Its first provision stopped at `configure-mcp` with `project_configure_mcp_failed`. The attempt log reported `PermissionError: [WinError 5]` during publication of the staged directory to `python-packages`. The exact cause of the access denial is unknown. Retrying the same workspace passed this stage. The next attempt reached `editor-mcp` and encountered the occupied listener. Once the port became available, provision and independent verification each passed all nine checks; each ran a successful seed PIE. The resumed client displayed “均衡”. The operator observed the existing task without changing the model or billing settings. [WorkBuddy field receipts](https://github.com/yangskin/PlayableRelay/issues/3)
 
+During follow-up diagnosis a GitHub Actions artifact link returned HTTP 403 on the remote machine. The operator then received the diagnostic script through the authorized test conversation, verified its SHA-256 against the candidate, and ran Windows PowerShell 5.1 on the original files. The failed provision returned `mcp-dependency-publish-access-denied`; the successful verify returned `no-incident`. Both classifier processes exited 0. The transport error did not rerun deployment or change the client session.
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.

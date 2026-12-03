@@ -50,3 +50,5 @@ Both ready receipts reported successful environment, project, SDD, Skills, Memor
 | Verify | `958394ae2cc94bdf8a268eaab37d9ba1` | `ba78b6eeffe2114087f29327155dbef95d3723360c2c65b30324c07e0435d35c` |
 
 The game brief and permission to implement remain the creator's next steps in this workspace. [C07 field receipts and evidence digests](https://github.com/yangskin/PlayableRelay/issues/3)
+
+The remote operator also verified the field classifier SHA-256 `ecff3c893df3e2eab80d93ddf6fadbab8b35169b25891a915ee00e5a1b68de87`. Windows PowerShell 5.1 classified the original configure-MCP failure as `mcp-dependency-publish-access-denied` and its session log as SHA-256 `6ca819785eeeb73da0591ffee50596aac2e95563f101a195e308f716a8c71075`. The same script classified the completed verify report as `no-incident`. Both processes exited 0.
