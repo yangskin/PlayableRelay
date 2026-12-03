@@ -110,6 +110,10 @@ WorkBuddy 5.11.3 使用默认 Hy4 flash，从解压目录读取 `playablerelay-i
 
 本机另用创作工程副本验证了手调资产。复核客户端只凭任务名从原生 Memory 取回两项材质绑定及原始收据，重新用 UE 5.9 读取骨骼网格，木、铁两槽逐项匹配，网格、骨架和地图的摘要均保持一致。作为反例，旧种子的一次属性写入曾返回 `crash_prevented`。重新打开后，`DirectionalLight_0.NetPriority` 实际为 1，Memory 中为 4.25，比较动作返回 `actor_properties_changed` 并保留原基线。持久化验收应以重开后读回的值为准。[手调材质实测](dev13-saved-material-handoff.json) · [属性差异实测](dev11-actor-handoff.json)
 
+### dev13 在空工作区完成部署与吊桥试玩
+
+2026-12-03，远端 WorkBuddy 5.11.3 沿用默认 Hy4 flash，从空工作区通过对话读取旁边已校验的初始化 Skill。首次部署和独立复验各自返回 `ready`，环境、工程、SDD、Skills、Memory、Git 服务、构建、编辑器 MCP 和试玩全部通过。随后，同一客户端发现工程的 `project.test` schema 并另跑一次吊桥。UE 报告为 1 项成功，0 项失败，0 条警告。可见桥面过桥、不可见碰撞面反例、A/B 时机与重试均有记录。私有 Gitea 独立克隆恢复了与 LFS 对象相符的 20,625 字节地图。[核验数据](dev13-release.json) · [远端 UE 画面](drawbridge/dev13-workbuddy-pie.jpg)
+
 ## 本地任务记忆与服务端任务同步
 
 dev8 默认生成当前 Windows 用户的匿名 Memory ID，关闭 LLM 与自动整理的 LLM 调用。Gitea 保存工程提交和纳入版本管理的共享 journal。Lisp SOP 用本地 Memory MCP 保存步骤与证据。团队任务板由单独部署的 Memory Hub 提供。[部署实测](task-sync.json) · [Lisp SOP](../lisp-sop.md)

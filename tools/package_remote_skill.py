@@ -21,6 +21,9 @@ FIELD_FILES = (
     "scripts/Transfer-RelayEvidence.ps1",
     "scripts/Test-RelayPrivateGitRestore.ps1",
     "scripts/Test-RelayOfflineProject.ps1",
+    "scripts/offline-sandbox/verify.py",
+    "scripts/offline-sandbox/probe.py",
+    "scripts/offline-sandbox/launcher.cpp",
     "scripts/Export-RelayDeploymentEvidence.ps1",
 )
 

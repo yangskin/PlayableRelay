@@ -63,6 +63,16 @@ if ($LASTEXITCODE) { throw 'Inspect the Git/LFS recovery report before marking t
 
 ## 验证开发工具和编辑器在断网时可用
 
+在需要保持远控的 Windows 开发机上使用 AppContainer。准备 UE 5.9、MSVC、Git/LFS 和锁定的离线材料，先用待发布 ZIP 运行维护测试 `tests/acceptance.ps1`。将它输出的验收目录和离线材料目录传给运维包里的脚本。示例使用初始化 Skill 安装的 Python。
+
+```powershell
+$python = Join-Path $env:LOCALAPPDATA 'PlayableRelay/runtimes/python-3.11.9/python.exe'
+& $python -I (Join-Path $skillDirectory 'scripts/offline-sandbox/verify.py') `
+  --acceptance-directory $acceptanceDirectory --installer-directory $installerDirectory
+```
+
+脚本只使用验收生成的独立种子，默认在公共文档目录创建一次性工程副本，可用 `--evidence-directory` 指定现有的测试父目录。它先从宿主验证同一外部 TCP 目标和本机监听可达，再以无网络能力的 AppContainer 身份执行原版工具脚本与项目 MCP 的 `project.find_object`。UE 5.9 使用沙箱自己的文件缓存和离屏模式，编辑器 Python 必须读回已保存的方块位置与材质。查看 `sandbox-result.json` 的 `hostControl`、`isolation`、`toolPython`、`editorPython`、`runId` 和结果摘要。首次失败的阶段、MCP 回执与 UE 日志留在本次证据目录，AppContainer 配置由脚本回收。云端无引擎的 Windows 运行器另用临时的进程防火墙规则验证工具端。两种做法都保持远控联网。
+
 使用已配置的专用测试工程，先在材料目录备齐工具 Python 锁文件指定的 ZIP。可在联网时用 `scripts/Test-RelayOfflineProject.ps1 -Mode Rehearsal -Project <工程.uproject> -InstallerDirectory <材料目录> -EvidenceDirectory <证据目录>` 验证准备情况。演练的返回状态为 `rehearsed`。
 
 目标机进入独立的断网测试环境后，以同一组参数运行 `-Mode Disconnected`。脚本在四个阶段记录活动非环回网卡数。发现活动接口时返回 `network_connected`。脚本核验工程运行时清单，检查缺材料错误能点名所需 ZIP，再从离线 ZIP 安装专用工具 Python。编辑器端发现并运行本工程的 `project.snapshot_asset_state`，在真实 UE 进程中读取已保存的 `/Game/Maps/RelayStart`。两侧均保留解释器版本，编辑器收据含引擎版本、运行编号与摘要。成功状态为 `passed`。脚本只观察网络状态，断开与恢复网络由测试环境控制。
@@ -89,5 +99,7 @@ $install = Join-Path $skillDirectory 'scripts/Install-RelayWorkBuddyProjectSkill
 在新任务的技能选择器查找并调用项目 Skill。若选择器未列出且已核验项目文件，可在对话中引用 `.codebuddy/skills/playablerelay-init/SKILL.md` 继续计划和部署，记录实际调用方式。输入框里的 `/` 用于命令补全。[WorkBuddy 任务栏](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Task-Bar)
 
 跨客户端交接时，第一客户端把本次工程、实际 UE 运行 ID、测试名、参数来源和读值写入 `project_shared` 的任务记录。第二客户端只接收工程与任务名，从该工程 Memory 读取原记录，按其中的选择条件重新读取实例。交互编辑器可用时，直接使用 `project.record_actor_properties` 和 `project.compare_actor_properties`。若监听端口属于另一工程，用目标工程自己的 `project.test` 另行取得测试报告，以不同运行 ID、地图身份、实测字段和关卡摘要比对。重验已保存值时，在重开后读回。两次报告都应保留。
+
+生成原生 Memory 写入请求时，使用 `operation=record`、`record_kind=validation_result`、`scope=project_shared`、同一 `task_id` 和 `distill=false`。把运行 ID、完整用例名、三项断言与证据摘要放在 `content_markdown`，可省略可选的 `tags` 字段。收到标签错误时保留该回执，用上述字段重试。第二客户端用 `memory_read` 的 `search_records` 按任务定位记录，随后用 `get` 读取正文；比较记录 ID、成功与失败数及独立 UE 报告的断言。
 
 `installed` 或 `reused` 只证明本地文件已就位；输出的 `clientDiscovery=not-verified` 和 `playtest=not-verified` 表明不能据此声称 WorkBuddy 已发现 Skill 或游戏已完成。已有工程工作区也可安装，安装过程保留现有工程和用户文件；创建新游戏时仍按 `plan-project` 确认适合的新工程目录。打开目标工作区后，通过该客户端实际发现和调用 Skill，再以项目 API 和真实测试证据分别验收。尚无该客户端或远端证据时明确报告缺口。
