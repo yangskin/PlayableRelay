@@ -95,6 +95,8 @@ During follow-up diagnosis a GitHub Actions artifact link returned HTTP 403 on t
 
 WorkBuddy 5.11.3 accepted a one-folder ZIP, scanned it and displayed a safe verdict. Its install step subsequently reported an existing `playablerelay-start`. The operator preserved the installed files. Readback showed the skill enabled and all five files matched the earlier 1.0.0 candidate. The duplicate-name message alone gave no evidence of an update. Record the outer ZIP digest and compare the installed manifest, scripts and runtime before testing a replacement.
 
+The operator moved the identified 1.0.0 QA installation to a separate backup directory, then imported client 1.0.1 through the remote WorkBuddy UI. The SHA-256 of that ZIP was `447015a0ec1c150ac68bba92455fcccc7ef35251a55e3453c28a730ebc4ed459`. The client enabled the skill and displayed it in the new-task skill selector. All five installed package files matched the candidate. A natural-language plan attempt on the earlier candidate had returned an unknown error while the default Hy4 flash UI displayed a free-quota reset of 2026-12-04 12:50:03 (UI time). No model or billing setting was changed. The installed version, native selector and file readback establish 1.0.1 discovery. Remote conversation-driven planning and readiness still require model execution.
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.

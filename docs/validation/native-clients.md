@@ -7,7 +7,7 @@ Client 1.0.1 wraps the released init 0.2.0.dev14. The checked input SHA-256 is `
 | Codex CLI 0.173.0-alpha.4.1 | Installed from a local marketplace into an isolated profile. App-server `skills/list` returned enabled skill `playablerelay:playablerelay-start` in a fresh workspace. |
 | Claude Code 2.1.335 | Validated the local marketplace and plugin, installed the plugin into an isolated profile, and returned `playablerelay-start` in the native plugin component inventory. The Claude custom-skill ZIP was checked independently for its single skill folder. Claude.ai account upload remains untested. |
 | ChatGPT plugin | The ZIP passed the official portable manifest JSON Schema and the onboarding skill passed format validation. An isolated Codex runtime installed and discovered the portable plugin using only its root manifest. The chat-only request was executed on Windows. ChatGPT hosted workspace upload remains untested. |
-| WorkBuddy 5.11.3 | Native upload, scan, installed version readback and model execution are recorded in the [remote incident ledger](../../skills/playablerelay-remote-deploy/references/remote-incidents.md). |
+| WorkBuddy 5.11.3 | Native upload, safe scan, enabled 1.0.1, five matching installed files and discovery in the new-task selector. The default Hy4 flash quota blocked conversational execution. See the [remote incident ledger](../../skills/playablerelay-remote-deploy/references/remote-incidents.md). |
 
 ## Windows execution
 
