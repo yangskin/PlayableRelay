@@ -85,6 +85,8 @@ The verified initialization archive had SHA-256 `99663bfd7b7c72b9d54b72f95ab130f
 
 In a new workspace, WorkBuddy's default Hy4 flash model reached its free usage limit before starting deployment. The UI displayed December 4 at 12:50:03 for the reset. The original conversation and verified local Skill were retained. Treat this as a client quota incident. Keep the Windows executor receipts separate and resume the original WorkBuddy test after its displayed reset.
 
+An independent Windows executor planned a new neutral project. Provision and verification both exited 1 at the editor stage with `editor_port_in_use`. TCP 55558 belonged to the survivor project already handed to its player. The executor preserved that editor. Brief review then returned `environment_required`; confirmation and implementation require the same project's verified environment. To collect independent PIE evidence during the conflict, use the new project's own stdio `project.test` and check its UE report. Repeat environment verification when the target can own its interactive editor. [Release acceptance record](https://github.com/yangskin/PlayableRelay/blob/v0.2.0.dev14/docs/validation/dev14-onboarding.md)
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.

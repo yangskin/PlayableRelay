@@ -21,3 +21,11 @@ These runs cover two Windows execution clients and the portable handoff format. 
 On December 3, 2026 the remote Windows operator confirmed a plan against an older drawbridge QA deployment. The removal receipt reported 20 generated compiler files totalling 5,642,607,934 bytes. The existing player project, private Git history, Gitea data, installed engine and shared Microsoft tools were retained. The machine stayed online.
 
 Computer Use opened a new WorkBuddy workspace on the remote host. The default Hy4 flash client reported its free quota was exhausted and displayed December 4 at 12:50:03 as the reset. The original conversation remains available for resumption. A dev14 deployment, PIE or creator decision in that WorkBuddy conversation has yet to be verified.
+
+The operator read the reset time directly from the UI. A separate screenshot and the UI time zone were unavailable. A second, independent Windows executor used a different workspace and received the following results:
+
+| Step | Remote receipt |
+| --- | --- |
+| Plan and deployment | The neutral project returned `planned`. Both provision and verification exited 1 with `editor_port_in_use` at the editor check. Port 55558 belonged to the survivor project handed to the player. Its editor stayed open. The first deployment log was `project-c24d54e07c5f4ec2a97ac03474dcbbdb.log`. |
+| Independent PIE | The new project's UEEditor MCP stdio `project.test` ran `PlayableRelay.Seed.Play` on `/Game/Maps/RelayStart`. Run `d2d8f38019b24af1b027a50b02fd016b` passed one test with zero failures in 2.70 seconds. The native `index.json` and `automation.log` were retained on the test machine. |
+| Creator decision | The unverified workspace returned `environment_required` on brief review. No confirmation, implementation start or cross-client Memory readback was recorded on that host. |
