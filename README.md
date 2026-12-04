@@ -1,5 +1,7 @@
 # PlayableRelay
 
+PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
+
 PlayableRelay helps a creator and an agent prepare and verify a neutral Windows Unreal Engine 5.9 development workspace. Start with the pinned neutral `playablerelay-init-0.2.0.dev16.zip` from the private [GitHub release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16). If private GitHub is inaccessible, use a trusted mirror or offline copy of that same package. Verify its trusted SHA-256 before extracting it. [Initialization Skill](skills/playablerelay-init/SKILL.md)
 
 Give the extracted Skill to an agent authorized to execute commands on the target Windows machine. A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session can help plan and review but must hand the verified package, paths and instructions to an authorized Windows executor and report only returned evidence.
