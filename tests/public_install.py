@@ -23,8 +23,8 @@ def check(work):
         installer.write_bytes(download.read())
     assert installer.read_bytes() == (ROOT / "install.ps1").read_bytes()
     assert sha256(installer.read_bytes()).hexdigest() == digest
-    project = work / "My First UE"
     profile = work / "profile"
+    project = profile / "Unreal Projects/MyFirstUE"
     env = dict(os.environ, USERPROFILE=str(profile), LOCALAPPDATA=str(work / "local"), PATH=str(SYSTEM))
     for name in ("GH_TOKEN", "GITHUB_TOKEN", "PLAYABLERELAY_GITHUB_TOKEN"):
         env.pop(name, None)
@@ -32,7 +32,7 @@ def check(work):
     def run(mode, *args, expected=0):
         command = [SYSTEM / "WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-NonInteractive",
                    "-ExecutionPolicy", "Bypass", "-File", installer, "-Client", "Codex",
-                   "-ProjectDirectory", project, "-Mode", mode, *args]
+                   "-Mode", mode, *args]
         result = subprocess.run(command, cwd=work, env=env, capture_output=True, timeout=180)
         assert result.returncode == expected, (result.returncode, result.stdout, result.stderr)
         return json.loads(result.stdout)
@@ -46,6 +46,7 @@ def check(work):
     planned = run("Plan", "-Archive", CATALOG)
     receipt = json.loads(Path(planned["receiptPath"]).read_text(encoding="utf-8-sig"))
     assert planned["status"] == receipt["status"] == "planned" and not project.exists()
+    assert Path(planned["projectDirectory"]).resolve() == project.resolve()
     assert planned["nextAction"] == "provision-project"
     damaged = work / "damaged.zip"
     damaged.write_bytes(CATALOG.read_bytes() + b"modified")
