@@ -31,7 +31,7 @@ On a Windows-capable client, the installed skill runs one named operation at a t
 
 If the creator later requests game development, the deployed project uses its own rules for a confirmed brief and permission to implement. Its Memory and UEEditor MCP configuration is already available.
 
-In an existing project, the creator can ask to save specific files and sync, get the latest changes, or make another local copy. The same skill handles local Git identity, service startup, private repository credentials and Git LFS transfers. The agent can find each operation's JSON receipt at `clientReceiptPath`.
+In an existing project, the creator can ask to save specific files and sync, get the latest changes, or make another local copy. In WorkBuddy, start with **“用当前工作区的 PlayableRelay 技能保存这份说明并同步。”** If WorkBuddy picks ordinary Git, select the installed `playablerelay-start` skill or mention its `SKILL.md` in the chat and repeat the task. The skill handles local Git identity, service startup, private repository credentials and Git LFS transfers. The agent can find each operation's JSON receipt at `clientReceiptPath`.
 
 ## Prepare the WorkBuddy marketplace submission
 

@@ -1,6 +1,6 @@
 # WorkBuddy project saves and synchronization
 
-The WorkBuddy 1.0.4 candidate SHA-256 is `59fef7b3c123b3aaa580615ea24a6f617028c7c45dceff8fbef591ca64d74190`. The bundled 0.2.0.dev16 initialization archive has SHA-256 `1ded15bc046bcb0c50c7428ef15738e71cc5fd407bf0b8e5eaea3d230062d2d3`.
+The WorkBuddy 1.0.4 ZIP used for acceptance has SHA-256 `59fef7b3c123b3aaa580615ea24a6f617028c7c45dceff8fbef591ca64d74190`. The bundled 0.2.0.dev16 initialization archive has SHA-256 `1ded15bc046bcb0c50c7428ef15738e71cc5fd407bf0b8e5eaea3d230062d2d3`.
 
 ## Local Windows regression
 
@@ -26,8 +26,20 @@ After the operator stopped the registered QA service, the original conversation 
 
 The observer identified a PowerShell parent. Gitea started at 00:33:38.786 and exited at 00:33:52.772. The service log and Windows Application Error/WER contained no matching event during 00:33:30–00:34:30, and no available WorkBuddy record identifies a cleanup action for that PID. The shutdown entries at 00:32:25–26 match the earlier controlled stop. WorkBuddy displayed 1 minute 16 seconds for the operation. Its exact tool return timestamp is unavailable. The original observer and baseline acceptance JSON were transferred back and verified by SHA-256 (`b74d9a6b5a24a975b7fba2c1581c79b97d0e0950a11be8925e0eb32712528d93` and `fcb52798f281d73f5cf9610d422d94a9e00fd01e941d77885d0546117cfae0ed`, respectively).
 
-The remote operator verified the complete 1.0.4 candidate archive and staged its contents in an isolated project-level WorkBuddy workspace. Opening that workspace displayed a trust prompt. The 1.0.4 conversation and independent file readback are pending at this checkpoint.
-
 On the same remote machine an independent Windows shell found the registered service stopped and its port free. The documented `git-service -ServiceAction setup` started the instance. A separate observer retained the process handle across the end of the setup command and a subsequent status check found the same process running. The original observation JSON has SHA-256 `0fd6dd3233bbb61e55298f4126bb8620c5da36b40616f52952c59bb214fdd621`. This control establishes that the executable can outlive its launching shell on the test machine. Attribution of the earlier WorkBuddy exit requires evidence from the WorkBuddy process itself.
 
 The remote postmortem matched the December 4 21:22:12–13 Gitea shutdown entries (remote local time) to the deliberately injected verification outage. Neither Windows Application Error nor Windows Error Reporting contained a Gitea entry in the relevant window. The WorkBuddy evidence retained for that call records successful recovery followed by an absent service. It contains no specific cleanup event for the service PID. The exit time and exit code of that natural stop remain unknown. The redacted postmortem SHA-256 is `78b56b21a08a6e9f41971c161ac36fae8ee39939e4e5cb13cc884f2ecb919bb2`.
+
+## WorkBuddy 1.0.4 remote conversation acceptance
+
+On December 5, 2026, WorkBuddy opened the authorized test workspace containing the hash-verified project-level skill. The default Hy4 flash model received conversation requests. The test service was stopped before the first request.
+
+A generic save request opened a Git sign-in dialog. The operator canceled the dialog without entering credentials. The model eventually pushed a change, but there was no candidate receipt for that attempt. A subsequent response appeared to stall and was interrupted after a commit had already been made. Explicitly referring to the workspace's installed `playablerelay-start/SKILL.md` let WorkBuddy push that commit. The operator asked for a different note to exercise a new save.
+
+| Operation performed through the conversation | Independently checked result |
+| --- | --- |
+| Save one new note and sync the original project | The 1.0.4 `save-and-push` receipt reported `pushed`. The new commit was `e6a110f030090c091d3c52eeb38ae4da775a7014`. |
+| Create a new working copy, then save and sync a different note from it | A `clone-project` receipt reported `cloned`. The copy's `save-and-push` receipt reported `pushed`. Its commit `51c26296f7854fb01dd244e2c77f59c72449a812` has the original project's new commit as its parent. |
+| Pull the incoming change into the original project after Gitea stopped | The `pull-project` receipt reported `pulled`, `outcome=restarted` and one restart attempt. Both checkouts and the bare repository pointed to `51c26296f7854fb01dd244e2c77f59c72449a812`. The pulled note contained **这是另一份工程的交接记录。** The original `Config/DefaultInput.ini` remained untracked at its original SHA-256. |
+
+Each of the four network action receipts recorded a cold restart, one startup attempt and one transfer attempt. For each save, the local commit matched the remote readback. The pull advanced from the first new commit to its child. The maintainer checked the original receipts against the independent summary after transferring the evidence bundle. The bundle SHA-256 is `58db452f5bc351a38b957ad541ae4f1ad20199fa83e6af63a7e9350aedfa9e2a`. The summary SHA-256 is `cc86a56cda1f5146c4838a7a48c19d7f2161d277c0bcaaec633dd14ced3218fa`.
