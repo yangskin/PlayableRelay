@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "version": "0.2.0.dev16",
-  "archive": "playablerelay-init-0.2.0.dev16.zip",
-  "sha256": "1ded15bc046bcb0c50c7428ef15738e71cc5fd407bf0b8e5eaea3d230062d2d3",
-  "uri": "https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev16/playablerelay-init-0.2.0.dev16.zip"
+  "version": "0.2.0.dev17",
+  "archive": "playablerelay-init-0.2.0.dev17.zip",
+  "sha256": "a3672ebe3d159d9e1bcc87d380d1265bd624d9af6c3ebb013a240f028de29062",
+  "uri": "https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev17/playablerelay-init-0.2.0.dev17.zip"
 }

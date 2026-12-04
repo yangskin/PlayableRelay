@@ -4,6 +4,10 @@ For a conversation-first installation on Windows, give the agent the [public ins
 
 Client release **1.0.4** bundles the Windows initialization release **0.2.0.dev16**. The creator installs one skill, opens a new conversation and chooses an empty Windows project directory and a place for design documents. A first prompt can be *I am new to Unreal. Help me plan the development environment for this workspace. Keep the design documents in Design/SDD.*
 
+The **1.0.5 candidate** bundles **0.2.0.dev17** for local installation from its ZIP. After deployment, open the folder containing the game's `.uproject`. Its [English task table](../seed/AGENTS.md) links to the skills and scripts that travel with the game in Git. In WorkBuddy, for example, a creator can open a new conversation there and say *帮我保存并同步*. A local script uses the registered private repository and returns the revision it read back. Claude Code and WorkBuddy receive root instruction files pointing to AGENTS.md. The Copilot instruction file links to the same table. Hosted chat needs a Windows executor with access to this checkout.
+
+For a previously provisioned dev16 project, use the verified candidate runtime's `relay.cmd plan-update -Project "<game.uproject>" -Capability unreal-skills`, then `update` with the same arguments. This installs the project sync entry alongside the existing project runtime. The updater recognizes the stock dev16 guide and preserves team-authored instruction files. When a team already maintains its own root guide, it can link the [project sync skill](../skills/unreal-project-sync/SKILL.md) at `.agents/skills/unreal-project-sync/SKILL.md`.
+
 | Client | File in `dist/clients/` | Install |
 | --- | --- | --- |
 | WorkBuddy | `playablerelay-workbuddy-1.0.4.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |

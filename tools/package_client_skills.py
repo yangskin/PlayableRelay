@@ -12,7 +12,7 @@ from package import ROOT, add_member
 SKILL = "playablerelay-start"
 PLUGIN = "playablerelay"
 CATALOG = "playablerelay-clients"
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 SOURCE = ROOT / "clients" / SKILL
 DESCRIPTION = "Set up an Unreal Engine 5.9 workspace on Windows and save, push or pull project changes."
 

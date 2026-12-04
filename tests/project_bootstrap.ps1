@@ -54,7 +54,7 @@ try {
         Assert-That (Test-Path -LiteralPath $first.specification -PathType Leaf) 'Missing SDD specification.'
         $tasks=Join-Path (Split-Path -Parent $first.specification) 'tasks.md'
         Assert-That (Test-Path -LiteralPath $tasks -PathType Leaf) 'Missing SDD acceptance tasks.'
-        $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport'
+        $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport','unreal-memory','unreal-visual-review','unreal-project-sync'
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $game ".agents/skills/$name/SKILL.md") -PathType Leaf) "Missing $name" }
         $memoryHits=@(Get-ChildItem -LiteralPath (Join-Path $game 'memory-bank') -File -Recurse | Select-String -SimpleMatch $first.memoryRecordId)
         Assert-That ($memoryHits.Count -gt 0) 'Memory ID not found in saved records.'
@@ -101,6 +101,34 @@ try {
         $second=Provision 'resume'
         Assert-That ((Get-FileHash -LiteralPath $tasks).Hash -eq $hash) 'Resume changed the user-edited SDD file.'
         Assert-That ((@(Git @('remote','get-url','relay') $game)[-1]) -eq $remote) 'Resume changed repository.'
+        $rules=[IO.File]::ReadAllText((Join-Path $clone 'AGENTS.md'))
+        foreach ($name in $expectedSkills) {
+            Assert-That ($rules.Contains(".agents/skills/$name/SKILL.md")) "Root guide missing route to $name"
+        }
+        foreach ($bridge in 'CODEBUDDY.md','CLAUDE.md','.github/copilot-instructions.md') {
+            Assert-That ([IO.File]::ReadAllText((Join-Path $clone $bridge)).Contains('AGENTS.md')) "Missing root guide reference in $bridge"
+        }
+        $null=Git @('pull','--ff-only','origin','main') $clone -Auth
+        $parent=@(Git @('rev-parse','HEAD') $clone)[-1]
+        $branch='project-local-sync-check'
+        $null=Git @('switch','-c',$branch) $clone
+        $null=Git @('config',"branch.$branch.remote",'origin') $clone
+        $null=Git @('config',"branch.$branch.merge","refs/heads/$branch") $clone
+        $selected=@('Design/First change.md','Design/Second change.md')
+        foreach ($path in $selected) { [IO.File]::WriteAllText((Join-Path $clone $path),$path) }
+        [IO.File]::WriteAllText((Join-Path $clone 'unrelated.txt'),'outside scope')
+        $scopeFile=Join-Path $base 'scope.json'
+        [IO.File]::WriteAllText($scopeFile,($selected | ConvertTo-Json))
+        $null=& (Join-Path $runtime 'relay.cmd') git-service -ServiceAction stop
+        Assert-That (!$LASTEXITCODE -and !(Get-RelayGiteaState).Running) 'QA service was not stopped'
+        $sync=Join-Path $clone '.agents/skills/unreal-project-sync/scripts/sync-project.ps1'
+        $receipt=& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $sync -Action save-and-push -PathsFile $scopeFile -Message 'Save the two design changes' | ConvertFrom-Json
+        Assert-That (!$LASTEXITCODE -and $receipt.status -eq 'pushed' -and $receipt.gitServiceRecovery.outcome -eq 'restarted') 'Project-local cold transfer failed'
+        $bareTip=(@(Git @('ls-remote','origin',"refs/heads/$branch") $clone -Auth)[-1] -split '\s+')[0]
+        Assert-That ($bareTip -eq $receipt.remoteRevision -and $bareTip -eq $receipt.savedRevision -and $parent -eq (@(Git @('rev-parse','HEAD^') $clone)[-1])) 'Saved revision or parent differs'
+        Assert-That (((@(Git @('ls-remote','origin','refs/heads/main') $clone -Auth)[-1] -split '\s+')[0]) -eq $parent) 'Changed the baseline of the shared test fixture'
+        Assert-That (!(Compare-Object $selected @(Git @('diff-tree','--no-commit-id','--name-only','-r','HEAD') $clone))) 'Snapshot contains unexpected files'
+        $report.projectSync=$receipt
         $report.steps=[ordered]@{sdd='passed';skills='passed';memory='passed';cloneLfs='passed';runtimeVerify='passed';privateFiles='passed';modifiedPayload='passed';resume='passed'}
         $report.passed=$true
     } finally { Pop-Location }

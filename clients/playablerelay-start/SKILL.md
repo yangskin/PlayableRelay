@@ -1,9 +1,11 @@
 ---
 name: playablerelay-start
-description: Set up or verify a Windows UE 5.9 workspace and save, commit, push, sync or pull project changes using its private PlayableRelay Git/LFS repository.
+description: Set up or verify a Windows UE 5.9 workspace. Provide private Git/LFS history actions for older workspaces that lack project-local sync tools.
 ---
 
 # Prepare an Unreal workspace
+
+For a previously deployed game, open the directory containing its .uproject and follow its AGENTS.md task table. If it includes the project sync skill, its local script handles saves and synchronization. Use this onboarding skill for setup or when the older project lacks that entry.
 
 Reply in the creator's language. Keep their current model. Reuse their chosen Windows project directory and SDD space. For a new workspace, suggest an empty project directory and `Design/SDD` inside it. If the creator asks only for a plan, stop after the plan receipt.
 

@@ -26,7 +26,7 @@ def run(args, *, env=None, cwd=None, success=True):
     return output
 
 
-def discover_codex_skill(executable, env, work):
+def discover_codex_skill(executable, env, work, project_skills=None):
     process = subprocess.Popen([executable, "app-server"], cwd=work, env=env, text=True,
                                encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL)
@@ -54,9 +54,13 @@ def discover_codex_skill(executable, env, work):
         response(1)
         send({"method": "initialized", "params": {}})
         send({"id": 2, "method": "skills/list", "params": {"cwds": [str(work)], "forceReload": True}})
-        matches = [skill for result in response(2)["data"] for skill in result["skills"]
-                   if skill["name"] == f"{PLUGIN}:{SKILL}" and skill["enabled"]]
-        assert len(matches) == 1, matches
+        enabled = [skill for result in response(2)["data"] for skill in result["skills"] if skill["enabled"]]
+        if project_skills is None:
+            assert sum(s["name"] == f"{PLUGIN}:{SKILL}" for s in enabled) == 1
+        else:
+            for path in project_skills:
+                assert any(s["name"] == path.parent.name and Path(s["path"]).samefile(path)
+                           for s in enabled), f"Missing project skill: {path}"
     finally:
         process.terminate()
         process.wait(timeout=15)
@@ -147,6 +151,7 @@ if __name__ == "__main__":
     parser.add_argument("--init-archive", type=Path)
     parser.add_argument("--claude", help="Optional native Claude Code executable")
     parser.add_argument("--codex", help="Optional native Codex executable")
+    parser.add_argument("--project", type=Path, help="Check native Codex skill discovery in this deployed game")
     args = parser.parse_args()
     pin = json.loads((SOURCE / "release.json").read_text())
     with TemporaryDirectory(prefix="relay-clients-") as temp:
@@ -155,4 +160,14 @@ if __name__ == "__main__":
             assert copy.read_bytes() == (args.archives / copy.name).read_bytes(), copy.name
         assert (work / "rebuild/SHA256SUMS").read_bytes() == (args.archives / "SHA256SUMS").read_bytes()
         passed = check_clients(args.archives, work, args.claude, args.codex)
+        if args.project:
+            if not args.codex:
+                parser.error("--project requires --codex")
+            project = args.project.resolve(strict=True)
+            skills = sorted((project / ".agents/skills").glob("unreal-*/SKILL.md"))
+            assert any(path.parent.name == "unreal-project-sync" for path in skills)
+            profile = work / "project-codex"
+            profile.mkdir()
+            discover_codex_skill(args.codex, dict(os.environ, CODEX_HOME=str(profile)), project, skills)
+            passed.append("codex-project-skills-discovery")
         print(json.dumps({"status": "passed", "checks": ["reproducible-build", *passed]}))

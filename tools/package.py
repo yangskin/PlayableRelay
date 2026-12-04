@@ -10,6 +10,12 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# The installed project and the onboarding client ship the same transfer implementation.
+PROJECT_SYNC_MODULES = {
+    f"skills/unreal-project-sync/scripts/{name}": f"clients/playablerelay-start/scripts/{name}"
+    for name in ("git-service.ps1", "git-transfer.ps1")
+}
+
 
 def release_files(root):
     seed = (root / "seed-files.txt").read_text(encoding="utf-8-sig").splitlines()
@@ -17,6 +23,7 @@ def release_files(root):
         "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
         "tools/verify_map.py", "tools/project_brief.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
+        *PROJECT_SYNC_MODULES,
     }
     for example in ("snake-3d", "drawbridge"):
         directory = f"examples/{example}"
@@ -30,7 +37,7 @@ def release_files(root):
                     "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/*mcp*.py",
                     "tools/task_memory*.py", "tools/run_sop.py", "tools/sop_definition.py", "workflows/*.lisp",
                     "skills/unreal-*/SKILL.md", "skills/unreal-*/.gitattributes",
-                    "skills/unreal-*/references/*.md", "skills/unreal-*/scripts/*.py"):
+                    "skills/unreal-*/references/*.md", "skills/unreal-*/scripts/*.py", "skills/unreal-*/scripts/*.ps1"):
         files.update(p.relative_to(root).as_posix() for p in root.glob(pattern))
     # The visual SOP links to these two self-contained examples in the offline distribution.
     for case in ("agent-capture", "asset-visual-mcp"):
@@ -45,7 +52,7 @@ def release_files(root):
 
 def checked_data(root, name):
     # The offline guide ships with the runtime. Public onboarding can change independently.
-    source = "skills/playablerelay-init/runtime-README.md" if name == "README.md" else name
+    source = "skills/playablerelay-init/runtime-README.md" if name == "README.md" else PROJECT_SYNC_MODULES.get(name, name)
     data = (root / source).read_bytes()
     if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
         raise ValueError(f"Missing Git LFS content in {name}. Run git lfs pull.")

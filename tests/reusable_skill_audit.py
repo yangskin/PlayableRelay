@@ -8,10 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = {
     'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor',
     'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
-    'unreal-validation', 'unreal-memory', 'unreal-visual-review',
+    'unreal-validation', 'unreal-memory', 'unreal-visual-review', 'unreal-project-sync',
 }
 FORBIDDEN = re.compile(r'\bp111\b|\bdonor\b|\bdrawbridge\b|吊桥|贪吃蛇', re.I)
 EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
+    'skills/unreal-project-sync/scripts/sync-project.ps1',
     'skills/unreal-asset-reimport/.gitattributes',
     *(f'skills/unreal-asset-reimport/scripts/{name}.py' for name in (
         'animation_reimport', 'remap_imported_slots', 'snapshot_assets', 'static_mesh_reimport')),
@@ -37,10 +38,16 @@ def main():
         assert not match, f'{path.relative_to(ROOT)}: project-specific term {match.group()}'
     if args.archive:
         with ZipFile(args.archive) as archive:
+            sync_modules = {f'skills/unreal-project-sync/scripts/{name}':
+                            ROOT / 'clients/playablerelay-start/scripts' / name
+                            for name in ('git-transfer.ps1', 'git-service.ps1')}
             names = {name for name in archive.namelist()
                      if any(name.startswith(f'skills/{skill}/') for skill in SKILLS)
                      and not name.endswith('/')}
-            assert names == EXPECTED, f'Unexpected or missing packaged skill files: {sorted(names ^ EXPECTED)}'
+            expected = EXPECTED | sync_modules.keys()
+            assert names == expected, f'Unexpected or missing packaged skill files: {sorted(names ^ expected)}'
+            for name, source in sync_modules.items():
+                assert archive.read(name) == source.read_bytes(), name
             for path in paths:
                 name = path.relative_to(ROOT).as_posix()
                 assert name in names, f'Missing from archive: {name}'

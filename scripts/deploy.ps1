@@ -396,11 +396,26 @@ try {
             Write-RelayInventory $descriptor
             $changes = @(Get-RelayUpdatePlan -PackageRoot $packageRoot -ProjectRoot $root @selection)
             foreach ($change in $changes) { Write-Output "PLAN $($change.Status) $($change.Capability) $($change.Path)" }
-            $rulesPath = Join-Path $root 'AGENTS.md'
+            $rulesPath = Get-RelayChildPath $root 'AGENTS.md'
             $needRules = !(Test-Path -LiteralPath $rulesPath)
-            if ($Action -in 'inspect','attach') {
-                if ($needRules) { Write-Output 'PLAN add AGENTS.md' } else { Write-Output 'PRESERVE AGENTS.md' }
+            $includeNavigation = [bool]@($changes | Where-Object Capability -eq 'unreal-skills').Count
+            $navigation = @()
+            if ($includeNavigation) {
+                foreach ($name in 'CODEBUDDY.md','CLAUDE.md','.github/copilot-instructions.md') {
+                    if (![IO.File]::Exists((Get-RelayChildPath $root $name))) { $navigation += $name }
+                }
+                # Only the unmodified previous stock guide is ours to replace. Git checkouts
+                # can apply CRLF. Leave all other existing instruction files in their owner's hands.
+                if (!$needRules) {
+                    $prior = [IO.File]::ReadAllText($rulesPath).Replace("`r`n","`n")
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
+                    finally { $sha.Dispose() }
+                    if ($digest -eq '366f19a28b9e622c18c18d756b01108ed17c6e4ae33c44646c7b6ec2ceb84e1e') { $navigation += 'AGENTS.md' }
+                }
             }
+            if ($needRules -and ($includeNavigation -or $Action -in 'inspect','attach')) { $navigation += 'AGENTS.md' }
+            foreach ($name in $navigation) { Write-Output "PLAN install project guide $name" }
             if ($Action -in 'inspect','plan-update') { break }
             $pending = Test-Path -LiteralPath (Join-Path $root '.playablerelay/state/pending.json')
             $installed = Test-Path -LiteralPath (Join-Path $root '.playablerelay/state/installed.json')
@@ -412,6 +427,11 @@ try {
             $newBaseline = !$installed -and !$pending
             if ($owner.Kind -eq 'None') { $newBaseline = $true }
             if ($owner.Kind -eq 'Git') {
+                foreach ($name in $navigation) {
+                    if ((Invoke-RelayGit $root @('diff','--cached','--quiet','--',$name) -AllowFailure).Code) {
+                        throw "A project guide has staged changes. Preserve the staged edit before upgrading $name."
+                    }
+                }
                 $descriptorSaved = Invoke-RelayGit $root @('ls-files','--error-unmatch','--',[IO.Path]::GetFileName($descriptor)) -AllowFailure
                 if ($descriptorSaved.Code -or (Test-Path -LiteralPath (Join-Path $root '.git/playablerelay-bootstrap'))) { $newBaseline = $true }
             }
@@ -419,14 +439,29 @@ try {
                 Initialize-RelayHistory -Project $descriptor -EditorSaved:$EditorSaved
             }
             Install-RelayCapabilities -PackageRoot $packageRoot -ProjectRoot $root @selection
-            if ($Action -eq 'attach' -and $needRules) {
-                [IO.File]::Copy((Join-Path $packageRoot 'seed/AGENTS.md'), $rulesPath)
+            foreach ($name in $navigation) {
+                $target = Get-RelayChildPath $root $name
+                $source = Get-RelayChildPath $packageRoot ("seed/" + $name)
+                if ($name -eq 'AGENTS.md' -and !$needRules) {
+                    Set-RelayAtomicFile $target { param($temp) [IO.File]::Copy($source, $temp) }
+                } else {
+                    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+                    [IO.File]::Copy($source, $target)
+                }
             }
             if ($newBaseline) { $owner = Get-RelayVcs -Project $descriptor }
             if ($owner.Kind -eq 'Git') {
                 # A previous attempt may have installed all files but failed to commit.
                 # The plan contains only the chosen capabilities; preserve edits to others.
-                $saveFiles = @($changes.Path) + @('.playablerelay/state/installed.json','.playablerelay/state/blobs')
+                $saveFiles = @($changes.Path) + $navigation + @('.playablerelay/state/installed.json','.playablerelay/state/blobs')
+                if ($includeNavigation) {
+                    foreach ($name in 'AGENTS.md','CLAUDE.md','CODEBUDDY.md','.github/copilot-instructions.md') {
+                        $guide = Get-RelayChildPath $root $name
+                        if ((Get-RelayFileDigest $guide) -eq (Get-RelayFileDigest (Get-RelayChildPath $packageRoot ("seed/" + $name))) -and
+                            !(Invoke-RelayGit $root @('diff','--cached','--quiet','--',$name) -AllowFailure).Code) { $saveFiles += $name }
+                    }
+                    $saveFiles = @($saveFiles | Select-Object -Unique)
+                }
                 if ($Action -eq 'attach' -and (Test-Path -LiteralPath $rulesPath -PathType Leaf) -and
                     (Get-RelayFileDigest $rulesPath) -eq (Get-RelayFileDigest (Join-Path $packageRoot 'seed/AGENTS.md'))) {
                     $knownRule = Invoke-RelayGit $root @('ls-files','--error-unmatch','--','AGENTS.md') -AllowFailure

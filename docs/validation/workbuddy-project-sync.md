@@ -43,3 +43,24 @@ A generic save request opened a Git sign-in dialog. The operator canceled the di
 | Pull the incoming change into the original project after Gitea stopped | The `pull-project` receipt reported `pulled`, `outcome=restarted` and one restart attempt. Both checkouts and the bare repository pointed to `51c26296f7854fb01dd244e2c77f59c72449a812`. The pulled note contained **这是另一份工程的交接记录。** The original `Config/DefaultInput.ini` remained untracked at its original SHA-256. |
 
 Each of the four network action receipts recorded a cold restart, one startup attempt and one transfer attempt. For each save, the local commit matched the remote readback. The pull advanced from the first new commit to its child. The maintainer checked the original receipts against the independent summary after transferring the evidence bundle. The bundle SHA-256 is `58db452f5bc351a38b957ad541ae4f1ad20199fa83e6af63a7e9350aedfa9e2a`. The summary SHA-256 is `cc86a56cda1f5146c4838a7a48c19d7f2161d277c0bcaaec633dd14ced3218fa`.
+
+## dev17 project directory discovery
+
+On December 5, 2026 the operator opened the directory containing the .uproject in remote WorkBuddy 5.11.3. The registered game checkout had the stock dev16 runtime and received the candidate's project instructions and skills through `update -Capability unreal-skills`. The operator synchronized the upgrade commit, prepared one new on-disk design note and verified the registered test service was stopped. In a fresh conversation the creator's entire prompt was **帮我保存并同步**. The model remained at its default, Hy4 flash.
+
+The first candidate passed the unassisted conversation. Local testing subsequently identified a Windows PowerShell 5.1 JSON array handling issue for multi-file saves. The final candidate also protects staged project guides during an upgrade. A second fresh conversation repeated the same single-message test with different content and the final candidate bytes.
+
+| Final WorkBuddy check | Observed result |
+| --- | --- |
+| Tested runtime ZIP SHA-256 | `842e9751a174675c60365243aa7062cea7edfd1505990b6a320ebd6df1604b7d` |
+| Baseline and new commit | `4ec867679516394d2aa1f0b5908e4e6f582a3903` was the direct parent of `ed7a98a8d49a4c08e1ac4bfeb7e60f82540be906`. |
+| Scope | The only committed path was `Design/QA-navigation-final-20261205.md`. |
+| Receipt | `save-and-push`, `pushed`, one service restart, one transfer attempt, matching local and remote revisions, and a null problem. The receipt SHA-256 was `2e36f2e47a49308676b9e01d0aa50d8a4f1157f2474221e04e63332f4738790c`. |
+| Independent readback | The bare repository's main ref matched the checkout. The note's Git blob was `3122ac6c10d2398da49eefea4a6c68b3413c230a` in both places. Gitea had stopped again after the transfer, so the online readback was recorded by the action itself. |
+| Editor scope | The clone lacked its local editor MCP dependencies. WorkBuddy disclosed that it could only verify the on-disk work. |
+
+The operator observed WorkBuddy reading the project script. Its visible activity did not expose every command-line argument. No sign-in dialog appeared. A WorkBuddy daily memory note from the first run stayed outside the game commit. The maintainer received the original two summary JSONs and final transfer receipt, verified their individual digests and verified the ZIP SHA-256 `841b61f7893fb34dc61588269ad486b048cc9bfbfeaf2d10f6ba51a8ce04ff8e`.
+
+The independent Windows bootstrap regression exercises a stopped, isolated Gitea using the final skill from a fresh clone, a two-path JSON selection and an unrelated untracked file. It checks the commit scope, parent and upstream revision. The native Codex discovery regression uses an empty profile to enumerate the twelve skills from the actual deployed project, including the exact project sync file. The four packaged client imports also passed layout, integrity, restricted-PATH and Windows handoff tests. Only WorkBuddy ran this conversational save-and-sync acceptance.
+
+In the local test the final init ZIP produced a new neutral UE 5.9 project. Independent verification returned `ready` with all nine checks passed. The project-bound capability audit verified Memory instructions, clangd diagnostics, editor identity, viewport and gameplay capture. The previous-release upgrade regression rejected a staged rule edit, preserved a creator-owned Claude instruction file and verified that repeating the update left the commit unchanged.

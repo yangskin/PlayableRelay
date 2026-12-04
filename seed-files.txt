@@ -1,4 +1,7 @@
 RelaySeed.uproject
+CODEBUDDY.md
+CLAUDE.md
+.github/copilot-instructions.md
 .clangd
 Config/DefaultEngine.ini
 Design/Gameplay.md

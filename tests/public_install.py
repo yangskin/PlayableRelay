@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
-CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.4.zip"
+CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.5.zip"
 
 
 def check(work, candidate):
@@ -52,6 +52,7 @@ def check(work, candidate):
     for version, tag, prior_digest in (
         ("1.0.2", "v0.2.0.dev16", "d1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59"),
         ("1.0.3", "clients-v1.0.3", "be6b26fddbcbb6a038dcd40ed7bdc52a2c861cc62220e13ea810d1ff7b891d9f"),
+        ("1.0.4", "clients-v1.0.4", "c64b05dc2faf96bab4732f6565f28ef764dc7fefe7d6b35a828e66de42567124"),
     ):
         old_zip = work / f"old-{version}.zip"
         with urlopen(f"https://github.com/yangskin/PlayableRelay/releases/download/{tag}/playablerelay-client-catalog-{version}.zip", timeout=60) as response:

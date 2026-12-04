@@ -306,6 +306,9 @@ try {
         }
     }
     $report.stage='skills'
+    foreach ($name in 'AGENTS.md','CODEBUDDY.md','CLAUDE.md','.github/copilot-instructions.md') {
+        if (![IO.File]::Exists((Get-RelayChildPath $projectRoot $name))) { throw "Missing project guide: $name" }
+    }
     $capabilities = Get-RelayCapabilityMap
     foreach ($src in ($capabilities['unreal-skills'] + $capabilities['asset-reimport'])) {
         $skill = Get-RelayChildPath $projectRoot (Get-RelayManagedRelative $src)
