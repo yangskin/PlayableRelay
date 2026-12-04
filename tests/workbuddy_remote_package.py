@@ -35,6 +35,7 @@ with tempfile.TemporaryDirectory(prefix='relay-workbuddy-package-') as directory
     assert archive.name == f'playablerelay-remote-deploy-{version}.zip'
     with ZipFile(archive) as bundle:
         names = set(bundle.namelist())
+        assert bundle.read('playablerelay-remote-deploy/LICENSE') == (root / 'LICENSE').read_bytes()
         for name in ('scripts/Expand-RelayVerifiedInitSkill.ps1',
                      'scripts/Install-RelayWorkBuddyProjectSkill.ps1',
                      'scripts/Invoke-RelayRemoteDeployment.ps1',

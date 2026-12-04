@@ -41,6 +41,7 @@ def build_remote_skill(output, field_revision=None):
         basename += f"-field.{field_revision}"
     archive = directory / f"{basename}.zip"
     files = {name: (ROOT / "skills" / SKILL_NAME / name).read_bytes() for name in FIELD_FILES}
+    files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
     checksum = init.with_suffix(".zip.sha256")
     files[f"assets/{init.name}"] = init.read_bytes()
     init_digest = sha256(files[f"assets/{init.name}"]).hexdigest()
