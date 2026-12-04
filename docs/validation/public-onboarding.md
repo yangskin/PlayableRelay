@@ -38,3 +38,19 @@ The distributed WorkBuddy ZIP was extracted and exercised through its Windows Po
 | Local unpublished commit | Verification reported divergent tips. The test read back both original revisions and observed zero restart attempts. |
 
 For reproduction, run `tests/project_bootstrap.ps1` with a fresh fixture and `-EvidencePath`, then run `tests/client_gitea_recovery.py --archive <WorkBuddy ZIP> --bootstrap-evidence <evidence.json>`. Pass `--engine-root <UE 5.9 root>` to include build, editor MCP and PIE. Schedule editor-equipped fixtures sequentially on the same host. Concurrent editor startup in this run returned `editor_open_in_progress` after Git had passed.
+
+## Remote WorkBuddy 1.0.3 conversation and Gitea interruption
+
+On December 4, 2026, WorkBuddy 5.11.3 loaded the released 1.0.3 skill in its native UI. The six installed files matched the ZIP. A new conversation in an empty workspace used the default Hy4 flash model. WorkBuddy deployed the UE 5.9 neutral project and also verified it during the initial conversation. The operator retained that first readiness receipt before injecting the outage.
+
+| Observation | Evidence |
+| --- | --- |
+| Controlled stop outside the conversation | The test instance was already down after initial deployment. The operator started it, matched the registered endpoint and live Git HEAD to the project, then stopped it. The owning process exited and its registered port had no listener. |
+| Single verification request | The operator sent exactly **帮我验证工程** to the same WorkBuddy conversation. WorkBuddy showed `outcome=restarted` and `attempts=1`. There was no operator restart after fault injection. |
+| Independent readiness | The second on-disk receipt reported `action=verify-project`, `status=ready`, `nextAction=null` and nine passed checks. Its Git revision matched the live HEAD recorded immediately before the stop. |
+| Actual PIE | `PlayableRelay.Seed.Play` ran with one success and zero failures. The recovery run ID was `6a2396e0eca8439ea9baf4068d98e98a`. |
+| After the WorkBuddy command | The managed instance was stopped again. A separate HTTP Git read could no longer connect. A read-only check of the bare repository on disk returned the same HEAD as the pre-stop live read and the verification receipt. The cause of service exit was not established. |
+
+The restart count comes from WorkBuddy's displayed response. The canonical project JSON records readiness, Git revision and the PIE report. The activity view did not provide a separate client JSON or full stdout containing the restart count.
+
+The initial and post-outage project receipts have SHA-256 `6e5a9ec2abee31113ff87df40a5b369d0357b23611e128480af48cb8ea95d540` and `8ac8f050debd63acbc211b4412385268608a7945acb6da8f00ee1cddb45a9141`. The recovered run's PIE index has SHA-256 `0051b1f4746e2b1c64def815efa526b2af300da667d76ab2c74ce05752944b14`. The project receipt and PIE index were independently checked against their original remote digests. See the [native upgrade incident](../../skills/playablerelay-remote-deploy/references/remote-incidents.md#native-workbuddy-upgrade-from-102).
