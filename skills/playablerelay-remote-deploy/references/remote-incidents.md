@@ -107,7 +107,7 @@ During the subsequent native acceptance, WorkBuddy successfully ran each action 
 
 In a new workspace, WorkBuddy's default Hy4 flash model read the public guide, selected its previously installed native skill and ran the three actions in separate tool calls. The first independent verification stopped at `git-service`. WorkBuddy reported that loopback Gitea was unavailable. The first failure JSON was unavailable, so the exact error code and the reason the service stopped are unconfirmed. WorkBuddy started the service and ran verification in the same tool session. The resulting independent receipt returned `ready`, nine passed checks and no next action; seed PIE recorded one success and zero failures.
 
-The public guide now directs the agent to execute the pinned `install.ps1 -Mode Deploy` once even if the skill is already installed. Identify this route by its per-attempt receipts and the returned `skillPath` and `receiptPath`. Preserve the first failure and any subsequent recovery receipts. [Public installation guide](https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md)
+During a second new-workspace run, WorkBuddy opened a revision explicitly requesting the public launcher and reported a local policy block on downloading and immediately executing a script. It selected the installed native skill. The public guide now directs WorkBuddy through its native ZIP scanner and installed skill. Other Windows shell clients can use the pinned launcher. A launcher run produces a per-attempt directory with three JSON receipts and returns `skillPath` and `receiptPath`. Record the actual entry point and preserve failed attempts. [Public guide](https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md)
 
 ## Recording a new incident
 
