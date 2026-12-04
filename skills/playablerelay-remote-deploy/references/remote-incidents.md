@@ -97,6 +97,10 @@ WorkBuddy 5.11.3 accepted a one-folder ZIP, scanned it and displayed a safe verd
 
 The operator moved the identified 1.0.0 QA installation to a separate backup directory, then imported client 1.0.1 through the remote WorkBuddy UI. The SHA-256 of that ZIP was `447015a0ec1c150ac68bba92455fcccc7ef35251a55e3453c28a730ebc4ed459`. The client enabled the skill and displayed it in the new-task skill selector. All five installed package files matched the candidate. A natural-language plan attempt on the earlier candidate had returned an unknown error while the default Hy4 flash UI displayed a free-quota reset of 2026-12-04 12:50:03 (UI time). No model or billing setting was changed. The installed version, native selector and file readback establish 1.0.1 discovery. Remote conversation-driven planning and readiness still require model execution.
 
+## dev16 WorkBuddy delivery on December 4, 2026
+
+The dedicated QA computer lacked a GitHub CLI and an authenticated private-release download path. The private release asset ID alone could not deliver client 1.0.2. An authorized maintainer sent a short-lived, read-only GitHub download link for that single ZIP through the designated remote acceptance conversation. The remote operator verified SHA-256 `36b06559a0d4700bd7bb3784d5766fb275c5b76484035e2f4c2f1d7b39fba902`. WorkBuddy then scanned the ZIP, displayed a safe result and presented its installation button. Keep temporary download links and account credentials out of evidence records.
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.
