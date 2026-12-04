@@ -10,11 +10,22 @@ param(
     [string]$SkillsRoot
 )
 $ErrorActionPreference = 'Stop'
+# Agent processes can pass a PowerShell 7 module path to Windows PowerShell 5.1.
+$nativeModules = Join-Path $PSHOME 'Modules'
+if ($nativeModules -notin ($env:PSModulePath -split ';')) {
+    $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
+}
 $digest = 'd1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59'
 $url = 'https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev16/playablerelay-client-catalog-1.0.2.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
+function Get-InstallerDigest([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
 try {
     if (!$SkillsRoot) {
         $SkillsRoot = switch ($Client) {
@@ -43,7 +54,7 @@ try {
     }
     $code = 'HASH_MISMATCH'
     $recovery = "Obtain the original client ZIP from $url and retry."
-    if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ine $digest) {
+    if ((Get-InstallerDigest $Archive) -cne $digest) {
         throw 'Client ZIP does not match the published SHA-256.'
     }
     $code = 'INSTALL_FAILED'
@@ -70,7 +81,7 @@ try {
         foreach ($file in $files) {
             $target = Join-Path $destination $file.FullName.Substring($source.Length + 1)
             if (![IO.File]::Exists($target) -or
-                (Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+                (Get-InstallerDigest $target) -cne (Get-InstallerDigest $file.FullName)) {
                 throw 'Existing skill differs from the released version.'
             }
         }
