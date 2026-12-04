@@ -21,6 +21,7 @@ FIELD_FILES = (
     "scripts/Get-RelayClientQuotaStatus.ps1",
     "scripts/Transfer-RelayEvidence.ps1",
     "scripts/Test-RelayPrivateGitRestore.ps1",
+    "scripts/Watch-RelayGitService.ps1",
     "scripts/Test-RelayOfflineProject.ps1",
     "scripts/offline-sandbox/verify.py",
     "scripts/offline-sandbox/probe.py",

@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory(prefix='relay-workbuddy-package-') as directory
                      'scripts/Install-RelayWorkBuddyProjectSkill.ps1',
                      'scripts/Invoke-RelayRemoteDeployment.ps1',
                      'scripts/Get-RelayClientQuotaStatus.ps1',
+                     'scripts/Watch-RelayGitService.ps1',
                      'scripts/Test-RelayOfflineProject.ps1',
                      'scripts/offline-sandbox/verify.py', 'scripts/offline-sandbox/probe.py',
                      'scripts/offline-sandbox/launcher.cpp'):

@@ -113,6 +113,10 @@ def check(archive, evidence):
         assert (first / incoming).read_text("utf-8") == "from another checkout"
         assert git(first, "diff", "--cached", "--name-only") == "Design/Other changes.txt"
         assert unrelated.read_text("utf-8") == "pending index content"
+        new_asset_copy = work / "asset copy"
+        stop()
+        cloned_asset = action(second, "clone-project", "-Destination", new_asset_copy)
+        assert cloned_asset["remoteRevision"] == published["savedRevision"] and (new_asset_copy / asset).read_bytes() == body
         repeat = action(second, "save-and-push", "-PathsFile", paths, "-Message", "Retry the same operation")
         assert repeat["saveOutcome"] == "unchanged" and repeat["savedRevision"] == published["savedRevision"]
 
