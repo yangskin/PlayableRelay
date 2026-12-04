@@ -1,6 +1,6 @@
 ---
 name: playablerelay-start
-description: Set up or verify a creator's Windows Unreal Engine 5.9 workspace with PlayableRelay, local Git/LFS and project MCP tools. Use for requests to prepare an Unreal development environment.
+description: Set up or verify a Windows UE 5.9 workspace and save, commit, push, sync or pull project changes using its private PlayableRelay Git/LFS repository.
 ---
 
 # Prepare an Unreal workspace
@@ -17,7 +17,15 @@ $entry = Join-Path $skillDirectory 'scripts/start-project.ps1'
 
 For setup, run `provision-project` and then `verify-project` with the same arguments. Relay handles missing Git, LFS, uv, Python, build tools and local private Git hosting. Read the JSON status, failed stage, log and next action. When UE is missing, guide the creator to install UE 5.9 using their Epic account, then resume with the same paths and optional `-EngineRoot`. Report readiness only after verification returns `ready`.
 
-Independent verification automatically restores a stopped managed Git service and checks the original private branch and LFS objects. For later fetches, pulls or pushes, run this skill's `start-project.ps1 -Action ensure-git-service -ProjectDirectory <existing project>` in the same Windows tool call before the requested Git command. Continue on `status=available`. For failures, read `problem.code`, `recovery` and `log`. Preserve the registered port, existing database, repository and credentials. Leave branch reconciliation to a separate user-authorized operation.
+### Save and synchronize an existing project
+
+For a save or sync request, use the existing workspace directly. Inspect the current branch, staged changes and changed files. Call this installed skill's `scripts/start-project.ps1` with Windows PowerShell 5.1. Pass `-ProjectDirectory <existing project>` to each action. For a local save, use `-Action save-project-changes -FilePath <project-relative-file> -Message <description>`. Use `-PathsFile <UTF-8 JSON array file>` in place of `-FilePath` for multiple paths. Include the files the creator asked to save. If packages are open in UE, save them through the project UEEditor MCP before passing `-EditorSaved`. A local save works while Git hosting is stopped. The packaged save sets a per-commit fallback identity when Git lacks one.
+
+For “save and sync”, use `-Action save-and-push` with the same paths and message. For already committed work, use `-Action push-project`. For “get the latest changes”, use `-Action pull-project`. Each transfer brings up the registered service, authenticates, transfers the branch and reads the result in one Windows invocation. Use these actions even when an earlier check said the service was healthy. They also work in a clone tracking the registered repository as `origin`.
+
+For another working copy on this Windows account, use `-Action clone-project -ProjectDirectory <registered source project> -Destination <new checkout directory>`. Select an existing parent outside other repositories. The skill uses the registered private repository's credential helper, fetches Git LFS content and verifies the project identity. Use the new checkout as the project directory for later saves or pulls. These operations require no Git account sign-in dialog.
+
+Read `status`, `branch`, `remoteRevision`, `localAfter` and `clientReceiptPath`. A rejected push leaves the local save available. A pull can fast-forward and preserves unrelated local work. If Git reports divergence or overlapping edits, use `problem.code` and the specific Git error to explain what needs reconciliation. Keep the original branch history. The diagnostic `ensure-git-service` action reports availability during its own call.
 
 In a chat without access to the creator's Windows machine, give an authorized Windows agent the following UTF-8 JSON request, the chosen paths and this same skill. Set `action` to the **single** requested stage. The recipient saves the JSON and passes `-RequestFile <file>` in place of `-Action`. Wait for the resulting Windows JSON before reporting its status. A cloud sandbox is a separate machine.
 

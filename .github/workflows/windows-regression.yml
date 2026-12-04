@@ -251,7 +251,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/client_skills.py --archives $clientDir --init-archive $archive
       - name: Test the public installer with Windows PowerShell 5.1
-        run: python tests/public_install.py
+        run: |
+          if ('${{ github.ref }}' -eq 'refs/heads/main' -or '${{ github.ref_type }}' -eq 'tag') {
+            python tests/public_install.py
+          } else {
+            python tests/public_install.py --candidate
+          }
       - name: Verify WorkBuddy project Skill installation and reuse
         run: |
           python tests/workbuddy_remote_package.py
@@ -305,6 +310,8 @@ jobs:
         run: |
           $client = (Get-ChildItem dist/clients/playablerelay-workbuddy-*.zip).FullName
           python tests/client_gitea_recovery.py --archive $client --bootstrap-evidence (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json')
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/client_git_transfer.py --archive $client --bootstrap-evidence (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json')
       - name: Verify native Memory and Lisp task recovery across clients
         run: |
           $evidence = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json') | ConvertFrom-Json

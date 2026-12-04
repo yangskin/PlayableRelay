@@ -1,4 +1,5 @@
 """Check the public Windows entry point without changing an installed agent profile."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -12,18 +13,22 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
-CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.3.zip"
+CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.4.zip"
 
 
-def check(work):
+def check(work, candidate):
     guide = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
     url = re.search(r"\$uri = '(https://raw\.githubusercontent\.com/yangskin/PlayableRelay/[0-9a-f]{40}/install\.ps1)'", guide)[1]
     digest = re.search(r"\$expected = '([0-9a-f]{64})'", guide)[1]
     installer = work / "install.ps1"
-    with urlopen(url, timeout=30) as download:
-        installer.write_bytes(download.read())
+    if candidate:
+        installer.write_bytes((ROOT / "install.ps1").read_bytes())
+    else:
+        with urlopen(url, timeout=30) as download:
+            installer.write_bytes(download.read())
     assert installer.read_bytes() == (ROOT / "install.ps1").read_bytes()
-    assert sha256(installer.read_bytes()).hexdigest() == digest
+    if not candidate:
+        assert sha256(installer.read_bytes()).hexdigest() == digest
     profile = work / "profile"
     project = profile / "Unreal Projects/MyFirstUE"
     env = dict(os.environ, USERPROFILE=str(profile), LOCALAPPDATA=str(work / "local"), PATH=str(SYSTEM))
@@ -38,27 +43,31 @@ def check(work):
         assert result.returncode == expected, (result.returncode, result.stdout, result.stderr)
         return json.loads(result.stdout)
 
-    first = run("Install")
+    first = run("Install", "-Archive", CATALOG) if candidate else run("Install")
     skill = Path(first["skillPath"])
     expected_skill = profile / ".agents/skills/playablerelay-start/SKILL.md"
     assert skill.samefile(expected_skill), (skill, expected_skill)
     assert first["status"] == "installed" and skill.is_file()
     assert run("Install", "-Archive", CATALOG)["status"] == "reused"
-    old_zip = work / "old-catalog.zip"
-    with urlopen("https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev16/playablerelay-client-catalog-1.0.2.zip", timeout=60) as response:
-        old_zip.write_bytes(response.read())
-    assert sha256(old_zip.read_bytes()).hexdigest() == "d1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59"
-    with ZipFile(old_zip) as bundle:
-        bundle.extractall(work / "old")
-    old_root = work / "old/plugins/playablerelay/skills"
-    old_skill = old_root / "playablerelay-start/SKILL.md"
-    original = old_skill.read_bytes()
-    old_skill.write_bytes(original + b"previous edit")
-    assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG, expected=1)["code"] == "SKILL_CONFLICT"
-    assert old_skill.read_bytes() == original + b"previous edit"
-    old_skill.write_bytes(original)
-    assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG)["status"] == "upgraded"
-    assert old_skill.read_bytes() == skill.read_bytes()
+    for version, tag, prior_digest in (
+        ("1.0.2", "v0.2.0.dev16", "d1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59"),
+        ("1.0.3", "clients-v1.0.3", "be6b26fddbcbb6a038dcd40ed7bdc52a2c861cc62220e13ea810d1ff7b891d9f"),
+    ):
+        old_zip = work / f"old-{version}.zip"
+        with urlopen(f"https://github.com/yangskin/PlayableRelay/releases/download/{tag}/playablerelay-client-catalog-{version}.zip", timeout=60) as response:
+            old_zip.write_bytes(response.read())
+        assert sha256(old_zip.read_bytes()).hexdigest() == prior_digest
+        with ZipFile(old_zip) as bundle:
+            bundle.extractall(work / version)
+        old_root = work / version / "plugins/playablerelay/skills"
+        old_skill = old_root / "playablerelay-start/SKILL.md"
+        original = old_skill.read_bytes()
+        old_skill.write_bytes(original + b"previous edit")
+        assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG, expected=1)["code"] == "SKILL_CONFLICT"
+        assert old_skill.read_bytes() == original + b"previous edit"
+        old_skill.write_bytes(original)
+        assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG)["status"] == "upgraded"
+        assert old_skill.read_bytes() == skill.read_bytes()
     planned = run("Plan", "-Archive", CATALOG)
     receipt = json.loads(Path(planned["receiptPath"]).read_text(encoding="utf-8-sig"))
     assert planned["status"] == receipt["status"] == "planned" and not project.exists()
@@ -74,6 +83,10 @@ def check(work):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--candidate", action="store_true", help="Use the locally built release candidate for the new version.")
+    args = parser.parse_args()
     with TemporaryDirectory(prefix="relay-public-") as temp:
-        check(Path(temp))
-    print("Public download, install, upgrade, reuse, restricted-PATH plan, digest rejection and edit preservation passed.")
+        check(Path(temp), args.candidate)
+    print(("Candidate archive" if args.candidate else "Public download") +
+          ", install, upgrade, reuse, restricted-PATH plan, digest rejection and edit preservation passed.")

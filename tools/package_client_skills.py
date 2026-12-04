@@ -12,9 +12,9 @@ from package import ROOT, add_member
 SKILL = "playablerelay-start"
 PLUGIN = "playablerelay"
 CATALOG = "playablerelay-clients"
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 SOURCE = ROOT / "clients" / SKILL
-DESCRIPTION = "Prepare and verify a Windows Unreal Engine 5.9 development workspace."
+DESCRIPTION = "Set up an Unreal Engine 5.9 workspace on Windows and save, push or pull project changes."
 
 
 def encoded(value):
@@ -46,13 +46,14 @@ def build_clients(init_archive, output):
         raise ValueError("Client pin, archive name and embedded runtime version must agree.")
     output.mkdir(parents=True, exist_ok=True)
     native = {name: (SOURCE / name).read_bytes()
-              for name in ("SKILL.md", "release.json", "scripts/start-project.ps1", "scripts/git-service.ps1")}
+              for name in ("SKILL.md", "release.json", "scripts/start-project.ps1", "scripts/git-service.ps1",
+                           "scripts/git-transfer.ps1")}
     native["scripts/acquire.ps1"] = (ROOT / "skills/playablerelay-bootstrap/scripts/acquire.ps1").read_bytes()
     native[f"assets/{pin['archive']}"] = payload
     workbuddy = dict(native)
     header = (f"version: {VERSION}\nauthor: PlayableRelay\n"
               "display_name: PlayableRelay 虚幻开发环境\ndisplay_name_en: PlayableRelay Unreal Setup\n"
-              "description_zh: 通过对话在 Windows 上准备和验证 UE 5.9 工程、本地 Git 和工程 MCP。\n"
+              "description_zh: 通过对话搭建和验证 Windows UE 5.9 工程，保存改动、推送和拉取最新版本。\n"
               f"description_en: {DESCRIPTION}\n"
               'examples_zh: ["我是新手，帮我规划虚幻开发环境。"]\n'
               'examples_en: ["Help me prepare my Unreal workspace on Windows."]\n')

@@ -8,7 +8,7 @@ function Test-ClientBoundRemote([string]$Project, [string]$Runtime) {
     return $LASTEXITCODE -eq 0
 }
 
-function Confirm-ClientGitService([string]$Project, [string]$Runtime) {
+function Confirm-ClientGitService([string]$Project, [string]$Runtime, [string]$RemoteName='relay') {
     . (Join-Path $Runtime 'scripts/git-tools.ps1')
     . (Join-Path $Runtime 'scripts/gitea.ps1')
     . (Join-Path $Runtime 'scripts/package.ps1')
@@ -22,7 +22,7 @@ function Confirm-ClientGitService([string]$Project, [string]$Runtime) {
         $repo = 'game-' + $projectState.id.Substring(0,16)
         $owner = Get-RelayGiteaOwner $repo
         Enable-RelayGitPath -Refresh
-        $remote = & git.exe -C $Project remote get-url --all relay 2>$null
+        $remote = & git.exe -C $Project remote get-url --all $RemoteName 2>$null
         if ($LASTEXITCODE -or @($remote).Count -ne 1) { throw 'Cannot read the registered relay remote.' }
         $state = Get-RelayGiteaState
         if (!$state.Exists) { throw 'The registered Gitea instance metadata is missing.' }
@@ -40,7 +40,7 @@ function Confirm-ClientGitService([string]$Project, [string]$Runtime) {
         $expected = "$($state.Url)/$owner/$repo.git"
         $result.code='gitea_remote_mismatch'
         $result.recovery='Compare the project registration and relay remote with the original backup.'
-        $push = & git.exe -C $Project remote get-url --push --all relay 2>$null
+        $push = & git.exe -C $Project remote get-url --push --all $RemoteName 2>$null
         if (!$state.Exists -or $remote -cne $expected -or $LASTEXITCODE -or @($push).Count -ne 1 -or $push -cne $expected) {
             throw 'The project remote differs from the registered private repository.'
         }
@@ -103,10 +103,13 @@ function Confirm-ClientGitService([string]$Project, [string]$Runtime) {
 
 function Write-ClientReceipt($Result, [string]$ReportPath, [string]$Runtime) {
     . (Join-Path $Runtime 'scripts/package.ps1')
-    if ($ReportPath) {
-        $file=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
-        Write-RelayJson $file $Result
+    $Result=[pscustomobject]$Result
+    if (!$ReportPath) {
+        $ReportPath=Join-Path $env:LOCALAPPDATA ("PlayableRelay/logs/client-" + $Result.action + "-" + [guid]::NewGuid().ToString('N') + ".json")
     }
+    $file=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
+    $Result | Add-Member -NotePropertyName clientReceiptPath -NotePropertyValue $file
+    Write-RelayJson $file $Result
     [Console]::WriteLine(($Result | ConvertTo-Json -Depth 10))
 }
 

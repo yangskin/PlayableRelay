@@ -7,7 +7,12 @@ param(
     [string]$SddSpace,
     [string]$EngineRoot,
     [string]$ReportPath,
-    [string]$SddReceipt
+    [string]$SddReceipt,
+    [string]$FilePath,
+    [string]$PathsFile,
+    [string]$Message,
+    [string]$Destination,
+    [switch]$EditorSaved
 )
 $ErrorActionPreference = 'Stop'
 # Agent hosts may inherit PowerShell 7 modules. Use the 5.1 built-ins for the
@@ -29,9 +34,22 @@ try {
         }
         $Action = $request.action
     }
-    if ($Action -cnotin 'plan-project','provision-project','verify-project','ensure-git-service') { throw 'Choose a supported project action.' }
+    $history = $Action -cin 'save-project-changes','save-and-push','push-project','pull-project','clone-project'
+    if (!$history -and $Action -cnotin 'plan-project','provision-project','verify-project','ensure-git-service') { throw 'Choose a supported project action.' }
     if ([string]::IsNullOrWhiteSpace($ProjectDirectory)) { throw 'Supply ProjectDirectory on the Windows host.' }
-    if ($Action -ne 'ensure-git-service' -and [string]::IsNullOrWhiteSpace($SddSpace)) { throw 'Supply SddSpace on the Windows host.' }
+    if (!$history -and $Action -ne 'ensure-git-service' -and [string]::IsNullOrWhiteSpace($SddSpace)) { throw 'Supply SddSpace on the Windows host.' }
+    $saving=$Action -cin 'save-project-changes','save-and-push'
+    if (($Action -eq 'clone-project') -ne [bool]$Destination) { throw 'Supply Destination only for clone-project.' }
+    if ($saving) {
+        if ([bool]$FilePath -eq [bool]$PathsFile -or [string]::IsNullOrWhiteSpace($Message)) { throw 'Supply FilePath or PathsFile and a descriptive Message.' }
+        $files=@($FilePath)
+        if ($PathsFile) {
+            $list=Get-Content -LiteralPath $PathsFile -Raw -Encoding UTF8
+            if ($list -notmatch '^\s*\[') { throw 'PathsFile must contain a JSON array of project-relative paths.' }
+            $files=$list | ConvertFrom-Json
+            if (!$files.Count -or @($files | Where-Object { $_ -isnot [string] -or !$_ }).Count) { throw 'Expected one or more literal project-relative paths.' }
+        }
+    } elseif ($FilePath -or $PathsFile -or $Message -or $EditorSaved) { throw 'Save arguments require a save action.' }
 
     $code = 'INCOMPLETE_SKILL'
     $skill = Split-Path $PSScriptRoot -Parent
@@ -53,6 +71,13 @@ try {
     $service = $null
     $registered = [IO.File]::Exists((Join-Path $ProjectDirectory '.playablerelay/project.json'))
     . (Join-Path $PSScriptRoot 'git-service.ps1')
+    if ($history) {
+        . (Join-Path $PSScriptRoot 'git-transfer.ps1')
+        $result = Invoke-ClientProjectTransfer $ProjectDirectory $runtime $Action -Files $files -Message $Message -EditorSaved:$EditorSaved -Destination $Destination
+        Write-ClientReceipt $result $ReportPath $runtime
+        if ($result.status -eq 'failed') { exit 1 }
+        exit 0
+    }
     $resuming = $Action -eq 'provision-project' -and $registered -and (Test-ClientBoundRemote $ProjectDirectory $runtime)
     if ($Action -eq 'ensure-git-service' -or $resuming -or ($Action -eq 'verify-project' -and $registered)) {
         $service = Confirm-ClientGitService $ProjectDirectory $runtime
