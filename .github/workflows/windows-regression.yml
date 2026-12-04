@@ -3,6 +3,8 @@ name: Windows release regression
 on:
   push:
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       playtest_asset_id:
@@ -186,15 +188,20 @@ jobs:
         run: python tests/playtest_delivery.py
       - name: Build the standalone remote deployment skill and SOP
         run: python tools/package_remote_skill.py
-      - name: Build and test native client imports against the published runtime
+      - name: Build and test native client imports against the pinned runtime
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $pin = Get-Content clients/playablerelay-start/release.json -Raw | ConvertFrom-Json
-          $inputDir = Join-Path $env:RUNNER_TEMP 'relay-client-input'
-          gh release download "v$($pin.version)" --pattern $pin.archive --dir $inputDir
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $archive = Join-Path $inputDir $pin.archive
+          $archive = Join-Path 'dist/skills' $pin.archive
+          if ($env:GITHUB_EVENT_NAME -eq 'release' -and $env:GITHUB_REF_NAME -eq "v$($pin.version)") {
+            $inputDir = Join-Path $env:RUNNER_TEMP 'relay-client-input'
+            gh release download "v$($pin.version)" --pattern $pin.archive --dir $inputDir
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $download = Join-Path $inputDir $pin.archive
+            if ((Get-FileHash $download).Hash -ne (Get-FileHash $archive).Hash) { throw 'Published initialization ZIP differs from this checkout.' }
+            $archive = $download
+          }
           python tools/package_client_skills.py --init-archive $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/client_skills.py --init-archive $archive

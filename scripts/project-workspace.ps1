@@ -261,6 +261,12 @@ try {
         Install-WorkspaceRuntime $release
     }
     if (!(Test-Path -LiteralPath $descriptor -PathType Leaf)) { throw 'Missing project descriptor.' }
+    $installedRuntime = Get-RelayChildPath $projectRoot '.playablerelay/runtime'
+    $report.runtimeManifestSha256 = Get-RelayFileDigest (Join-Path $runtime 'release-manifest.json')
+    if ((Get-RelayFileDigest (Join-Path $installedRuntime 'release-manifest.json')) -ine $report.runtimeManifestSha256) {
+        throw 'The installed project runtime differs from this release. Verify with the matching runtime, or review plan-mcp-runtime before upgrading.'
+    }
+    if ($Action -eq 'verify-project') { $null = Test-RelayPackage $installedRuntime }
     $report.checks.project='passed'
     $repoName='game-'+$state.id.Substring(0,16)
     $report.stage='sdd'
@@ -399,13 +405,15 @@ try {
         $report.stage='sdd'; $report.status='sdd-sync-required'; $report.nextAction='verify-project'; $exitCode=2; return
     }
     $report.stage='complete'; $report.status='ready'
-    $report.nextAction='review-brief'
+    $report.nextAction=if ($Action -eq 'provision-project') { 'verify-project' } else { $null }
+    $report.projectFile=$descriptor
     $report.projectId=$state.id
     $report.hostName=[Environment]::MachineName
     $report.verifiedUtc=[DateTime]::UtcNow.ToString('o')
     Write-RelayJson $readyPath $report
     $exitCode=0
 } catch {
+    $report.status='failed'
     $report.error=$_.Exception.Message
     if (!$report.nextAction) { $report.nextAction=$Action }
     $report.problem=Get-WorkspaceProblem $report.stage $report.error

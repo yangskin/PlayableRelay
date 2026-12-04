@@ -1,6 +1,6 @@
 ---
 name: playablerelay-init
-description: Prepare and verify a neutral UE 5.9 environment, then help the creator approve their game brief before implementation.
+description: Prepare, verify and hand over a neutral Windows UE 5.9 development environment.
 ---
 
 # Creator onboarding
@@ -11,8 +11,12 @@ Confirm the creator's project directory and SDD space; reuse choices already sup
 
 1. Call `scripts/initialize.ps1` with `plan-project`, then `provision-project` and `verify-project`, using the same `-ProjectDirectory` and `-SddSpace`. Start with the neutral project. Read returned `status`, `checks`, `stage`, `nextAction` and logs. A plan is not completion. Handle reported missing dependencies and resume with the same inputs after Windows authorization or restart.
 2. UE 5.9 must be installed on the target Windows machine. If absent, guide the creator through installation using their authorized Epic Games installation, then verify `Engine/Build/Build.version` and that the editor and build tools belong to that installation. Resume with `-EngineRoot` when needed. Environment preparation can proceed while the engine is installing. For online SDD, actually write and read back specifications and acceptance criteria through the authorized connector and provide the document link.
-3. Once the neutral environment is provisioned and verified, help the creator author or coauthor at least one page describing their game in `Design/GameBrief.md`, including vision, player actions, scope and acceptance expectations. Run `review-brief -ProjectDirectory <project>` and present the brief and its exact SHA-256. Once the creator explicitly confirms that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <exact SHA-256> -CreatorStatement <creator confirmation>`. After the creator explicitly says to begin implementation, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same exact SHA-256> -CreatorStatement <explicit begin statement>`. If the brief changes, review and confirm its new digest before beginning. Preserve the creator's actual statements.
-4. Implement only after that gate. Discover the project-bound UEEditor MCP stdio schema and invoke named actions; shell commands for UE are client aliases for the same channel. Report unavailable actions rather than bypassing it. The agent performs automation and reports actual assertions, logs and screenshots. Deliver a playable version with launch instructions, objective and controls for the player to play personally. Preserve voluntary feedback in its original meaning with the version.
+3. Finish setup when independent verification returns `ready` with `nextAction: null`. In the creator's language, give the workspace and .uproject paths and summarize the verified local history, Memory, editor connection, build and PIE. Stop here for a setup-only request.
+
+## Later game development
+
+When the creator separately requests game development, help them author or coauthor at least one page describing their game in `Design/GameBrief.md`, including vision, player actions, scope and acceptance expectations. Run `review-brief -ProjectDirectory <project>` and present the brief and its exact SHA-256. Once the creator explicitly confirms that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <exact SHA-256> -CreatorStatement <creator confirmation>`. After the creator explicitly says to begin implementation, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same exact SHA-256> -CreatorStatement <explicit begin statement>`. If the brief changes, review and confirm its new digest before beginning. Preserve the creator's actual statements.
+Implement only after that gate. Discover the project-bound UEEditor MCP stdio schema and invoke named actions; shell commands for UE are client aliases for the same channel. Report unavailable actions rather than bypassing it. The agent performs automation and reports actual assertions, logs and screenshots. Deliver a playable version with launch instructions, objective and controls for the player to play personally. Preserve voluntary feedback in its original meaning with the version.
 
 At handoff, point the creator's agent to the installed project root and its `AGENTS.md`. The project Memory MCP advertises its task context and write instructions during initialization. Verify a shared decision through a fresh connection before reporting the memory service ready.
 

@@ -10,6 +10,10 @@
 
 部署报告中的 `playtest` 字段记录引擎自动化检查。交付时向玩家提供可玩版本、启动入口和按键。玩家自己操作后提供的反馈才记入玩家试玩记录。
 
+### Setup completion
+
+A successful provision returns `ready` and `nextAction: verify-project`. Independent verification returns `ready` and `nextAction: null`. Use `projectDirectory`, `projectFile` and the successful checks to hand the workspace to the creator. The receipt includes `release` and `runtimeManifestSha256` for comparison with the installed client package. A setup-only request ends here; the following actions are available for a later development request.
+
 ### Creator decisions after environment readiness
 
 Use `-ProjectDirectory DIR` with each action and optionally `-ReportPath FILE`. The checks in the local readiness receipt must match this checkout and machine. Confirm and start use the shared project Memory MCP with LLM disabled by default. Each decision refers to the SHA-256 of the exact UTF-8 file bytes in `Design/GameBrief.md`. Changing the file requires review and confirmation of its new digest.

@@ -5,7 +5,7 @@ description: Attach and maintain Windows Unreal projects, save and restore versi
 
 # Project deployment and continuation
 
-Run `relay.cmd` from the matching release package and pass the creator's project path. Initialized projects also include `.playablerelay/runtime/relay.cmd`. Use `relay.cmd help` for actions. For first installation follow the [initialization Skill](../playablerelay-init/SKILL.md): use pinned neutral dev14, verify the neutral environment, then obtain a creator-authored or coauthored brief and explicit confirmation and begin statements before implementation. Samples are maintenance fixtures and require `-ValidationFixture`.
+Run `relay.cmd` from the matching release package and pass the creator's project path. Initialized projects also include `.playablerelay/runtime/relay.cmd`. Use `relay.cmd help` for actions. For first installation follow the [initialization Skill](../playablerelay-init/SKILL.md): verify and hand over the neutral environment. A separate request to implement gameplay requires a creator-confirmed brief and explicit permission to begin. Samples are maintenance fixtures and require `-ValidationFixture`.
 
 Discover schema and call named UE actions through this project's native UEEditor MCP stdio channel. Shell commands for UE are aliases using that channel. Report unavailable actions rather than launching the editor or scripts to bypass it. Git, environment and Memory use their own entry points. A chat-only client hands the work to an authorized Windows executor and reports actual results.
 

@@ -12,7 +12,7 @@ from package import ROOT, add_member
 SKILL = "playablerelay-start"
 PLUGIN = "playablerelay"
 CATALOG = "playablerelay-clients"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 SOURCE = ROOT / "clients" / SKILL
 DESCRIPTION = "Prepare and verify a Windows Unreal Engine 5.9 development workspace."
 
@@ -40,6 +40,10 @@ def build_clients(init_archive, output):
     payload = init_archive.read_bytes()
     if init_archive.name != pin["archive"] or sha256(payload).hexdigest() != pin["sha256"]:
         raise ValueError(f"Expected the released {pin['archive']} with SHA-256 {pin['sha256']}")
+    with ZipFile(init_archive) as archive:
+        manifest = json.loads(archive.read("playablerelay-init/assets/runtime/release-manifest.json"))
+    if manifest["version"] != pin["version"] or pin["archive"] != f"playablerelay-init-{manifest['version']}.zip":
+        raise ValueError("Client pin, archive name and embedded runtime version must agree.")
     output.mkdir(parents=True, exist_ok=True)
     native = {name: (SOURCE / name).read_bytes()
               for name in ("SKILL.md", "release.json", "scripts/start-project.ps1")}
