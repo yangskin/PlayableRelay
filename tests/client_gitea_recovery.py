@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import time
 from zipfile import ZipFile
 
 
@@ -36,11 +37,11 @@ def check(archive, evidence, engine):
     assert expected_remote.startswith(f"http://127.0.0.1:{port}/")
     results = {}
 
-    def action(label, name="ensure-git-service", code=0):
+    def action(label, name="ensure-git-service", code=0, selected_engine=engine):
         report = base / f"recovery-{label}.json"
         args = [*runner, entry, "-Action", name, "-ProjectDirectory", game]
         if name == "verify-project":
-            args += ["-SddSpace", sdd, "-EngineRoot", engine or base / "missing-engine"]
+            args += ["-SddSpace", sdd, "-EngineRoot", selected_engine or base / "missing-engine"]
         if label != "healthy":
             args += ["-ReportPath", report]
         run = subprocess.run(args, env=env, cwd=base, capture_output=True, timeout=1800)
@@ -113,6 +114,24 @@ def check(archive, evidence, engine):
         oid = sha256((game / "Content/Maps/RelayStart.umap").read_bytes()).hexdigest()
         recovered = cache / "objects" / oid[:2] / oid[2:4] / oid
         assert sha256(recovered.read_bytes()).hexdigest() == oid
+        # Stop the server after the healthy preflight, before the actual ls-remote.
+        progress = base / "recovery-mid-operation.json"
+        progress.unlink(missing_ok=True)
+        with ThreadPoolExecutor(1) as pool:
+            pending = pool.submit(action, "mid-operation", "verify-project", 2, None)
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline and not pending.done():
+                if progress.is_file() and json.loads(progress.read_text(encoding="utf-8-sig"))["status"] == "running":
+                    break
+                time.sleep(0.1)
+            else:
+                raise AssertionError("No live verifier receipt after the preflight.")
+            stop()
+            resumed = pending.result()
+        assert resumed["status"] == "engine-required" and resumed["checks"]["gitService"] == "passed"
+        recovery = resumed["gitServiceRecovery"]
+        assert recovery["attempts"] == 1 and recovery["outcome"] == "restarted"
+        assert Path(recovery["firstFailureLog"]).is_file() and recovery["firstFailureError"]
         # A local-only commit must survive an independent check with the actual remote tip intact.
         git("-c", "user.name=QA", "-c", "user.email=qa@localhost.invalid", "commit", "--allow-empty", "-m", "Unpublished QA commit")
         local_tip = git("rev-parse", "HEAD")

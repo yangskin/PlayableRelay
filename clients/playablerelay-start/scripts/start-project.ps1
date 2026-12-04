@@ -87,6 +87,7 @@ try {
         $firstLog = $result.log
         $service = Confirm-ClientGitService $ProjectDirectory $runtime
         $service | Add-Member -NotePropertyName firstFailureLog -NotePropertyValue $firstLog
+        $service | Add-Member -NotePropertyName firstFailureError -NotePropertyValue $result.error
         if ($service.status -eq 'available') {
             $output = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $entry @arguments
             $exitCode = $LASTEXITCODE

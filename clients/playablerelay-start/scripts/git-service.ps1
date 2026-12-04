@@ -1,5 +1,6 @@
 # Loaded after the client has verified and extracted the pinned runtime.
 function Test-ClientBoundRemote([string]$Project, [string]$Runtime) {
+    if (!(Test-Path -LiteralPath (Join-Path $Project '.git'))) { return $false }
     . (Join-Path $Runtime 'scripts/git-tools.ps1')
     Enable-RelayGitPath -Refresh
     if (!(Get-Command git.exe -ErrorAction SilentlyContinue)) { return $false }
