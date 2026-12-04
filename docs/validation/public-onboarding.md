@@ -54,3 +54,5 @@ On December 4, 2026, WorkBuddy 5.11.3 loaded the released 1.0.3 skill in its nat
 The restart count comes from WorkBuddy's displayed response. The canonical project JSON records readiness, Git revision and the PIE report. The activity view did not provide a separate client JSON or full stdout containing the restart count.
 
 The initial and post-outage project receipts have SHA-256 `6e5a9ec2abee31113ff87df40a5b369d0357b23611e128480af48cb8ea95d540` and `8ac8f050debd63acbc211b4412385268608a7945acb6da8f00ee1cddb45a9141`. The recovered run's PIE index has SHA-256 `0051b1f4746e2b1c64def815efa526b2af300da667d76ab2c74ce05752944b14`. The project receipt and PIE index were independently checked against their original remote digests. See the [native upgrade incident](../../skills/playablerelay-remote-deploy/references/remote-incidents.md#native-workbuddy-upgrade-from-102).
+
+Later project saves, independent checkouts, Git LFS transfers and Gitea process observations are recorded in [WorkBuddy project saves and synchronization](workbuddy-project-sync.md).

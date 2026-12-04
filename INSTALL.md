@@ -12,7 +12,7 @@ Use the creator's language and current model. Run the following on the intended 
 
 **For Codex and other Windows agents that permit downloaded launchers, run the pinned installer below once with `-Mode Deploy`.** It checks for an existing skill and runs all three stages in one Windows tool session. Keep the invocation alive until it exits, using the client's background job or polling feature for a long build. The final JSON includes `skillPath` and `receiptPath`.
 
-**In WorkBuddy, use its native skill installation and execution path.** If `playablerelay-start` is missing or older than 1.0.3, download the [official WorkBuddy 1.0.3 skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.3/playablerelay-workbuddy-1.0.3.zip), use **添加技能 → 上传技能**, and complete the client's scan and installation confirmation. The published ZIP SHA-256 is `32802dc788aa8ea5c71958f3c3f0f3d0a41c7517ded20933c14ef345457a397e`. Open a new conversation if the client requires it for discovery.
+**In WorkBuddy, use its native skill installation and execution path.** If `playablerelay-start` is missing or older than 1.0.4, download the [official WorkBuddy 1.0.4 skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.4/playablerelay-workbuddy-1.0.4.zip), use **添加技能 → 上传技能**, and complete the client's scan and installation confirmation. The published ZIP SHA-256 is `59fef7b3c123b3aaa580615ea24a6f617028c7c45dceff8fbef591ca64d74190`. Open a new conversation if the client requires it for discovery.
 
 When the native skill is available, use its installed `scripts/start-project.ps1` for `plan-project`, `provision-project`, then `verify-project`. Keep the Windows tool session alive across all three child processes. Supply a different `-ReportPath` outside the project for each stage. Stop on the first nonzero exit and follow that receipt. If the client blocks a downloaded script, respect the decision and use the scanned native skill. Report which path actually ran.
 
@@ -23,8 +23,8 @@ When the native skill is available, use its installed `scripts/start-project.ps1
 ```powershell
 $client = 'WindowsAgent'
 $project = Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'
-$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/10420cfe32bed2c1a13d2864b9e7dd60fa310fdc/install.ps1'
-$expected = '756f16342dc713f06e4151d42c7040842f6345083e8b31e436472b9fdad7e402'
+$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/9ea42770f14379b85c9484da9ea81f633cba2f38/install.ps1'
+$expected = '547a672707f25d9fab688bd820a979691c312c27c81ae84c183382a4ca53a8d3'
 $file = Join-Path ([IO.Path]::GetTempPath()) ('playablerelay-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $web = New-Object Net.WebClient
@@ -37,11 +37,11 @@ $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file -Client $client -ProjectDirectory $project -Mode Deploy
 ```
 
-The installer verifies the released client catalog before it installs `playablerelay-start`. The installer reuses an identical skill and upgrades an exact 1.0.2 installation. Existing edits produce `SKILL_CONFLICT`. A full deployment calls `plan-project`, `provision-project`, then `verify-project` in independent Windows processes. Missing non-engine tools are provisioned by the runtime. Windows may request elevation.
+The installer verifies the released client catalog before it installs `playablerelay-start`. The installer reuses an identical skill and upgrades exact 1.0.2 and 1.0.3 installations. Existing edits produce `SKILL_CONFLICT`. A full deployment calls `plan-project`, `provision-project`, then `verify-project` in independent Windows processes. Missing non-engine tools are provisioned by the runtime. Windows may request elevation.
 
 For `engine-required`, help the creator locate their UE 5.9 installation or install it through Epic. Resume with the same project and SDD paths, adding `-EngineRoot '<installed UE 5.9 directory>'` when needed. For `restart-required`, report the required restart and resume after Windows returns. For other failures, read the JSON stage, recovery instruction and log. A partially provisioned project retains its identity on retry.
 
-When local Git hosting stops, the installed skill restarts the registered instance and continues verification. Agents can inspect `gitServiceRecovery.outcome` in the receipt. For later fetch, pull or push requests, call the installed skill's `start-project.ps1 -Action ensure-git-service -ProjectDirectory <project>` before Git in the same Windows tool call. Continue on `status=available`. If a different program owns the port, storage is missing, or project and remote disagree, use the returned code, recovery instruction and log. Keep the original repository and any unpublished work.
+For later work the creator can say “帮我保存这份说明并同步” or “帮我把最新的改动拉下来”. The installed skill has dedicated `save-project-changes`, `save-and-push`, `push-project`, `pull-project` and `clone-project` actions. Each network action checks the registered local service, starts it when needed, authenticates and completes the requested transfer within the same process invocation. Agents read `savedRevision`, `remoteRevision` and `clientReceiptPath` to confirm the result. When a push fails after a save, retry with `push-project` using the retained local commit. A conflicting pull preserves the local files and reports the branch or file requiring attention. See the [installed skill instructions](clients/playablerelay-start/SKILL.md).
 
 Only hand over a ready project when the receipt has `action=verify-project`, `status=ready`, and `nextAction=null`. Give the creator the returned `projectFile`, passed checks and `receiptPath`. That completes setup. Gameplay implementation begins separately after the creator confirms their brief and asks to start.
 
@@ -53,6 +53,6 @@ Only hand over a ready project when the receipt has `action=verify-project`, `st
 | Plan without creating the project | `-Mode Plan` |
 | Prepare and verify a workspace | `-Mode Deploy` (default) |
 | Independently verify an existing workspace | `-Mode Verify` |
-| Supply a previously downloaded client catalog | `-Archive '<path to playablerelay-client-catalog-1.0.3.zip>'` |
+| Supply a previously downloaded client catalog | `-Archive '<path to playablerelay-client-catalog-1.0.4.zip>'` |
 
-The public launcher uses client skill 1.0.3 and runtime 0.2.0.dev16. [Pinned release](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.3) · [MIT license](LICENSE)
+The public launcher uses client skill 1.0.4 and runtime 0.2.0.dev16. [Pinned release](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.4) · [MIT license](LICENSE)

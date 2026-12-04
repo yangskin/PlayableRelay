@@ -1,0 +1,25 @@
+# WorkBuddy project saves and synchronization
+
+The WorkBuddy 1.0.4 candidate SHA-256 is `59fef7b3c123b3aaa580615ea24a6f617028c7c45dceff8fbef591ca64d74190`. The bundled 0.2.0.dev16 initialization archive has SHA-256 `1ded15bc046bcb0c50c7428ef15738e71cc5fd407bf0b8e5eaea3d230062d2d3`.
+
+## Local Windows regression
+
+The distributed skill ran under Windows PowerShell 5.1 against a disposable private Gitea and independent Git checkouts. The test disabled interactive Git authentication and cleared the test checkout's author identity. A third, previously absent checkout was created through the distributed skill.
+
+| Case | Observed result |
+| --- | --- |
+| Save and push after stopping Gitea | The scoped save succeeded locally with the fallback commit identity. Push restarted Gitea and the online and bare branch tips both matched `e6d71821ef2ed70b4902338b2d911153ab3925e6`. An unrelated staged file stayed staged. |
+| Clone from a cold start | The skill restarted Gitea, fetched the branch including LFS and created the requested checkout. Repeating the clone to the same path returned `git_clone_destination`. |
+| Publish from a second checkout and pull into the first | The second checkout used the remote name `origin`. From a stopped service it saved and pushed `75a5d5ad3405c8886a9433f3977fbefd56392861`. The original checkout pulled it after another stop. The new text and random 4 KiB LFS asset matched the writer's bytes. The unrelated staged edit survived. |
+| Repeat a save after success | The receipt reported `unchanged` and the remote tip stayed at the same commit. |
+| Divergence and a mismatched push URL | A rejected push retained the new local commit. The following fast-forward-only pull preserved both tips. A mismatched push URL returned `gitea_remote_mismatch`. |
+
+To reproduce, run `tests/project_bootstrap.ps1` against the pinned init ZIP in a dedicated profile. Pass its evidence JSON and the WorkBuddy ZIP to `tests/client_git_transfer.py --bootstrap-evidence <json> --archive <zip>`. The test prints the path to the complete action receipts. Run `tests/client_gitea_recovery.py` on the same bootstrap fixture to exercise verification, missing storage, port conflicts and concurrent recovery.
+
+A second run cloned the private repository with an empty local LFS cache after publishing a new random binary. The checkout contained the original binary bytes at commit `7d1a6ccfad797fa5d6519eca46038d3a115592e8`. In a separate process the field observer captured a test-injected graceful shutdown with exit code 0. The observer record identifies the service PID, parent PID and UTC exit time.
+
+## Remote WorkBuddy field run
+
+In the released 1.0.3 baseline, WorkBuddy used the default Hy4 flash model. It pushed `f7d76f8995202f5cea13e2c35cb3926729bdc707` from the original checkout. A separate checkout pushed `65c55cc355508392f0b5629bf40ee5bc583a58b2` with the first commit as its parent. The first save encountered a missing Git identity. The initial clone opened an interactive credential dialog. Both observations are in the [incident ledger](../../skills/playablerelay-remote-deploy/references/remote-incidents.md#saving-a-project-after-the-verification-command).
+
+The remote operator verified the complete 1.0.4 candidate archive and staged its contents in an isolated project-level WorkBuddy workspace. Opening that workspace displayed a trust prompt. The 1.0.4 conversation and independent file readback are pending at this checkpoint.

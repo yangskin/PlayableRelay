@@ -2,14 +2,14 @@
 
 For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Use the client imports below for native marketplace installation or manual ZIP distribution.
 
-Client release **1.0.3** bundles the Windows initialization release **0.2.0.dev16**. The creator installs one skill, opens a new conversation and chooses an empty Windows project directory and a place for design documents. A first prompt can be *I am new to Unreal. Help me plan the development environment for this workspace. Keep the design documents in Design/SDD.*
+Client release **1.0.4** bundles the Windows initialization release **0.2.0.dev16**. The creator installs one skill, opens a new conversation and chooses an empty Windows project directory and a place for design documents. A first prompt can be *I am new to Unreal. Help me plan the development environment for this workspace. Keep the design documents in Design/SDD.*
 
 | Client | File in `dist/clients/` | Install |
 | --- | --- | --- |
-| WorkBuddy | `playablerelay-workbuddy-1.0.3.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
-| Claude | `playablerelay-claude-skill-1.0.3.zip` | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
-| Codex and Claude Code | `playablerelay-client-catalog-1.0.3.zip` | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
-| ChatGPT | `playablerelay-chatgpt-plugin-1.0.3.zip` | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
+| WorkBuddy | `playablerelay-workbuddy-1.0.4.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
+| Claude | `playablerelay-claude-skill-1.0.4.zip` | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
+| Codex and Claude Code | `playablerelay-client-catalog-1.0.4.zip` | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
+| ChatGPT | `playablerelay-chatgpt-plugin-1.0.4.zip` | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
 
 For a local Codex or Claude Code user, the agent can run the appropriate pair.
 
@@ -30,6 +30,8 @@ On a Windows-capable client, the installed skill runs one named operation at a t
 3. **Hand over the verified workspace.** When independent verification returns `ready` and `nextAction: null`, give the creator the exact `.uproject` path, the checks that passed and the receipt location. End the setup conversation there.
 
 If the creator later requests game development, the deployed project uses its own rules for a confirmed brief and permission to implement. Its Memory and UEEditor MCP configuration is already available.
+
+In an existing project, the creator can ask to save specific files and sync, get the latest changes, or make another local copy. The same skill handles local Git identity, service startup, private repository credentials and Git LFS transfers. The agent can find each operation's JSON receipt at `clientReceiptPath`.
 
 ## Prepare the WorkBuddy marketplace submission
 
