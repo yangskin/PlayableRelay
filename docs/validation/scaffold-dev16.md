@@ -42,4 +42,17 @@ The four client ZIPs, the initialization ZIP and the client checksums were downl
 
 The hosted Windows regression passed on candidate source `0dacf328ed1f2ecdda66ed1b5aeab382a2299224`, including the modified-payload check, long-path Memory readback, private Git/LFS recovery and client archive comparisons. [Final candidate regression](https://github.com/yangskin/PlayableRelay/actions/runs/47275826275)
 
-The dedicated Windows desktop received the WorkBuddy ZIP using an asset-specific, read-only link. The target verified the WorkBuddy SHA-256 and WorkBuddy's native scanner displayed a safe result. At the time of this record, its installation button was awaiting action-time confirmation. Default-model conversation and its independent project receipt remain pending. The candidate remains a private release draft.
+## Remote WorkBuddy conversation
+
+The operator delivered the client ZIP through a private asset-specific download link and verified its digest. WorkBuddy's scanner reported a safe result. After the user authorized the install, the dialog had closed and the skill appeared in the installed list. All five installed files matched the client 1.0.2 ZIP, including the pinned initialization archive.
+
+In a new workspace the creator asked in ordinary language to prepare a first Unreal project and explain where to open it. WorkBuddy kept its default Hy4 flash model, selected `playablerelay-start` and ran the plan, provision and independent verification through the conversation. The operator used Computer Use for the conversation and read the resulting files for acceptance. WorkBuddy handed over `RelaySeed.uproject` and its design document directory. There was no further implementation action.
+
+| Check | Readback on the remote desktop |
+| --- | --- |
+| Independent receipt | `Saved/PlayableRelay/environment-ready.json` recorded `action=verify-project`, `release=0.2.0.dev16`, `status=ready`, JSON `nextAction=null`, the verified manifest digest above and the existing absolute project descriptor. Receipt SHA-256 was `d3a06bc110627e96e075ecafe620dc0d5cb37c19c84204f48dcbf1e84a2d6708`. |
+| Nine checks | Environment, project, SDD, skills, Memory, Git service, build, editor MCP and playtest each returned `passed`. |
+| UE 5.9.0 CL 60738873 | Both runs of `PlayableRelay.Seed.Play` returned one success and zero failures. Provision run `394d871252ae40a1920a1c3d8de064ea` and verify run `eac801abcf564385862793e492ed9f73` each retained an index, automation log and screenshot. |
+| Independent PIE evidence | The verify run's `index.json` had SHA-256 `1a9f78073ff445d58a24fa2d4e2c02f46df23176b7b11f09f9a77723129e753f`. Its `PIE.png` had SHA-256 `d34e75019f5a8ff6b00cfede5db914baa3ce6393046b98f556c355bb83b29eb0`. |
+
+The first evidence check looked for separate files for each action. WorkBuddy had omitted the optional `-ReportPath`. Reading the canonical project receipt resolved the gap without rerunning any operation. Plan and provision were observed in WorkBuddy activity. The independent terminal result was verified from disk. The [field SOP](../../skills/playablerelay-remote-deploy/references/deployment-sop.md) includes both evidence locations.
