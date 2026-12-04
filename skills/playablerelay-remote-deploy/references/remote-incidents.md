@@ -109,6 +109,8 @@ In a new workspace, WorkBuddy's default Hy4 flash model read the public guide, s
 
 During a second new-workspace run, WorkBuddy opened a revision explicitly requesting the public launcher and reported a local policy block on downloading and immediately executing a script. It selected the installed native skill. The public guide now directs WorkBuddy through its native ZIP scanner and installed skill. Other Windows shell clients can use the pinned launcher. A launcher run produces a per-attempt directory with three JSON receipts and returns `skillPath` and `receiptPath`. Record the actual entry point and preserve failed attempts. [Public guide](https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md)
 
+The second run completed using the installed 1.0.2 skill. The operator checked the new project's on-disk `verify-project` receipt: nine checks passed and `nextAction` was null. Its SHA-256 was `653e4a55af1536c9add5adffe25caa1fa8395a3c989fbccb6b91d4fc45600ae9`. Independent PIE run `9620620dbb144b44974f7280fb129596` recorded one success and zero failures. This is native-skill evidence. The downloaded-script path remained blocked by WorkBuddy.
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.
