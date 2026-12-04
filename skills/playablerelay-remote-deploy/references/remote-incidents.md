@@ -114,3 +114,7 @@ The second run completed using the installed 1.0.2 skill. The operator checked t
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.
+
+## Client 1.0.3 follow-up to the interrupted WorkBuddy verification
+
+The 1.0.2 WorkBuddy incident above led to automatic recovery in the public Windows client. On the local test PC, a PowerShell 7 parent initially caused Windows PowerShell 5.1 to miss its built-in `Get-FileHash` during a cold restart. The client now adds its native modules before loading the verified runtime. A stopped disposable Gitea then restarted on its registered port and independent UE 5.9 verification passed all nine checks. Read `gitServiceRecovery` in the client receipt. Existing WorkBuddy installations obtain this behavior by updating their native skill to 1.0.3.

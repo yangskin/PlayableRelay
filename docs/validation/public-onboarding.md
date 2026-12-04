@@ -24,3 +24,17 @@ The Codex project's canonical ready receipt has SHA-256 `b2ac52ebc2403ad656d025e
 The recovery project's native UEEditor MCP exposed 106 engine toolsets, resolved project and engine C++ definitions, passed clangd diagnostics with zero errors, and produced viewport and recorded PIE evidence. Project Memory returned its guidance with LLM integration disabled. UE also generated an untracked `Config/DefaultInput.ini` on its first editor run in both new projects.
 
 The restricted-PATH run exposed an unavailable `Get-FileHash` command. The public installer now uses .NET SHA-256 directly. A hosted Windows run also exposed equivalent short and long TEMP paths. The regression compares the installed file's identity across both representations. Two independent package builds reproduced the original dev16 initialization digest after the public README and offline runtime guide were separated.
+
+## Managed Git recovery in client 1.0.3
+
+The distributed WorkBuddy ZIP was extracted and exercised through its Windows PowerShell 5.1 entry point in disposable Windows profiles. The client's bundled init ZIP matched the published dev16 SHA-256. The native Codex catalog install and skill discovery checks passed. WorkBuddy's remote UI evidence above applies to 1.0.2.
+
+| Injected condition | Observed result |
+| --- | --- |
+| Original service stopped before independent verification | The client started one process on the registered port. Git returned the original branch tip and a fresh LFS cache fetched the map with SHA-256 `1337db14ec98f2500373f81fc45505167ec611116993e009124caa0258d7c924`. Independent UE 5.9 verification returned nine passes and a null next action. Seed PIE run `5f82da9b730b4a18b075c7eab18c0e3c` recorded one success and zero failures. |
+| Service exited during verification | In a separate fixture the test terminated the isolated Gitea process after the healthy preflight. The same client invocation retained the first connection error and log, started the original instance and rechecked Git/LFS. The deliberately missing engine returned its own `engine-required` result. |
+| Healthy service or two concurrent clients after a stop | A healthy call reused the PID. Two independent processes converged on one PID and reported a total of one restart. |
+| Occupied port, missing database, changed listen address or different remote | The client returned `gitea_port_conflict`, `gitea_storage_incomplete`, `gitea_config_mismatch` or `gitea_remote_mismatch` with zero startup attempts. The other listener remained available. The missing database stayed missing. |
+| Local unpublished commit | Verification reported divergent tips. The test read back both original revisions and observed zero restart attempts. |
+
+For reproduction, run `tests/project_bootstrap.ps1` with a fresh fixture and `-EvidencePath`, then run `tests/client_gitea_recovery.py --archive <WorkBuddy ZIP> --bootstrap-evidence <evidence.json>`. Pass `--engine-root <UE 5.9 root>` to include build, editor MCP and PIE. Schedule editor-equipped fixtures sequentially on the same host. Concurrent editor startup in this run returned `editor_open_in_progress` after Git had passed.

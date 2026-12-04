@@ -10,9 +10,9 @@ PlayableRelay sets up a neutral Windows Unreal Engine 5.9 workspace through your
 
 > Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up UE 5.9 development on this Windows PC, verify it, and give me the project path.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.3)
 
-For a first WorkBuddy installation, import the [native skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev16/playablerelay-workbuddy-1.0.2.zip) through its skill scanner. Once installed, use the same one-sentence request.
+For a first WorkBuddy installation, import the [native skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.3/playablerelay-workbuddy-1.0.3.zip) through its skill scanner. Once installed, use the same one-sentence request.
 
 Give the extracted Skill to an agent authorized to execute commands on the target Windows machine. A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session can help plan and review but must hand the verified package, paths and instructions to an authorized Windows executor and report only returned evidence.
 

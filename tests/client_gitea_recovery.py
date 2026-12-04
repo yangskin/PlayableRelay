@@ -59,6 +59,15 @@ def check(archive, evidence, engine):
         subprocess.run([*runner, runtime, "git-service", "-ServiceAction", "stop"], cwd=base,
                        env=env, check=True, capture_output=True, timeout=60)
 
+    def interrupt_fixture(pid):
+        expected = str((host / "bin/gitea.exe").resolve(strict=True))
+        assert Path(expected).is_relative_to(profile)
+        script = ("$ErrorActionPreference='Stop'; $p=Get-Process -Id ([int]$env:QA_GITEA_PID); "
+                  "if ($p.Path -ine $env:QA_GITEA_EXE) { throw 'Fixture process identity changed.' }; "
+                  "$p.Kill(); if (!$p.WaitForExit(10000)) { throw 'Fixture process still running.' }")
+        subprocess.run([windows, "-NoProfile", "-NonInteractive", "-Command", script], cwd=base,
+                       env=dict(env, QA_GITEA_PID=str(pid), QA_GITEA_EXE=expected), check=True, timeout=30)
+
     def verify(label):
         result = action(label, "verify-project", code=0 if engine else 2)
         assert result["status"] == ("ready" if engine else "engine-required"), result
@@ -126,7 +135,7 @@ def check(archive, evidence, engine):
                 time.sleep(0.1)
             else:
                 raise AssertionError("No live verifier receipt after the preflight.")
-            stop()
+            interrupt_fixture(healthy["pid"])
             resumed = pending.result()
         assert resumed["status"] == "engine-required" and resumed["checks"]["gitService"] == "passed"
         recovery = resumed["gitServiceRecovery"]
