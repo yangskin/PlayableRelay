@@ -15,8 +15,8 @@ $nativeModules = Join-Path $PSHOME 'Modules'
 if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
-$digest = 'd1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59'
-$url = 'https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev16/playablerelay-client-catalog-1.0.2.zip'
+$digest = '5f9dabcf649254548fdee05e206b7fe1f69c67e4decab5bdee35b12c2cdeeaeb'
+$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.3/playablerelay-client-catalog-1.0.3.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
@@ -26,13 +26,25 @@ function Get-InstallerDigest([string]$Path) {
     try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
     finally { $sha.Dispose(); $stream.Dispose() }
 }
+function Test-InstallerTree([string]$Directory, $Hashes) {
+    $items=@(Get-ChildItem -LiteralPath $Directory -Recurse -Force)
+    if (@($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { return $false }
+    $files=@($items | Where-Object { !$_.PSIsContainer })
+    $folders=@($items | Where-Object PSIsContainer)
+    if ($files.Count -ne $Hashes.Count -or $folders.Count -ne 2) { return $false }
+    foreach ($file in $files) {
+        $relative=$file.FullName.Substring($Directory.Length + 1).Replace('\','/')
+        if (!$Hashes.ContainsKey($relative) -or (Get-InstallerDigest $file.FullName) -cne $Hashes[$relative]) { return $false }
+    }
+    return $true
+}
 try {
     if (!$SkillsRoot) {
         $SkillsRoot = switch ($Client) {
             Codex { Join-Path $env:USERPROFILE '.agents/skills' }
             ClaudeCode { Join-Path $env:USERPROFILE '.claude/skills' }
             Copilot { Join-Path $env:USERPROFILE '.copilot/skills' }
-            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.2' }
+            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.3' }
         }
     }
     $root = [IO.Directory]::CreateDirectory($SkillsRoot).FullName
@@ -64,6 +76,9 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $unpacked)
     $source = Join-Path $unpacked 'plugins/playablerelay/skills/playablerelay-start'
     $installStatus = 'installed'
+    $mutex = [Threading.Mutex]::new($false,'Local\PlayableRelay-ClientInstallation')
+    try { $owned=$mutex.WaitOne(30000) } catch [Threading.AbandonedMutexException] { $owned=$true }
+    if (!$owned) { throw 'Another client installation is active. Retry this command.' }
     try { [IO.Directory]::Move($source, $destination) } catch [IO.IOException] {
         if (!(Test-Path -LiteralPath $destination)) { throw }
         $code = 'SKILL_CONFLICT'
@@ -72,24 +87,37 @@ try {
         if (!$existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
             throw 'Existing skill location is not an ordinary directory.'
         }
-        $files = @(Get-ChildItem -LiteralPath $source -File -Recurse -Force)
-        $installed = @(Get-ChildItem -LiteralPath $destination -Recurse -Force)
-        if (@($installed | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -or
-            @($installed | Where-Object { !$_.PSIsContainer }).Count -ne $files.Count) {
-            throw 'Existing skill has different contents.'
+        $current=@{}
+        foreach ($file in (Get-ChildItem -LiteralPath $source -File -Recurse -Force)) {
+            $current[$file.FullName.Substring($source.Length+1).Replace('\','/')]=Get-InstallerDigest $file.FullName
         }
-        foreach ($file in $files) {
-            $target = Join-Path $destination $file.FullName.Substring($source.Length + 1)
-            if (![IO.File]::Exists($target) -or
-                (Get-InstallerDigest $target) -cne (Get-InstallerDigest $file.FullName)) {
-                throw 'Existing skill differs from the released version.'
+        if (Test-InstallerTree $destination $current) { $installStatus='reused' }
+        else {
+            # Exact file set and digests from the published 1.0.2 catalog.
+            $previous=@{
+                'SKILL.md'='8e09bc852a21008f8d2528734463bc685f6edee20cfa54d40a40e8878b134093'
+                'assets/playablerelay-init-0.2.0.dev16.zip'='1ded15bc046bcb0c50c7428ef15738e71cc5fd407bf0b8e5eaea3d230062d2d3'
+                'release.json'='e10689c7a0cd86ff998a26c50a231283a3a27eacb12e5048994384d7f0ddaf94'
+                'scripts/acquire.ps1'='7a4125cc587324d1ddc2581932f65b4aa2c72e33c7b6a0d33f0df616f676e0e1'
+                'scripts/start-project.ps1'='8fcdfd3b8db8fe932011dd99c38d9fc8254d554b66726aaef6a431c2c0d1a18b'
             }
+            if (!(Test-InstallerTree $destination $previous)) { throw 'Existing skill differs from the released versions.' }
+            $backup=Join-Path $stage 'previous'
+            [IO.Directory]::Move($destination,$backup)
+            try { [IO.Directory]::Move($source,$destination) }
+            catch {
+                try { [IO.Directory]::Move($backup,$destination) }
+                catch { $stage=$null; throw "Previous skill preserved at $backup. Restore it to $destination." }
+                throw
+            }
+            $installStatus='upgraded'
         }
-        $installStatus = 'reused'
     }
+    $mutex.ReleaseMutex()
+    $owned=$false
     $skill = Join-Path $destination 'SKILL.md'
     if ($Mode -eq 'Install') {
-        [ordered]@{status=$installStatus;version='1.0.2';skillPath=$skill;sha256=$digest} | ConvertTo-Json
+        [ordered]@{status=$installStatus;version='1.0.3';skillPath=$skill;sha256=$digest} | ConvertTo-Json
         exit 0
     }
     $code = 'DEPLOYMENT_FAILED'
@@ -134,6 +162,8 @@ try {
     [ordered]@{status='error';code=$code;message=$_.Exception.Message;recovery=$recovery} | ConvertTo-Json
     exit 1
 } finally {
+    if ($owned) { $mutex.ReleaseMutex() }
+    if ($mutex) { $mutex.Dispose() }
     if ($stage -and [IO.Directory]::Exists($stage)) {
         $path = [IO.Path]::GetFullPath($stage)
         if ([IO.Path]::GetDirectoryName($path) -ieq $root -and

@@ -12,7 +12,7 @@ from package import ROOT, add_member
 SKILL = "playablerelay-start"
 PLUGIN = "playablerelay"
 CATALOG = "playablerelay-clients"
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 SOURCE = ROOT / "clients" / SKILL
 DESCRIPTION = "Prepare and verify a Windows Unreal Engine 5.9 development workspace."
 
@@ -46,7 +46,7 @@ def build_clients(init_archive, output):
         raise ValueError("Client pin, archive name and embedded runtime version must agree.")
     output.mkdir(parents=True, exist_ok=True)
     native = {name: (SOURCE / name).read_bytes()
-              for name in ("SKILL.md", "release.json", "scripts/start-project.ps1")}
+              for name in ("SKILL.md", "release.json", "scripts/start-project.ps1", "scripts/git-service.ps1")}
     native["scripts/acquire.ps1"] = (ROOT / "skills/playablerelay-bootstrap/scripts/acquire.ps1").read_bytes()
     native[f"assets/{pin['archive']}"] = payload
     workbuddy = dict(native)

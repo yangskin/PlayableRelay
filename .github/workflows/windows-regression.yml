@@ -242,6 +242,10 @@ jobs:
             if ((Get-FileHash $download).Hash -ne (Get-FileHash $archive).Hash) { throw 'Published initialization ZIP differs from this checkout.' }
             $archive = $download
             $clientDir = $inputDir
+          } elseif ($env:GITHUB_EVENT_NAME -eq 'release' -and $env:GITHUB_REF_NAME -like 'clients-v*') {
+            $clientDir = Join-Path $env:RUNNER_TEMP 'published-clients'
+            gh release download $env:GITHUB_REF_NAME --pattern 'playablerelay-workbuddy-*.zip' --pattern 'playablerelay-client-catalog-*.zip' --pattern 'playablerelay-claude-skill-*.zip' --pattern 'playablerelay-chatgpt-plugin-*.zip' --pattern SHA256SUMS --dir $clientDir
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           python tools/package_client_skills.py --init-archive $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -297,6 +301,10 @@ jobs:
         run: |
           $skill = Get-ChildItem -LiteralPath dist/skills -Filter '*.zip' | Select-Object -ExpandProperty FullName
           .\tests\project_bootstrap.ps1 -Archive $skill -InstallerDirectory dist\installers -EvidencePath (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json')
+      - name: Recover interrupted local Gitea from the distributed client
+        run: |
+          $client = (Get-ChildItem dist/clients/playablerelay-workbuddy-*.zip).FullName
+          python tests/client_gitea_recovery.py --archive $client --bootstrap-evidence (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json')
       - name: Verify native Memory and Lisp task recovery across clients
         run: |
           $evidence = Get-Content -Raw (Join-Path $env:RUNNER_TEMP 'relay-bootstrap.json') | ConvertFrom-Json

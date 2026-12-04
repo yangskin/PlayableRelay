@@ -7,11 +7,12 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
-CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.2.zip"
+CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.3.zip"
 
 
 def check(work):
@@ -43,6 +44,21 @@ def check(work):
     assert skill.samefile(expected_skill), (skill, expected_skill)
     assert first["status"] == "installed" and skill.is_file()
     assert run("Install", "-Archive", CATALOG)["status"] == "reused"
+    old_zip = work / "old-catalog.zip"
+    with urlopen("https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev16/playablerelay-client-catalog-1.0.2.zip", timeout=60) as response:
+        old_zip.write_bytes(response.read())
+    assert sha256(old_zip.read_bytes()).hexdigest() == "d1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59"
+    with ZipFile(old_zip) as bundle:
+        bundle.extractall(work / "old")
+    old_root = work / "old/plugins/playablerelay/skills"
+    old_skill = old_root / "playablerelay-start/SKILL.md"
+    original = old_skill.read_bytes()
+    old_skill.write_bytes(original + b"previous edit")
+    assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG, expected=1)["code"] == "SKILL_CONFLICT"
+    assert old_skill.read_bytes() == original + b"previous edit"
+    old_skill.write_bytes(original)
+    assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG)["status"] == "upgraded"
+    assert old_skill.read_bytes() == skill.read_bytes()
     planned = run("Plan", "-Archive", CATALOG)
     receipt = json.loads(Path(planned["receiptPath"]).read_text(encoding="utf-8-sig"))
     assert planned["status"] == receipt["status"] == "planned" and not project.exists()
@@ -60,4 +76,4 @@ def check(work):
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="relay-public-") as temp:
         check(Path(temp))
-    print("Public download, install, reuse, restricted-PATH plan, digest rejection and edit preservation passed.")
+    print("Public download, install, upgrade, reuse, restricted-PATH plan, digest rejection and edit preservation passed.")

@@ -17,6 +17,8 @@ $entry = Join-Path $skillDirectory 'scripts/start-project.ps1'
 
 For setup, run `provision-project` and then `verify-project` with the same arguments. Relay handles missing Git, LFS, uv, Python, build tools and local private Git hosting. Read the JSON status, failed stage, log and next action. When UE is missing, guide the creator to install UE 5.9 using their Epic account, then resume with the same paths and optional `-EngineRoot`. Report readiness only after verification returns `ready`.
 
+Independent verification automatically restores a stopped managed Git service and checks the original private branch and LFS objects. For later fetches, pulls or pushes, run this skill's `start-project.ps1 -Action ensure-git-service -ProjectDirectory <existing project>` in the same Windows tool call before the requested Git command. Continue on `status=available`. For failures, read `problem.code`, `recovery` and `log`. Preserve the registered port, existing database, repository and credentials. Leave branch reconciliation to a separate user-authorized operation.
+
 In a chat without access to the creator's Windows machine, give an authorized Windows agent the following UTF-8 JSON request, the chosen paths and this same skill. Set `action` to the **single** requested stage. The recipient saves the JSON and passes `-RequestFile <file>` in place of `-Action`. Wait for the resulting Windows JSON before reporting its status. A cloud sandbox is a separate machine.
 
 ```json
