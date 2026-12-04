@@ -1,6 +1,6 @@
 # 第一阶段交接
 
-UE 5.9 当前脚手架候选为 `0.2.0.dev16`，四种客户端导入包为 `1.0.2`。建立新工程后，Agent 独立复验，在 `ready` 回执中交付工程路径和检查结果。干净 Windows 的依赖安装、本机 UE 编译和 PIE、各客户端的实测范围见[本轮验收](validation/scaffold-dev16.md)。
+UE 5.9 脚手架已发布 `0.2.0.dev16` 私有预发布版，四种客户端导入包均为 `1.0.2`。远端 WorkBuddy 默认模型 Hy4 flash 已通过对话建立新工程，独立复验完成后交付了工程路径。九项检查全部通过，最终回执为 `ready`、`nextAction: null`。[发布下载](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16) · [本轮验收](validation/scaffold-dev16.md)
 
 阶段一验收 Windows 上由 Agent 自动搭建的私有 Git 服务和 UE 外部开发环境。用户将独立初始化 Skill 交给能够执行本机命令的 Agent，就可以要求它准备 uv、工具 Python、Git/LFS、Gitea、MSVC 和 Windows SDK。验收覆盖真实 Win64 编译、链接和运行，以及工程保存、私有托管和恢复。用户自行维护引擎安装。原开发计划中的 UE 5.8 种子、编译与试玩作为装有该引擎时可运行的兼容性回归。[开发计划](https://chatgpt.com/space/page_d4cbe096cb2c8191ac315a946e255bfb) · [产品策划](https://chatgpt.com/space/page_9b81682e34708191835b9962ec68a1b2)
 

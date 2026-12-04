@@ -56,3 +56,9 @@ In a new workspace the creator asked in ordinary language to prepare a first Unr
 | Independent PIE evidence | The verify run's `index.json` had SHA-256 `1a9f78073ff445d58a24fa2d4e2c02f46df23176b7b11f09f9a77723129e753f`. Its `PIE.png` had SHA-256 `d34e75019f5a8ff6b00cfede5db914baa3ce6393046b98f556c355bb83b29eb0`. |
 
 The first evidence check looked for separate files for each action. WorkBuddy had omitted the optional `-ReportPath`. Reading the canonical project receipt resolved the gap without rerunning any operation. Plan and provision were observed in WorkBuddy activity. The independent terminal result was verified from disk. The [field SOP](../../skills/playablerelay-remote-deploy/references/deployment-sop.md) includes both evidence locations.
+
+## Published release
+
+The private GitHub prerelease tag `v0.2.0.dev16` resolves to tested source `0dacf328ed1f2ecdda66ed1b5aeab382a2299224`. After publication, Windows PowerShell downloaded the pinned initialization ZIP by tag, checked its hash and installed it in a fresh directory. All four client ZIPs and their checksums were downloaded again. The imports matched independent builds, and native Codex and Claude Code discovery passed. The release includes the updated field SOP and incident ledger in the `field.2` ZIP with its checksum. [Release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16)
+
+The release-triggered Windows regression completed successfully at the tagged commit. Its client tests downloaded the published archives. [Post-publication regression](https://github.com/yangskin/PlayableRelay/actions/runs/47282442978)
