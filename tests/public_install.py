@@ -39,7 +39,8 @@ def check(work):
 
     first = run("Install")
     skill = Path(first["skillPath"])
-    assert skill == profile / ".agents/skills/playablerelay-start/SKILL.md"
+    expected_skill = profile / ".agents/skills/playablerelay-start/SKILL.md"
+    assert skill.samefile(expected_skill), (skill, expected_skill)
     assert first["status"] == "installed" and skill.is_file()
     assert run("Install", "-Archive", CATALOG)["status"] == "reused"
     planned = run("Plan", "-Archive", CATALOG)
