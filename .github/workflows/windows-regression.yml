@@ -7,6 +7,10 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      cold_scaffold:
+        description: Test a client ZIP with default PowerShell in a fresh Windows Server Core container
+        type: boolean
+        default: false
       playtest_asset_id:
         description: Private release asset ID of the ZIP or its first part
         required: false
@@ -37,6 +41,40 @@ permissions:
   contents: read
 
 jobs:
+  cold-scaffold:
+    if: github.event_name == 'workflow_dispatch' && inputs.cold_scaffold
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build the pinned client and prepare isolated mounts
+        shell: pwsh
+        run: |
+          python tools/package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/package_client_skills.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory cold-input, cold-evidence | Out-Null
+          Copy-Item dist/clients/playablerelay-workbuddy-*.zip cold-input/workbuddy.zip
+          Copy-Item tests/cloud_clean_scaffold.ps1 cold-input/
+      - name: Provision missing Windows tools through the client entry point
+        shell: pwsh
+        run: |
+          $inputMount = (Resolve-Path cold-input).Path + ':C:\input:ro'
+          $evidenceMount = (Resolve-Path cold-evidence).Path + ':C:\evidence'
+          docker run --rm --isolation=process -v $inputMount -v $evidenceMount mcr.microsoft.com/dotnet/framework/runtime:4.8-windowsservercore-ltsc2022 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\input\cloud_clean_scaffold.ps1 -Archive C:\input\workbuddy.zip -Evidence C:\evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clean-windows-scaffold
+          path: cold-evidence
   fetch-playtest:
     if: github.event_name == 'workflow_dispatch' && github.event.repository.private && inputs.playtest_asset_id != ''
     # Private draft assets require push visibility. Only this download job
@@ -124,7 +162,7 @@ jobs:
             standalone-evidence/replay/**/result.json
           if-no-files-found: warn
   release:
-    if: github.event_name != 'workflow_dispatch' || inputs.playtest_asset_id == ''
+    if: github.event_name != 'workflow_dispatch' || (inputs.playtest_asset_id == '' && !inputs.cold_scaffold)
     runs-on: windows-latest
     defaults:
       run:
