@@ -85,10 +85,23 @@ try {
         $marker="`nUser-edited acceptance marker $([guid]::NewGuid().ToString('N'))`n"
         [IO.File]::AppendAllText($tasks,$marker)
         $hash=(Get-FileHash -LiteralPath $tasks).Hash
+        $document=Join-Path $game '.playablerelay/runtime/docs/project-api.md'
+        $original=[IO.File]::ReadAllBytes($document)
+        $stale=Join-Path $game 'Saved/PlayableRelay/environment-ready.json'
+        try {
+            [IO.File]::AppendAllText($document,"Tampered in the disposable fixture.")
+            [IO.File]::WriteAllText($stale,'{"status":"ready"}')
+            $failedPath=Join-Path $base 'modified-payload.json'
+            & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action verify-project -ProjectDirectory $game -SddSpace $sdd -ReportPath $failedPath | Out-Null
+            $code=$LASTEXITCODE
+            $failed=Get-Content -LiteralPath $failedPath -Raw | ConvertFrom-Json
+            Assert-That ($code -eq 1 -and $failed.status -eq 'failed' -and $failed.stage -eq 'project' -and $failed.error -like '*SHA256 mismatch: docs/project-api.md*') 'Modified runtime file with the original manifest passed verification.'
+            Assert-That (!(Test-Path -LiteralPath $stale)) 'A stale ready receipt survived failed verification.'
+        } finally { [IO.File]::WriteAllBytes($document,$original) }
         $second=Provision 'resume'
         Assert-That ((Get-FileHash -LiteralPath $tasks).Hash -eq $hash) 'Resume changed the user-edited SDD file.'
         Assert-That ((@(Git @('remote','get-url','relay') $game)[-1]) -eq $remote) 'Resume changed repository.'
-        $report.steps=[ordered]@{sdd='passed';skills='passed';memory='passed';cloneLfs='passed';runtimeVerify='passed';privateFiles='passed';resume='passed'}
+        $report.steps=[ordered]@{sdd='passed';skills='passed';memory='passed';cloneLfs='passed';runtimeVerify='passed';privateFiles='passed';modifiedPayload='passed';resume='passed'}
         $report.passed=$true
     } finally { Pop-Location }
 } catch { $report.passed=$false; $report.failure=$_.Exception.Message; throw }
