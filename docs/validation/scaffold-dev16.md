@@ -40,4 +40,6 @@ Microsoft Installer could not export the component selection for the new Build T
 
 The four client ZIPs, the initialization ZIP and the client checksums were downloaded from the private draft release. Independent builds matched the downloaded bytes. Tests ran on the downloads, including native Codex and Claude Code discovery. Hosted Windows regression on future matching releases downloads these same asset types before testing.
 
-The dedicated Windows desktop received the WorkBuddy ZIP using an asset-specific, read-only link. The target verified the WorkBuddy SHA-256 and WorkBuddy's native scanner displayed a safe result. The installation confirmation, default-model conversation and its independent project receipt are separate checkpoints.
+The hosted Windows regression passed on candidate source `0dacf328ed1f2ecdda66ed1b5aeab382a2299224`, including the modified-payload check, long-path Memory readback, private Git/LFS recovery and client archive comparisons. [Final candidate regression](https://github.com/yangskin/PlayableRelay/actions/runs/47275826275)
+
+The dedicated Windows desktop received the WorkBuddy ZIP using an asset-specific, read-only link. The target verified the WorkBuddy SHA-256 and WorkBuddy's native scanner displayed a safe result. At the time of this record, its installation button was awaiting action-time confirmation. Default-model conversation and its independent project receipt remain pending. The candidate remains a private release draft.
