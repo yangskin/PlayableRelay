@@ -60,14 +60,14 @@ try {
     # verified files so one action cannot change which code the next one loads.
     $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
     $scratch = Join-Path $temp ('pr-' + [guid]::NewGuid().ToString('N'))
-    $destination = Join-Path $scratch 'i'
+    $initDirectory = Join-Path $scratch 'i'
     $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-    $receipt = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'acquire.ps1') -Archive $payload -Destination $destination
+    $receipt = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'acquire.ps1') -Archive $payload -Destination $initDirectory
     if ($LASTEXITCODE -ne 0) { $receipt; exit $LASTEXITCODE }
 
     $code = 'INIT_FAILED'
-    $runtime = Join-Path $destination 'assets/runtime'
-    $entry = Join-Path $destination 'scripts/initialize.ps1'
+    $runtime = Join-Path $initDirectory 'assets/runtime'
+    $entry = Join-Path $initDirectory 'scripts/initialize.ps1'
     $service = $null
     $registered = [IO.File]::Exists((Join-Path $ProjectDirectory '.playablerelay/project.json'))
     . (Join-Path $PSScriptRoot 'git-service.ps1')
