@@ -245,6 +245,8 @@ jobs:
           python tools/package_client_skills.py --init-archive $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/client_skills.py --archives $clientDir --init-archive $archive
+      - name: Test the public installer with Windows PowerShell 5.1
+        run: python tests/public_install.py
       - name: Verify WorkBuddy project Skill installation and reuse
         run: |
           python tests/workbuddy_remote_package.py

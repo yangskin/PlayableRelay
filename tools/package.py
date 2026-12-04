@@ -44,7 +44,9 @@ def release_files(root):
 
 
 def checked_data(root, name):
-    data = (root / name).read_bytes()
+    # The offline guide ships with the runtime. Public onboarding can change independently.
+    source = "skills/playablerelay-init/runtime-README.md" if name == "README.md" else name
+    data = (root / source).read_bytes()
     if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
         raise ValueError(f"Missing Git LFS content in {name}. Run git lfs pull.")
     if name.endswith((".umap", ".uasset")) and data[:4] != bytes.fromhex("c1 83 2a 9e"):
