@@ -103,6 +103,12 @@ The dedicated QA computer lacked a GitHub CLI and an authenticated private-relea
 
 During the subsequent native acceptance, WorkBuddy successfully ran each action without supplying separate report paths. The initial evidence check found both PIE results and missed the independent readiness JSON. Following the verify run back to the project and opening `Saved/PlayableRelay/environment-ready.json` confirmed nine passes, `verify-project`, `ready` and a null next action. Its SHA-256 was `d3a06bc110627e96e075ecafe620dc0d5cb37c19c84204f48dcbf1e84a2d6708`. No rerun was necessary. The default model was Hy4 flash and all five installed skill files matched client 1.0.2. The SOP now describes how to find the canonical receipt and preserve earlier per-action output when required.
 
+## Public guide opened with an existing client skill (dev16)
+
+In a new workspace, WorkBuddy's default Hy4 flash model read the public guide, selected its previously installed native skill and ran the three actions in separate tool calls. The first independent verification stopped at `git-service`. WorkBuddy reported that loopback Gitea was unavailable. The first failure JSON was unavailable, so the exact error code and the reason the service stopped are unconfirmed. WorkBuddy started the service and ran verification in the same tool session. The resulting independent receipt returned `ready`, nine passed checks and no next action; seed PIE recorded one success and zero failures.
+
+The public guide now directs the agent to execute the pinned `install.ps1 -Mode Deploy` once even if the skill is already installed. Identify this route by its per-attempt receipts and the returned `skillPath` and `receiptPath`. Preserve the first failure and any subsequent recovery receipts. [Public installation guide](https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md)
+
 ## Recording a new incident
 
 Preserve the first attempt. Record the release and SHA-256, environment, failing step, exit code, searchable error, recovery performed and rerun evidence. Identify unverified causes. Keep field incidents distinct from expected status codes, injected failures and observations on another device.
