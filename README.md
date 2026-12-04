@@ -2,7 +2,15 @@
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 
-PlayableRelay helps a creator and an agent prepare and verify a neutral Windows Unreal Engine 5.9 development workspace. Start with the pinned neutral `playablerelay-init-0.2.0.dev16.zip` from the private [GitHub release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16). If private GitHub is inaccessible, use a trusted mirror or offline copy of that same package. Verify its trusted SHA-256 before extracting it. [Initialization Skill](skills/playablerelay-init/SKILL.md)
+PlayableRelay sets up a neutral Windows Unreal Engine 5.9 workspace through your agent and verifies it with a build and an editor play session.
+
+**Copy into your Windows agent:**
+
+> 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 在这台电脑搭好 UE 5.9 开发环境，独立验证后告诉我工程路径。
+
+> Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up UE 5.9 development on this Windows PC, verify it, and give me the project path.
+
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16)
 
 Give the extracted Skill to an agent authorized to execute commands on the target Windows machine. A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session can help plan and review but must hand the verified package, paths and instructions to an authorized Windows executor and report only returned evidence.
 
@@ -25,7 +33,7 @@ Saved level objects can be queried using `relay.cmd find-object` and the project
 
 For agent-driven environment removal, use Windows PowerShell 5.1 and ask the agent to run `plan-remove-environment` with either `-Scope Project -ProjectDirectory <directory>` or `-Scope UserTools`. Review the managed targets and byte counts, then explicitly decide whether to remove them. Only after that decision run `remove-environment` with the same scope and `-PlanSha256 <planSha256>` from the reviewed plan. Preserve project source and history, private Gitea, Memory, UE and shared installers; report retained and blocked items. Verify removal in clean tests. Remote WorkBuddy removal follows local acceptance.
 
-The lightweight [bootstrap Skill](skills/playablerelay-bootstrap/SKILL.md) can acquire the pinned initialization ZIP from GitHub, an authorized HTTPS mirror or an offline file. For a private release, the executor can obtain the ZIP through an authorized connection and pass its local path to the bootstrap. The [development plan](docs/development-plan.md) tracks the workflow and its acceptance evidence. [GitHub release assets](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16)
+The lightweight [bootstrap Skill](skills/playablerelay-bootstrap/SKILL.md) can acquire the pinned initialization ZIP from GitHub, an HTTPS mirror or an offline file. The [development plan](docs/development-plan.md) tracks the workflow and its acceptance evidence.
 
 For a dedicated C++ toolchain installed by this release, review `plan-remove-build-tools`. An eligible plan identifies one Microsoft Build Tools installation. After the creator accepts the impact on other projects, run `remove-build-tools -PlanSha256 <digest> -AcceptSharedImpact`. Windows may ask for elevation. [Removal scope and recovery](docs/environment-removal.md)
 

@@ -1,5 +1,7 @@
 # Install PlayableRelay in an agent client
 
+For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Use the client imports below for native marketplace installation or manual ZIP distribution.
+
 Client release **1.0.2** bundles the Windows initialization release **0.2.0.dev16**. The creator installs one skill, opens a new conversation and chooses an empty Windows project directory and a place for design documents. A first prompt can be *I am new to Unreal. Help me plan the development environment for this workspace. Keep the design documents in Design/SDD.*
 
 | Client | File in `dist/clients/` | Install |
@@ -37,7 +39,7 @@ Use the WorkBuddy ZIP from the table. Its single skill folder contains English i
 
 ## Build and verify
 
-The packaging input is the exact init ZIP from the [private dev16 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16). An authorized maintainer places it in `dist/skills/` or supplies `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP, so users can plan without GitHub credentials, Git, Python or uv. Provisioning uses the normal dependency sources and Windows permissions.
+The packaging input is the exact init ZIP from the [public dev16 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP, so users can plan without GitHub credentials, Git, Python or uv. Provisioning uses the normal dependency sources and Windows permissions.
 
 ```powershell
 uv run --locked python tools/package_client_skills.py

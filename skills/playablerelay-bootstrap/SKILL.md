@@ -3,7 +3,7 @@ name: playablerelay-bootstrap
 description: Acquire the pinned PlayableRelay initialization Skill on Windows for a client starting without development tools.
 ---
 
-Use this Skill when a user wants to start a PlayableRelay project and only has this small bootstrap package. Run Windows PowerShell 5.1; Git, Python and uv are not prerequisites. The packaged release.json pins the init ZIP version and SHA-256. The default URL is a private GitHub release: access must be provided separately. Do not ask the user to paste credentials into chat or expose credentials in a command line. If access fails, ask for the ZIP via a secure local path or an authorized HTTPS mirror.
+Use this Skill to acquire the pinned initialization package with Windows PowerShell 5.1. The public release accepts anonymous downloads. Git, Python and uv are not prerequisites. The packaged release.json pins the init ZIP version and SHA-256. If the download is unavailable, use the same archive from a local path or an authorized HTTPS mirror. For a full deployment from a new conversation, follow the [public installation guide](https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md).
 
 An executor with an authorized repository connection can supply the ZIP locally. If its credential manager already supplies `PLAYABLERELAY_GITHUB_TOKEN` in the process environment, the default acquisition uses GitHub's release asset API. Credentials go only to the pinned repository's GitHub API calls. An explicit mirror URI receives an anonymous request.
 
