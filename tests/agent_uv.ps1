@@ -20,6 +20,7 @@ $receipts = Join-Path $temp 'result.json'
 [IO.Directory]::CreateDirectory($caller) | Out-Null
 [IO.Directory]::CreateDirectory((Join-Path $pkg 'scripts')) | Out-Null
 Copy-Item -LiteralPath (Join-Path $PackageRoot 'offline') -Destination $pkg -Recurse
+Copy-Item -LiteralPath (Join-Path $PackageRoot 'scripts/remove-environment.ps1') -Destination (Join-Path $pkg 'scripts')
 $stub = @'
 param([string]$Action, [switch]$PlanOnly, [switch]$Offline, [switch]$WithLocalService,
       [string]$Project, [string]$EngineRoot, [string]$InstallerDirectory)
