@@ -2,8 +2,11 @@
 import json
 import os
 from pathlib import Path
+from hashlib import sha256
+import re
 import subprocess
 from tempfile import TemporaryDirectory
+from urllib.request import urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +15,14 @@ CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.2.zip"
 
 
 def check(work):
+    guide = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    url = re.search(r"\$uri = '(https://raw\.githubusercontent\.com/yangskin/PlayableRelay/[0-9a-f]{40}/install\.ps1)'", guide)[1]
+    digest = re.search(r"\$expected = '([0-9a-f]{64})'", guide)[1]
+    installer = work / "install.ps1"
+    with urlopen(url, timeout=30) as download:
+        installer.write_bytes(download.read())
+    assert installer.read_bytes() == (ROOT / "install.ps1").read_bytes()
+    assert sha256(installer.read_bytes()).hexdigest() == digest
     project = work / "My First UE"
     profile = work / "profile"
     env = dict(os.environ, USERPROFILE=str(profile), LOCALAPPDATA=str(work / "local"), PATH=str(SYSTEM))
@@ -20,7 +31,7 @@ def check(work):
 
     def run(mode, *args, expected=0):
         command = [SYSTEM / "WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-NonInteractive",
-                   "-ExecutionPolicy", "Bypass", "-File", ROOT / "install.ps1", "-Client", "Codex",
+                   "-ExecutionPolicy", "Bypass", "-File", installer, "-Client", "Codex",
                    "-ProjectDirectory", project, "-Mode", mode, *args]
         result = subprocess.run(command, cwd=work, env=env, capture_output=True, timeout=180)
         assert result.returncode == expected, (result.returncode, result.stdout, result.stderr)

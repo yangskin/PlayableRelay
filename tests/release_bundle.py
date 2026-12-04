@@ -39,7 +39,8 @@ def check_release(directory):
             assert installed.read(RUNTIME + name) == data, name
             if name in manifest["files"]:
                 assert sha256(data).hexdigest() == manifest["files"][name], name
-                assert (ROOT / name).read_bytes() == data, name
+                source = "skills/playablerelay-init/runtime-README.md" if name == "README.md" else name
+                assert (ROOT / source).read_bytes() == data, name
         for name in (ROOT / "seed-files.txt").read_text("utf-8-sig").splitlines():
             assert "seed/" + name in manifest["files"], name
         example = "examples/snake-3d/"
