@@ -1,8 +1,10 @@
 # 第一阶段交接
 
+UE 5.9 当前脚手架候选为 `0.2.0.dev16`，四种客户端导入包为 `1.0.2`。建立新工程后，Agent 独立复验，在 `ready` 回执中交付工程路径和检查结果。干净 Windows 的依赖安装、本机 UE 编译和 PIE、各客户端的实测范围见[本轮验收](validation/scaffold-dev16.md)。
+
 阶段一验收 Windows 上由 Agent 自动搭建的私有 Git 服务和 UE 外部开发环境。用户将独立初始化 Skill 交给能够执行本机命令的 Agent，就可以要求它准备 uv、工具 Python、Git/LFS、Gitea、MSVC 和 Windows SDK。验收覆盖真实 Win64 编译、链接和运行，以及工程保存、私有托管和恢复。用户自行维护引擎安装。原开发计划中的 UE 5.8 种子、编译与试玩作为装有该引擎时可运行的兼容性回归。[开发计划](https://chatgpt.com/space/page_d4cbe096cb2c8191ac315a946e255bfb) · [产品策划](https://chatgpt.com/space/page_9b81682e34708191835b9962ec68a1b2)
 
-## 当前交付 0.1.0.dev5
+## 早期交付 0.1.0.dev5
 
 给创作者的文件是 `dist/skills/playablerelay-init-0.1.0.dev5.zip`，SHA-256 为 `8f2ef1cfc7beb92c892df8c54406057929f84a3539f903f4585ddd467fe28c0f`。Skill 内嵌部署包的全部文件。独立部署 ZIP 为 `dist/PlayableRelay-0.1.0.dev5.zip`，SHA-256 为 `ef6a8d7a26c0bc02877f80473ee0d039715b13a17d2139c6651f3848aa951ce1`，发布清单覆盖 40 个文件。在第二个输出目录重建，两份 ZIP 分别与第一次构建逐字节一致。
 

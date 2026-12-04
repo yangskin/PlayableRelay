@@ -46,4 +46,4 @@ uv run --locked python tests/client_skills.py --codex codex --claude claude
 
 The CLI flags are optional. Supply actual executable paths when the tools are installed outside PATH. The test uses temporary client profiles and a fresh independent workspace.
 
-[Client acceptance record](../docs/validation/native-clients.md)
+[Current scaffold acceptance](../docs/validation/scaffold-dev16.md) · [Earlier client acceptance](../docs/validation/native-clients.md)
