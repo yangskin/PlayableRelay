@@ -232,17 +232,19 @@ jobs:
         run: |
           $pin = Get-Content clients/playablerelay-start/release.json -Raw | ConvertFrom-Json
           $archive = Join-Path 'dist/skills' $pin.archive
+          $clientDir = 'dist/clients'
           if ($env:GITHUB_EVENT_NAME -eq 'release' -and $env:GITHUB_REF_NAME -eq "v$($pin.version)") {
             $inputDir = Join-Path $env:RUNNER_TEMP 'relay-client-input'
-            gh release download "v$($pin.version)" --pattern $pin.archive --dir $inputDir
+            gh release download "v$($pin.version)" --pattern $pin.archive --pattern 'playablerelay-workbuddy-*.zip' --pattern 'playablerelay-client-catalog-*.zip' --pattern 'playablerelay-claude-skill-*.zip' --pattern 'playablerelay-chatgpt-plugin-*.zip' --pattern SHA256SUMS --dir $inputDir
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             $download = Join-Path $inputDir $pin.archive
             if ((Get-FileHash $download).Hash -ne (Get-FileHash $archive).Hash) { throw 'Published initialization ZIP differs from this checkout.' }
             $archive = $download
+            $clientDir = $inputDir
           }
           python tools/package_client_skills.py --init-archive $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/client_skills.py --init-archive $archive
+          python tests/client_skills.py --archives $clientDir --init-archive $archive
       - name: Verify WorkBuddy project Skill installation and reuse
         run: |
           python tests/workbuddy_remote_package.py

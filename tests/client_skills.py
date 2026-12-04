@@ -153,5 +153,6 @@ if __name__ == "__main__":
         work = Path(temp)
         for copy in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], work / "rebuild"):
             assert copy.read_bytes() == (args.archives / copy.name).read_bytes(), copy.name
+        assert (work / "rebuild/SHA256SUMS").read_bytes() == (args.archives / "SHA256SUMS").read_bytes()
         passed = check_clients(args.archives, work, args.claude, args.codex)
         print(json.dumps({"status": "passed", "checks": ["reproducible-build", *passed]}))

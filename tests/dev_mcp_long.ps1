@@ -35,14 +35,19 @@ $result = & $python (Join-Path $package 'tools/dev_mcp_verify.py') $deps $launch
 if ($LASTEXITCODE -or !($result -match '^LONG_PATH_CONTAINMENT_OK')) { throw 'Long-path containment validation failed.' }
 $schemaRequest = Join-Path $base 'schema.json'
 $memoryRequest = Join-Path $base 'memory.json'
-[IO.File]::WriteAllText($memoryRequest, '{"operation":"search_records","query":"PlayableRelayMCPProjectDecision20261202"}')
 foreach ($action in @('project.build', 'project.capture_editor_viewport')) {
     [IO.File]::WriteAllText($schemaRequest, ('{"action_id":"' + $action + '"}'))
     $schema = (& (Join-Path $package 'relay.cmd') editor-mcp -Project $project -Name ue_actions_schema -ArgsFile $schemaRequest | Select-Object -Last 1) | ConvertFrom-Json
     if ($LASTEXITCODE -or !$schema.success -or $schema.id -ne $action) { throw "Long-path CLI schema failed: $action" }
 }
-$memory = (& $python -I (Join-Path $package 'tools/task_memory.py') --project $project --tool memory_read --args-file $memoryRequest | Select-Object -Last 1) | ConvertFrom-Json
-if ($LASTEXITCODE -or !$memory.ok -or !$memory.results.Count) { throw 'Long-path Memory client read failed.' }
+$memoryClient=Join-Path $package 'tools/task_memory.py'
+$marker='RelayLongPath'+[guid]::NewGuid().ToString('N')
+[IO.File]::WriteAllText($memoryRequest,(@{operation='record';record_kind='decision';scope='project_shared';distill=$false;content_markdown=$marker} | ConvertTo-Json -Compress))
+$written=(& $python -I $memoryClient --project $project --tool memory_write --args-file $memoryRequest | Select-Object -Last 1) | ConvertFrom-Json
+if ($LASTEXITCODE -or !$written.ok -or !$written.id) { throw 'Long-path Memory client write failed.' }
+[IO.File]::WriteAllText($memoryRequest,(@{operation='search_records';query=$marker} | ConvertTo-Json -Compress))
+$memory=(& $python -I $memoryClient --project $project --tool memory_read --args-file $memoryRequest | Select-Object -Last 1) | ConvertFrom-Json
+if ($LASTEXITCODE -or !$memory.ok -or $written.id -notin $memory.results.id) { throw 'Long-path Memory client readback failed.' }
 & $python (Join-Path $PSScriptRoot 'dev_mcp_installed_workflow_long.py') $project
 if ($LASTEXITCODE) { throw 'Long-path workflow negative checks failed.' }
 Write-Output 'LONG_PATH_CLI_SCHEMA_AND_MEMORY_OK'
