@@ -1,6 +1,6 @@
-# Runs inside a disposable Windows Server Core container. The host mounts only the client ZIP and this test.
+# Runs inside a disposable Windows Server Core container with read-only test inputs.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive,[Parameter(Mandatory)][string]$Evidence)
+param([Parameter(Mandatory)][string]$Archive,[Parameter(Mandatory)][string]$Evidence,[string]$PublicInstaller)
 $ErrorActionPreference='Stop'
 $tools=@('git.exe','git-lfs.exe','cl.exe','uv.exe','python.exe','gitea.exe','vswhere.exe')
 $existing=@(Get-Command -Name $tools -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object Source)
@@ -20,8 +20,15 @@ $game='C:\relay-test\Game'
 $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 foreach($action in 'plan-project','provision-project'){
     $receipt=Join-Path $Evidence ($action+'.json')
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action $action -ProjectDirectory $game -SddSpace 'Design/SDD' -ReportPath $receipt
-    $code=$LASTEXITCODE
+    if ($PublicInstaller -and $action -eq 'provision-project') {
+        # The catalog is downloaded anonymously inside the clean container.
+        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File $PublicInstaller -Mode Deploy -ProjectDirectory $game
+        $code = $LASTEXITCODE
+        $output | Set-Content -LiteralPath $receipt -Encoding UTF8
+    } else {
+        & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action $action -ProjectDirectory $game -SddSpace 'Design/SDD' -ReportPath $receipt
+        $code=$LASTEXITCODE
+    }
     $result=Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
     if ($action -eq 'plan-project') {
         if ($code -ne 0 -or $result.status -ne 'planned' -or (Test-Path $game)){throw 'First plan failed or created project files.'}

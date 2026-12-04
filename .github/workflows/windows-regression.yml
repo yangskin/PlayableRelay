@@ -63,12 +63,13 @@ jobs:
           New-Item -ItemType Directory cold-input, cold-evidence | Out-Null
           Copy-Item dist/clients/playablerelay-workbuddy-*.zip cold-input/workbuddy.zip
           Copy-Item tests/cloud_clean_scaffold.ps1 cold-input/
+          Copy-Item install.ps1 cold-input/
       - name: Provision missing Windows tools through the client entry point
         shell: pwsh
         run: |
           $inputMount = (Resolve-Path cold-input).Path + ':C:\input:ro'
           $evidenceMount = (Resolve-Path cold-evidence).Path + ':C:\evidence'
-          docker run --rm --isolation=process -v $inputMount -v $evidenceMount mcr.microsoft.com/dotnet/framework/runtime:4.8-windowsservercore-ltsc2022 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\input\cloud_clean_scaffold.ps1 -Archive C:\input\workbuddy.zip -Evidence C:\evidence
+          docker run --rm --isolation=process -v $inputMount -v $evidenceMount mcr.microsoft.com/dotnet/framework/runtime:4.8-windowsservercore-ltsc2022 powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\input\cloud_clean_scaffold.ps1 -Archive C:\input\workbuddy.zip -Evidence C:\evidence -PublicInstaller C:\input\install.ps1
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always()
