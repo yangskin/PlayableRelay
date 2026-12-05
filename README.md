@@ -4,17 +4,25 @@ PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and
 
 PlayableRelay sets up a neutral Windows Unreal Engine 5.9 workspace through your agent and verifies it with a build and an editor play session.
 
-**Copy into your Windows agent:**
+## 最简单的部署方法
+
+在要开发游戏的 Windows 电脑上打开 **Codex**，允许它在本机运行命令，然后把下面这句话发给它。Agent 会下载已发布的脚手架，自动准备 Git、Git LFS、本地 Gitea、uv、Python 和 C++ 编译工具。
 
 > 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 在这台电脑搭好 UE 5.9 开发环境，独立验证后告诉我工程路径。
+
+**用 WorkBuddy 首次部署**时，先下载技能 ZIP，在「技能 → 添加技能 → 上传技能」中选择原 ZIP，按提示完成扫描和安装。然后打开新对话，发送上面同一句话。[下载 WorkBuddy 技能 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip)
+
+如果电脑还没有 UE 5.9，按 agent 提示通过 Epic Games Launcher 安装引擎，再在原对话说「已装好，请继续部署并验证」。看到 `ready` 和工程路径就完成了。打开 **`.uproject` 所在目录**即可继续用对话操作，例如「帮我保存并同步」。默认工程目录是 `%USERPROFILE%\Unreal Projects\MyFirstUE`。
+
+## Quick start in English
+
+Send this to an agent with permission to run commands on the target Windows PC. For a first WorkBuddy installation, import the native skill ZIP linked above, then send the same request.
 
 > Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up UE 5.9 development on this Windows PC, verify it, and give me the project path.
 
 [Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.5)
 
-For a first WorkBuddy installation, import the [native skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip) through its skill scanner. Once installed, use the same one-sentence request.
-
-Give the extracted Skill to an agent authorized to execute commands on the target Windows machine. A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session can help plan and review but must hand the verified package, paths and instructions to an authorized Windows executor and report only returned evidence.
+A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session needs an authorized Windows executor for local setup and verification.
 
 1. Choose the project directory and SDD space. The agent calls `plan-project`, `provision-project`, then `verify-project` with consistent `-ProjectDirectory` and `-SddSpace`. Prepare and verify the neutral environment first. Windows PowerShell 5.1 can start without system Git, Python or uv. Reuse installed dependencies; follow the actual report for missing tools, Windows authorization and restarts.
 2. Install UE 5.9 through the creator's authorized Epic Games installation if needed. Environment setup may proceed during installation. Confirm the target engine's `Build.version`, editor and build tools; resume with the same inputs and `-EngineRoot` if required. A planned or partially provisioned project is not a verified one.
