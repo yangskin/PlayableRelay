@@ -1,6 +1,7 @@
 # Runs inside a disposable Windows Server Core container with read-only test inputs.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive,[Parameter(Mandatory)][string]$Evidence,[string]$PublicInstaller)
+param([Parameter(Mandatory)][string]$Archive,[Parameter(Mandatory)][string]$Evidence,
+    [string]$PublicInstaller,[string]$CatalogArchive)
 $ErrorActionPreference='Stop'
 $tools=@('git.exe','git-lfs.exe','cl.exe','uv.exe','python.exe','gitea.exe','vswhere.exe')
 $existing=@(Get-Command -Name $tools -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object Source)
@@ -21,8 +22,11 @@ $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 foreach($action in 'plan-project','provision-project'){
     $receipt=Join-Path $Evidence ($action+'.json')
     if ($PublicInstaller -and $action -eq 'provision-project') {
-        # The catalog is downloaded anonymously inside the clean container.
-        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File $PublicInstaller -Mode Deploy -ProjectDirectory $game
+        # For a candidate, the launcher verifies the mounted catalog against its embedded digest.
+        # The default published run acquires the catalog anonymously inside the container.
+        $catalogArgs = @()
+        if ($CatalogArchive) { $catalogArgs = @('-Archive', $CatalogArchive) }
+        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File $PublicInstaller -Mode Deploy -ProjectDirectory $game @catalogArgs
         $code = $LASTEXITCODE
         $output | Set-Content -LiteralPath $receipt -Encoding UTF8
     } else {
