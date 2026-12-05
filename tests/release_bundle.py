@@ -13,6 +13,11 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = "playablerelay-init/"
 RUNTIME = SKILL + "assets/runtime/"
+SOURCE_FILES = {
+    "README.md": "skills/playablerelay-init/runtime-README.md",
+    **{f"skills/unreal-project-sync/scripts/{name}": f"clients/playablerelay-start/scripts/{name}"
+       for name in ("git-service.ps1", "git-transfer.ps1")},
+}
 
 
 def check_release(directory):
@@ -28,6 +33,7 @@ def check_release(directory):
     with ZipFile(release) as bundle, ZipFile(skill) as installed:
         manifest = json.loads(bundle.read("release-manifest.json"))
         assert manifest["version"] == version and manifest["platform"] == "win-amd64"
+        assert SOURCE_FILES.keys() <= manifest["files"].keys()
         members = [*manifest["files"], "release-manifest.json"]
         assert sorted(bundle.namelist()) == sorted(members)
         entries = [SKILL + "SKILL.md", SKILL + "scripts/initialize.ps1"]
@@ -39,7 +45,7 @@ def check_release(directory):
             assert installed.read(RUNTIME + name) == data, name
             if name in manifest["files"]:
                 assert sha256(data).hexdigest() == manifest["files"][name], name
-                source = "skills/playablerelay-init/runtime-README.md" if name == "README.md" else name
+                source = SOURCE_FILES.get(name, name)
                 assert (ROOT / source).read_bytes() == data, name
         for name in (ROOT / "seed-files.txt").read_text("utf-8-sig").splitlines():
             assert "seed/" + name in manifest["files"], name
