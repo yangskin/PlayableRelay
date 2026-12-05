@@ -10,15 +10,15 @@ PlayableRelay sets up a neutral Windows Unreal Engine 5.9 workspace through your
 
 > Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up UE 5.9 development on this Windows PC, verify it, and give me the project path.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.4)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.5)
 
-For a first WorkBuddy installation, import the [native skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.4/playablerelay-workbuddy-1.0.4.zip) through its skill scanner. Once installed, use the same one-sentence request.
+For a first WorkBuddy installation, import the [native skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip) through its skill scanner. Once installed, use the same one-sentence request.
 
 Give the extracted Skill to an agent authorized to execute commands on the target Windows machine. A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session can help plan and review but must hand the verified package, paths and instructions to an authorized Windows executor and report only returned evidence.
 
 1. Choose the project directory and SDD space. The agent calls `plan-project`, `provision-project`, then `verify-project` with consistent `-ProjectDirectory` and `-SddSpace`. Prepare and verify the neutral environment first. Windows PowerShell 5.1 can start without system Git, Python or uv. Reuse installed dependencies; follow the actual report for missing tools, Windows authorization and restarts.
 2. Install UE 5.9 through the creator's authorized Epic Games installation if needed. Environment setup may proceed during installation. Confirm the target engine's `Build.version`, editor and build tools; resume with the same inputs and `-EngineRoot` if required. A planned or partially provisioned project is not a verified one.
-3. When independent verification returns `ready`, give the creator the project directory, .uproject path and verified checks. This completes setup.
+3. When independent verification returns `ready`, give the creator the project directory, .uproject path and verified checks. Open that directory for later work. The agent can use the project's English task table, skills and scripts when the creator asks **“帮我保存并同步”**.
 
 For a separate request to implement gameplay, write or coauthor at least one page with the creator in `Design/GameBrief.md`. Review the vision, player actions, scope and acceptance expectations. The agent calls `review-brief -ProjectDirectory <project>` and presents the exact SHA-256. On the creator's explicit confirmation of that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <SHA-256> -CreatorStatement <confirmation>`. Only after the creator explicitly says to begin, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same SHA-256> -CreatorStatement <begin statement>`. Re-review and reconfirm if the file changes.
 After that separate approval, develop the game. The agent handles automated validation and delivers a playable build, launch instructions and controls; the player plays personally. Record voluntary player feedback with its version in the player's intended meaning. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`, not a substitute for the creator's brief.
