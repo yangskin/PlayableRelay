@@ -1,14 +1,26 @@
 # PlayableRelay
 
-用对话搭好虚幻引擎开发环境，跑通新项目或接入已有项目。你可以保存和恢复进度，换个 AI 助手也能接着做。
+一键搭好虚幻引擎的 AI 开发环境，让你用日常语言和 AI 一起做游戏、搭建三维场景，边看效果边改，随时保存进度。
 
-**第一次用虚幻引擎**，告诉助手你想开始开发。它会检查电脑、补齐开发工具、创建项目，再编译并在编辑器里试运行。验证通过后，你会拿到项目路径。
+## 用它能做什么？
 
-**已经有项目**，打开 `.uproject` 所在目录，让助手先检查项目。接入时保留原有的关卡、项目规则和版本库。之后可以用对话保存改动、恢复以前的版本，或让另一个助手读取项目记录，接着上次的任务做。
+虚幻引擎是一款制作游戏和互动三维场景的工具。PlayableRelay 帮你把 AI 助手接到项目里，让它能按你的要求修改项目、运行测试、保存版本。
+
+比如，你想做一个可以走进去参观的虚拟展厅。和助手确认好设计后，就可以这样合作。
+
+1. **说出想法**　「走近展品时，显示它的名字和介绍。」AI 按要求修改项目，检查功能能否正常运行。
+2. **看效果，再调整**　你亲自走一遍展厅，觉得字太小，就说「把介绍文字放大一点，别挡住展品。」
+3. **保留满意的版本**　说「保存这一版」。以后改得不满意，可以找回这个版本。换个 AI 助手，也能从项目记录里了解上次做到了哪一步。
+
+## 从哪里开始？
+
+**第一次用虚幻引擎**，按下方步骤发一条消息就能开始配置。助手会检查电脑、补齐开发工具、创建项目，再编译并在编辑器里试运行。验证通过后，你会拿到项目路径。
+
+**已经有项目**，打开 `.uproject` 所在目录，让助手先检查项目。接入时保留原有的场景、项目规则和版本记录。
 
 ## 最简单的部署方法
 
-在要开发游戏的 Windows 电脑上，选择一个能运行本机命令的 AI 助手。无需提前安装 Git 或 Python。
+在你的 Windows 电脑上，选择一个能运行本机命令的 AI 助手。无需提前安装 Git 或 Python。
 
 ### WorkBuddy
 
@@ -16,7 +28,8 @@
 
 > 帮我搭好 UE 开发环境。
 
-也可以直接说「我刚装好 Unreal，帮我建个能跑起来的项目。」如果已有项目，在项目目录里问「帮我看看这个虚幻项目能不能正常运行。」
+- 刚装好引擎时，可以说「我刚装好 Unreal，帮我建个能跑起来的项目。」
+- 已有项目时，在项目目录里问「帮我看看这个虚幻项目能不能正常运行。」
 
 ### Codex 等支持本机执行的助手
 
@@ -34,7 +47,7 @@
 
 ## Quick start in English
 
-Set up Unreal Engine development with an AI assistant. Run your first project or connect an existing one, save and restore progress, and pick up where you left off with another assistant.
+Set up Unreal Engine for AI-assisted development in one step. Describe a game or 3D scene in everyday language, see how it works, and ask your AI assistant to make changes, test them and save your progress.
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 

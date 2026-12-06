@@ -1,4 +1,4 @@
 interface:
-  display_name: "PlayableRelay Unreal Setup"
-  short_description: "Set up Unreal development and run your first project"
+  display_name: "PlayableRelay Unreal AI Setup"
+  short_description: "Set up Unreal Engine and build games or 3D scenes with AI"
   default_prompt: "Use $playablerelay-start to set up my Unreal development environment."

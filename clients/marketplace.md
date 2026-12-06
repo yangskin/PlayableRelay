@@ -48,7 +48,7 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 | 字段 | 本次填写内容 |
 | --- | --- |
 | `name` | `playablerelay-start` |
-| `display_name` / `display_name_en` | PlayableRelay 虚幻开发环境 / PlayableRelay Unreal Setup |
+| `display_name` / `display_name_en` | PlayableRelay 虚幻 AI 开发环境 / PlayableRelay Unreal AI Setup |
 | `description` | 由[共享技能](playablerelay-start/SKILL.md)提供英文触发说明，识别 UE、UE5、Unreal、虚幻和虚幻引擎等常用说法 |
 | `description_zh` / `description_en` | 由[展示信息](marketplace.json)生成中英文简介 |
 | `version` / `author` | `1.0.8` / `PlayableRelay`。后者为项目发布标签，提交前需要与实际认证主体核对 |
@@ -56,13 +56,17 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 在平台预览中核对[头像](playablerelay-smile-clean-512.png)、能力介绍和「试试这样问」。
 
-> 用对话搭好虚幻引擎开发环境，跑通新项目或接入已有项目。你可以保存和恢复进度，换个 AI 助手也能接着做。
+> 一键搭好虚幻引擎的 AI 开发环境，让你用日常语言和 AI 一起做游戏、搭建三维场景，边看效果边改，随时保存进度。
 
 1. 帮我搭好 UE 开发环境。
 2. 我刚装好 Unreal，帮我建个能跑起来的项目。
 3. 帮我看看这个虚幻项目能不能正常运行。
 
 [虚幻引擎中文文档](https://dev.epicgames.com/documentation/unreal-engine/create-your-first-project-in-unreal-engine?lang=zh-CN)和[中文入门教程](https://www.bilibili.com/video/BV1BE421L7su/)都把创建首个项目作为入门步骤。示例用创作者自己的说法，版本和验证步骤交给助手处理。
+
+如果还有详细介绍栏，可以用一个例子说明用户和 AI 怎么合作。
+
+> 比如，你想做一个虚拟展厅。确认设计后，告诉 AI「走近展品时，显示它的名字和介绍」，它就能帮你修改项目、运行测试。你亲自逛一圈，觉得字太小，再说「把字放大一点」。满意了就保存这一版，下次接着做。
 
 可用于填写运行条件的补充说明如下。
 
