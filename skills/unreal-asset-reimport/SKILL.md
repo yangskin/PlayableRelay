@@ -5,6 +5,8 @@ description: Import or reimport editable 3D assets and animation into Unreal whi
 
 # Unreal asset import and reimport
 
+For new single-material static assets, use [AssetCustoms](../unreal-model-generation/SKILL.md) to prepare and verify PBR inputs. Discover `project.assetcustoms_import` for a plan and creation or `project.assetcustoms_export` for saved FBX and texture output. Use the separate reimport workflow below to preserve existing references.
+
 Identify the selected project, source file, target asset and current editor state before changing anything. Keep the editable source alongside its interchange exports, document units, axes, pivot, skeleton and the intended material slots. Check the source license and whether an external generator uploads files or incurs charges before using it. Local Blender and locally generated geometry need neither network upload nor paid services.
 
 For a mesh update, record the asset object path, imported material slots, collision settings and transforms of affected level instances. Make a scoped version-control save after the creator's changes have been saved. Import into an isolated project first when compatibility or axes are uncertain. Reimport the existing target rather than silently creating another asset, then compare the object path, material assignments, collision and instance transforms. If the import changes a creator-owned setting, restore it and verify rather than accepting the overwrite.

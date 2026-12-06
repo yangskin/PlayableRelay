@@ -18,7 +18,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from package_client_skills import CATALOG, PLUGIN, SKILL, SOURCE, VERSION, build_clients
+from package_client_skills import CATALOG, LISTING, PLUGIN, SKILL, SOURCE, VERSION, build_clients
 
 
 def run(args, *, env=None, cwd=None, success=True):
@@ -141,6 +141,13 @@ def check_workbuddy_init(args, work, environment, pin):
         assert archive.getnames() == ["init.zip"]
         original = archive.extractfile("init.zip").read()
         assert hashlib.sha256(original).hexdigest() == pin["sha256"]
+    with ZipFile(BytesIO(original)) as init:
+        runtime = "playablerelay-init/assets/runtime/"
+        for tool in ("prepare", "pipeline", "generate", "blender_mcp"):
+            path = f"skills/unreal-model-generation/scripts/{tool}.py"
+            assert init.read(runtime + path) == (ROOT / path).read_bytes()
+        assert b"project.assetcustoms_import" in init.read(runtime + "skills/unreal-model-generation/SKILL.md")
+        assert b"project.assetcustoms_export" in init.read(runtime + "skills/unreal-asset-reimport/SKILL.md")
     manifest = skill / "init-release.json"
     manifest.write_text(json.dumps(dict(pin, uri="offline-test://unavailable")), encoding="utf-8")
     assert json.loads(run(args, env=environment, cwd=work))["status"] == "planned"
@@ -182,7 +189,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
                 for key in ("name", "display_name", "display_name_en", "description", "description_zh",
                             "description_en", "version", "author"):
                     assert any(line.startswith(key + ": ") for line in skill.split("---\n")[1].splitlines()), key
-            if kind == "workbuddy" and wb_version != VERSION:
+            if kind == "workbuddy":
                 assert json.loads(bundle.read(f"{prefix}/init-release.json")) == pin
                 assert not any(name.endswith(".zip") for name in bundle.namelist())
             else:
@@ -208,8 +215,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
                "-File", wb_entry, "-Action", "plan-project", "-ProjectDirectory", project, "-SddSpace", "Design/SDD"]
     wb_plan = json.loads(run(wb_args, env=environment, cwd=work))
     assert wb_plan["status"] == "planned" and not project.exists()
-    if wb_version != VERSION:
-        check_workbuddy_init(wb_args, work, environment, pin)
+    check_workbuddy_init(wb_args, work, environment, pin)
     for content in ({"schema": 1, "action": "remove-environment"},
                     [{"schema": 1, "action": "plan-project"}],
                     {"schema": True, "action": "plan-project"},
@@ -234,8 +240,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
     plugin_id = f"{PLUGIN}@{CATALOG}"
     results = ["four-zip-layouts", "market-fields", "workbuddy-windows-plan", "runtime-pin", "restricted-path",
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
-    if wb_version != VERSION:
-        results.extend(["workbuddy-size", "bundled-init-digest", "plan-without-release-url",
+    results.extend(["workbuddy-size", "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
                         "both-digests-enforced", "local-zip-fallback"])
     if codex:
         home = work / "codex"
@@ -265,19 +270,14 @@ if __name__ == "__main__":
     parser.add_argument("--init-archive", type=Path)
     parser.add_argument("--claude", help="Optional native Claude Code executable")
     parser.add_argument("--codex", help="Optional native Codex executable")
-    parser.add_argument("--project", type=Path, help="Check native Codex skill discovery in this deployed game")
+    parser.add_argument("--project", type=Path, help="Deployed project directory or .uproject file for native Codex discovery")
     args = parser.parse_args()
     archives = args.archives or ROOT / ("dist/marketplace" if args.marketplace else "dist/clients")
-    version = wb_version = VERSION
-    if args.marketplace:
-        listing = json.loads((ROOT / "clients/marketplace.json").read_text(encoding="utf-8"))
-        version = listing["version"]
-        wb_version = listing["workbuddyVersion"]
+    version, wb_version = VERSION, LISTING["workbuddyVersion"]
     pin = json.loads((SOURCE / "release.json").read_text())
     with TemporaryDirectory(prefix="relay-clients-") as temp:
         work = Path(temp)
-        for copy in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], work / "rebuild",
-                                  marketplace=args.marketplace):
+        for copy in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], work / "rebuild"):
             assert copy.read_bytes() == (archives / copy.name).read_bytes(), copy.name
         assert (work / "rebuild/SHA256SUMS").read_bytes() == (archives / "SHA256SUMS").read_bytes()
         passed = check_clients(archives, work, args.claude, args.codex, version, wb_version)
@@ -288,8 +288,12 @@ if __name__ == "__main__":
             if not args.codex:
                 parser.error("--project requires --codex")
             project = args.project.resolve(strict=True)
+            if project.is_file() and project.suffix.lower() == ".uproject":
+                project = project.parent
             skills = sorted((project / ".agents/skills").glob("unreal-*/SKILL.md"))
-            assert any(path.parent.name == "unreal-project-sync" for path in skills)
+            required = {"unreal-project-sync", "unreal-model-generation", "unreal-asset-reimport"}
+            missing = required - {path.parent.name for path in skills}
+            assert not missing, f"Missing deployed project skills in {project}: {sorted(missing)}"
             profile = work / "project-codex"
             profile.mkdir()
             discover_codex_skill(args.codex, dict(os.environ, CODEX_HOME=str(profile)), project, skills)

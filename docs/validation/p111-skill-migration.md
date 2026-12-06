@@ -1,5 +1,9 @@
 # P111 skill migration to a neutral UE 5.9 project
 
+## Development candidate dev18
+
+The historical audit below describes dev15. The new [model generation skill](../../skills/unreal-model-generation/SKILL.md) covers TokenHub Hy3D and Tripo, Blender Lab MCP, browser GLB conversion and deterministic PBR preparation. The project implements the selected AssetCustoms behavior independently in two bound actions. It does not redistribute the GPL plugin, its game presets, a Substance Painter bridge or Blender Lab code. See the [validation record](assetcustoms-dev18.md).
+
 The donor revision is `bbcad7e84122`. It has 44 tracked canonical `.agents/skills/*/SKILL.md` entries. All 44 corresponding CodeBuddy entry documents have the same bytes. Three additional tracked entry documents belong to the trace CLI. The audit unit is a skill entry and its required dependencies. The installed creator project has one canonical English skill directory. Private service configuration, old engine paths and game-specific content remain in the donor.
 
 | Donor entry | English destination or deployment decision |

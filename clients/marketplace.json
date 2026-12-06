@@ -1,13 +1,13 @@
 {
-  "version": "1.0.8",
-  "workbuddyVersion": "1.0.8",
+  "version": "1.0.9",
+  "workbuddyVersion": "1.0.9",
   "publisher": "PlayableRelay",
   "displayName": "PlayableRelay Unreal AI Setup",
   "displayNameZh": "PlayableRelay 虚幻 AI 开发环境",
   "shortDescription": "Build with AI in Unreal Engine",
-  "description": "Set up Unreal Engine for AI-assisted development in one step. Describe a game or 3D scene in everyday language, see how it works, and ask your AI assistant to make changes, test them and save your progress.",
-  "descriptionZh": "一键搭好虚幻引擎的 AI 开发环境，让你用日常语言和 AI 一起做游戏、搭建三维场景，边看效果边改，随时保存进度。",
-  "longDescription": "Start with one request to set up Unreal Engine for AI-assisted development. Describe what you want in everyday language. For example, in a virtual gallery, ask your assistant to show a label when a visitor approaches an exhibit. Review the result, ask for larger text, then save the version you like. Your assistant can make changes, run checks and keep a record of the work so you can continue later.\n\nPlayableRelay helps set up the tools on your Windows PC, creates a project and checks that it runs in the editor. For an existing project, the assistant first checks its files, rules and version control. Save and restore progress locally. Project instructions, decisions and checkpoints help another assistant continue the work. The current setup targets Unreal Engine 5.9. If the engine is missing, the assistant guides you through installation with Epic. Windows PowerShell and local execution are required. Missing tools may require internet access or offline installers.",
+  "description": "Set up Unreal Engine for AI-assisted development in one step. Describe what you want in everyday language, then work with AI to build features, edit and import models, test changes and save your progress.",
+  "descriptionZh": "一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。",
+  "longDescription": "Start a new Unreal Engine project or keep working on an existing one. Describe a change in everyday language, review the result and ask for adjustments. Your assistant can build features, edit models with Blender, import meshes and textures, run tests and save versions. Project notes help another assistant continue your work.\n\nPlayableRelay checks the Windows toolchain and verifies a new project in Unreal Engine 5.9. If the engine is missing, it guides you through installation with Epic. Setup requires local PowerShell execution. Missing tools may require downloads or offline installers. Blender and its optional modeling integration install separately. The new import workflow handles opaque static meshes with one material. Local conversion requires no cloud account. External model generation is optional and may incur charges.",
   "websiteURL": "https://github.com/yangskin/PlayableRelay",
   "supportURL": "https://github.com/yangskin/PlayableRelay/issues",
   "examplesZh": [

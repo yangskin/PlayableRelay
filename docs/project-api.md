@@ -1,5 +1,11 @@
 # 工程部署 API
 
+## 建模与 AssetCustoms（dev18）
+
+[英文建模技能](../skills/unreal-model-generation/SKILL.md) 包含可选的 Blender Lab MCP 安装、WorkBuddy 配置、腾讯云生成、Web GLB 转换和整套导入命令。本地转换只需要 Blender。云端调用通过本机 TokenHub Key 授权，默认预演。真实提交需要显式的 `--submit`，UE 写入另用 `--apply`。
+
+在工程绑定的 UEEditor MCP 上先查询 schema。关闭目标工程编辑器后，用 `project.assetcustoms_import` 传入 `manifest` 绝对路径、`manifest_sha256` 与 `destination`，默认返回 `planned`。确认范围后以相同参数和 `apply=true` 创建静态网格、材质、BaseColor、DirectX 法线与 ORM。只支持单材质、不透明的静态资产和空目标目录。已有物体继续使用原重导流程。用 `project.assetcustoms_export` 指定 `asset`，返回新的 FBX、材质槽、直接材质所用的二维贴图 TGA 和文件摘要。材质实例只记录引用。编译和预览需要可用的渲染环境。
+
 用户在对话中确认工程目录和 SDD 空间。Agent 从已激活 Skill 的 `scripts/initialize.ps1` 调用 API。独立包的 `relay.cmd` 使用相同动作名与参数。建好工程后，可使用工程内的 `.playablerelay/runtime/relay.cmd`。
 
 | 动作 | 行为 | 成功状态 |

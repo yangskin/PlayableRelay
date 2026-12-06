@@ -1,11 +1,13 @@
 ---
 name: playablerelay-start
-description: Set up an Unreal Engine development environment, run a first project, or check an existing project on Windows. Recognize UE, UE5, Unreal, 虚幻 and 虚幻引擎 even when no version is given. Help creators save, sync or restore work in older PlayableRelay projects.
+description: Set up an Unreal Engine development environment, run a first project, or check an existing project on Windows. Recognize UE, UE5, Unreal, 虚幻 and 虚幻引擎 even when no version is given. Route model editing and import requests to installed project tools. Help creators save, sync or restore work in older PlayableRelay projects.
 ---
 
 # Prepare an Unreal workspace
 
 For general setup or a first project, plan, provision and independently verify the workspace. Prefer the selected empty folder or default to `%USERPROFILE%\Unreal Projects\MyFirstUE`. Detect UE 5.9 locally when the creator omits the version. For an existing project, check its registration, rules and version control first. Use `verify-project` for a registered project. For an unmanaged project, explain the setup needed before making changes. When resuming development, read the project's own instructions and latest task checkpoint.
+
+In an existing PlayableRelay project, follow AGENTS.md. For modeling, use the installed unreal-model-generation skill. For an existing asset, use unreal-asset-reimport to preserve references. Use the project's UEEditor MCP to discover schemas and execute editor actions. Prefer local files, keep editable originals and get explicit approval before external uploads or paid generation. If those skills or actions are missing, check the project's upgrade plan first. A modeling request does not authorize a new deployment.
 
 For a previously deployed game, open the directory containing its .uproject and follow its AGENTS.md task table. If it includes the project sync skill, its local script handles saves and synchronization. Use this onboarding skill for setup or when the older project lacks that entry.
 

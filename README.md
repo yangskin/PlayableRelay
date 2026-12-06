@@ -1,16 +1,17 @@
 # PlayableRelay
 
-一键搭好虚幻引擎的 AI 开发环境，让你用日常语言和 AI 一起做游戏、搭建三维场景，边看效果边改，随时保存进度。
+一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。
 
 ## 用它能做什么？
 
-虚幻引擎是一款制作游戏和互动三维场景的工具。PlayableRelay 帮你把 AI 助手接到项目里，让它能按你的要求修改项目、运行测试、保存版本。
+无论你想做游戏、产品演示、教学动画，还是验证一个创意，都可以先告诉 AI 你希望看到什么。PlayableRelay 负责把开发工具和 AI 助手接到同一个项目里。
 
-比如，你想做一个可以走进去参观的虚拟展厅。和助手确认好设计后，就可以这样合作。
+1. **把想法做出来**　比如「点一下这个零件，就显示它的用途」。确认设计后，AI 可以帮你实现交互。
+2. **用上自己的素材**　比如「把这个模型缩小一半，连同贴图导入项目，保留原件」。AI 可以用 Blender 编辑模型，在虚幻引擎里检查导入效果。
+3. **边看边改**　让 AI 运行测试、截取画面，你看过效果再说哪里要调整。
+4. **保存并继续**　说「保存这一版」，以后可以找回之前的版本。换个助手，也能从项目记录里了解上次做到了哪一步。
 
-1. **说出想法**　「走近展品时，显示它的名字和介绍。」AI 按要求修改项目，检查功能能否正常运行。
-2. **看效果，再调整**　你亲自走一遍展厅，觉得字太小，就说「把介绍文字放大一点，别挡住展品。」
-3. **保留满意的版本**　说「保存这一版」。以后改得不满意，可以找回这个版本。换个 AI 助手，也能从项目记录里了解上次做到了哪一步。
+本版新增的[模型编辑与导入工具](docs/validation/assetcustoms-dev18.md)支持在本机处理 GLB、FBX 和贴图。新的自动导入流程适用于单一不透明材质的静态模型。Blender 及建模连接工具按需安装。使用本地素材无需购买云端生成服务。
 
 ## 从哪里开始？
 
@@ -24,7 +25,7 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 技能 ZIP（公开版 1.0.5）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+[下载 WorkBuddy 技能 ZIP（公开版 1.0.9）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.9/playablerelay-workbuddy-1.0.9.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
 
 > 帮我搭好 UE 开发环境。
 
@@ -47,7 +48,7 @@
 
 ## Quick start in English
 
-Set up Unreal Engine for AI-assisted development in one step. Describe a game or 3D scene in everyday language, see how it works, and ask your AI assistant to make changes, test them and save your progress.
+Set up Unreal Engine for AI-assisted development in one step. Describe what you want in everyday language, then work with AI to build features, edit and import models, test changes and save your progress.
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
@@ -55,7 +56,7 @@ On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE developm
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.5)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.9)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 

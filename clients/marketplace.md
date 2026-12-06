@@ -1,6 +1,6 @@
 # PlayableRelay 部署与上架
 
-截至 2026-12-06，公开下载版是 [1.0.5](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.5)。各客户端的上架候选版为 **1.0.8**，尚未发布。各包均内置相同的 [0.2.0.dev17 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev17)。
+2026-12-07 发布的[客户端 1.0.9](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.9)内置 [0.2.0.dev18 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev18)。WorkBuddy 个人导入和市场提交使用同一份 ZIP。公开下载与平台审核分开记录。
 
 ## 用户怎么安装
 
@@ -8,7 +8,7 @@
 
 | 客户端 | 现在可用的入口 | 上架后的入口 |
 | --- | --- | --- |
-| WorkBuddy | [下载 1.0.5 原始 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip)，在「技能 → 添加技能 → 上传技能」扫描并安装 | 「专家·技能·连接器 → 技能 → 技能市场」，搜索 PlayableRelay，点击加号 |
+| WorkBuddy | [下载 1.0.9 原始 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.9/playablerelay-workbuddy-1.0.9.zip)，在「技能 → 添加技能 → 上传技能」扫描并安装 | 「专家·技能·连接器 → 技能 → 技能市场」，搜索 PlayableRelay，点击加号 |
 | Codex | 在 Windows 上直接发送下方安装请求，或使用[本地插件目录](README.md) | 在支持本机执行的桌面端从 OpenAI 插件目录安装 |
 | ChatGPT | 有插件上传权限的工作区可按[客户端指南](README.md)导入，部署需能访问目标 Windows 电脑 | 通过 OpenAI 插件目录获取桌面插件，在本地会话执行 |
 | Claude Code / Claude | Claude Code 使用[本地插件目录](README.md)。Claude 使用单技能 ZIP，Windows 执行端负责部署 | 当前提供手动分发包 |
@@ -25,24 +25,24 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 ## 发布者上传哪个文件
 
-候选包位于 `dist/marketplace/`。每个平台使用对应的原始 ZIP。所有包共享英文技能正文、Windows 脚本和固定版本初始化包。
+提交包位于 `dist/marketplace/`。每个平台使用对应的原始 ZIP。所有包共享英文技能正文、Windows 脚本和固定版本初始化包。
 
 | 文件 | 用途 |
 | --- | --- |
-| `playablerelay-workbuddy-1.0.8.zip` | WorkBuddy 开放平台的「技能」资产。ZIP 顶层仅有 `playablerelay-start/` |
-| `playablerelay-chatgpt-plugin-1.0.8.zip` | OpenAI 公共目录的便携插件，供 ChatGPT 和 Codex 使用。ZIP 根目录包含 `plugin.json` |
-| `playablerelay-client-catalog-1.0.8.zip` | Codex CLI 与 Claude Code 本地安装测试。先解压到长期保留的目录，再执行[安装命令](README.md) |
-| `playablerelay-claude-skill-1.0.8.zip` | Claude 个人或工作区上传，包含一个技能目录 |
+| `playablerelay-workbuddy-1.0.9.zip` | WorkBuddy 开放平台的「技能」资产。ZIP 顶层仅有 `playablerelay-start/` |
+| `playablerelay-chatgpt-plugin-1.0.9.zip` | OpenAI 公共目录的便携插件，供 ChatGPT 和 Codex 使用。ZIP 根目录包含 `plugin.json` |
+| `playablerelay-client-catalog-1.0.9.zip` | Codex CLI 与 Claude Code 本地安装测试。先解压到长期保留的目录，再执行[安装命令](README.md) |
+| `playablerelay-claude-skill-1.0.9.zip` | Claude 个人或工作区上传，包含一个技能目录 |
 
 ## WorkBuddy 开放平台
 
-1.0.6 的 3.9 MB ZIP 在开放平台上传时被 3 MB 上限拒绝。1.0.7 已通过平台解析，但展示文案要求用户指定引擎版本。更新介绍和示例时，在「配置技能」重新上传 **`playablerelay-workbuddy-1.0.8.zip`**，保留原 ZIP 结构。构建脚本对这个渠道采用 3,000,000 字节上限。
+1.0.6 的 3.9 MB ZIP 在开放平台上传时被 3 MB 上限拒绝。1.0.7 已通过平台解析，但展示文案要求用户指定引擎版本。更新介绍和示例时，在「配置技能」重新上传 **`playablerelay-workbuddy-1.0.9.zip`**，保留原 ZIP 结构。构建脚本对这个渠道采用 3,000,000 字节上限。
 
-从 1.0.7 起，技能用 Windows 自带的 `tar.exe` 解开内层 XZ，再校验原始初始化 ZIP。无需联网获取脚手架。若系统解压程序缺少 XZ 支持，可将原版 `playablerelay-init-0.2.0.dev17.zip` 放在 `%LOCALAPPDATA%\PlayableRelay\downloads`，脚本校验后直接使用。引擎、编译工具、Git、uv、Memory 和 UEEditor MCP 等外部组件仍须具备可用来源。网络受限时，提前准备[离线工具](../docs/offline.md)，将锁定版本的工具和 MCP 源码包按原文件名放入同一目录。
+从 1.0.7 起，技能用 Windows 自带的 `tar.exe` 解开内层 XZ，再校验原始初始化 ZIP。无需联网获取脚手架。若系统解压程序缺少 XZ 支持，可将原版 `playablerelay-init-0.2.0.dev18.zip` 放在 `%LOCALAPPDATA%\PlayableRelay\downloads`，脚本校验后直接使用。引擎、编译工具、Git、uv、Memory 和 UEEditor MCP 等外部组件仍须具备可用来源。网络受限时，提前准备[离线工具](../docs/offline.md)，将锁定版本的工具和 MCP 源码包按原文件名放入同一目录。
 
 1. 登录[开放平台](https://open.workbuddy.cn/)，按实际情况办理个人、企业或组织主体认证，确认发布主体与开发者名称。[入驻说明](https://open.workbuddy.cn/docs/onboarding)
 2. 创建「技能」资产，上传 WorkBuddy ZIP。平台从 `playablerelay-start/SKILL.md` 的 YAML 头读取展示信息。核对下表、使用示例和版本。若解析失败，先检查顶层目录和 UTF-8 YAML，再按平台文档排查。[技能结构与市场入口](https://open.workbuddy.cn/docs/skill#技能市场)
-3. 在客户端测试原包，核对「我的技能」中实际启用的版本为 1.0.8。旧版同名技能可能在扫描通过后继续生效。先备份旧版并确认归属，再通过客户端处理冲突。检查 `release.json` 和 `init-release.json` 指向 dev17，并核对全部发行文件。[历史问题](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-105-import-over-a-previous-installation)
+3. 在客户端测试原包，核对「我的技能」中实际启用的版本为 1.0.9。旧版同名技能可能在扫描通过后继续生效。先备份旧版并确认归属，再通过客户端处理冲突。检查 `release.json` 和 `init-release.json` 指向 dev18，并核对全部发行文件。[历史问题](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-105-import-over-a-previous-installation)
 4. 完成平台要求的资料和能力配置，提交审核。审核通过后发布，再从市场搜索并安装，复测原句部署。记录资产链接、版本、ZIP 摘要、审核回执和实际安装结果。[平台发布流程](https://open.workbuddy.cn/docs)
 
 | 字段 | 本次填写内容 |
@@ -51,12 +51,12 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 | `display_name` / `display_name_en` | PlayableRelay 虚幻 AI 开发环境 / PlayableRelay Unreal AI Setup |
 | `description` | 由[共享技能](playablerelay-start/SKILL.md)提供英文触发说明，识别 UE、UE5、Unreal、虚幻和虚幻引擎等常用说法 |
 | `description_zh` / `description_en` | 由[展示信息](marketplace.json)生成中英文简介 |
-| `version` / `author` | `1.0.8` / `PlayableRelay`。后者为项目发布标签，提交前需要与实际认证主体核对 |
+| `version` / `author` | `1.0.9` / `PlayableRelay`。后者为项目发布标签，提交前需要与实际认证主体核对 |
 | `examples_zh` / `examples_en` | 每种语言三条，分别用于搭建环境、创建首个项目和检查已有项目 |
 
 在平台预览中核对[头像](playablerelay-smile-clean-512.png)、能力介绍和「试试这样问」。
 
-> 一键搭好虚幻引擎的 AI 开发环境，让你用日常语言和 AI 一起做游戏、搭建三维场景，边看效果边改，随时保存进度。
+> 一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。
 
 1. 帮我搭好 UE 开发环境。
 2. 我刚装好 Unreal，帮我建个能跑起来的项目。
@@ -66,21 +66,21 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 如果还有详细介绍栏，可以用一个例子说明用户和 AI 怎么合作。
 
-> 比如，你想做一个虚拟展厅。确认设计后，告诉 AI「走近展品时，显示它的名字和介绍」，它就能帮你修改项目、运行测试。你亲自逛一圈，觉得字太小，再说「把字放大一点」。满意了就保存这一版，下次接着做。
+> 你可以用它制作游戏、产品演示或教学动画。把自己的模型交给 AI，告诉它怎么调整、导入项目、加上互动效果。让 AI 测试并截图，再按你的反馈修改。满意后保存版本，下次换个助手也能接着做。
 
 可用于填写运行条件的补充说明如下。
 
-> 适用于 Windows 和 Unreal Engine 5.9。技能在用户授权的电脑上运行 PowerShell，准备开发工具、本机私有 Git LFS 仓库与工程记忆，配置 UEEditor MCP，执行编译和编辑器自动化测试。安装缺失组件需要网络和磁盘空间，UE 引擎由用户通过 Epic 安装。工程默认保存在本机，跨设备任务同步需要另行连接 Memory Hub。
+> 适用于 Windows 和 Unreal Engine 5.9。技能在用户授权的电脑上运行 PowerShell，准备开发工具、本机私有 Git LFS 仓库与工程记忆，配置 UEEditor MCP，执行编译和编辑器自动化测试。安装缺失组件需要网络和磁盘空间，UE 引擎由用户通过 Epic 安装。工程默认保存在本机，跨设备任务同步需要另行连接 Memory Hub。模型编辑按需使用 Blender。新导入工具支持单一不透明材质的静态模型。云端生成可选，可能收费。
 
 ## OpenAI 公共目录和 Codex 本地安装
 
 1. 在 [OpenAI Plugins](https://platform.openai.com/plugins) 选择拥有插件的组织、项目和已验证发布身份。提交人需要组织所有者权限或 Apps Management Write。[官方提交流程](https://developers.openai.com/plugins/deploy/submission)
-2. 选择 **Skills only**，上传 `playablerelay-chatgpt-plugin-1.0.8.zip`。插件通过技能调用本地 PowerShell，在生成的 UE 工程中配置 MCP。当前上传包自身只声明技能，`extensions.com.openai.requires_local_executor` 为 `true`。如果将来直接在插件内注册本机 MCP 服务，需要先核对本地 MCP 的提交资格。[桌面插件要求](https://developers.openai.com/plugins/deploy/desktop-only)
+2. 选择 **Skills only**，上传 `playablerelay-chatgpt-plugin-1.0.9.zip`。插件通过技能调用本地 PowerShell，在生成的 UE 工程中配置 MCP。当前上传包自身只声明技能，`extensions.com.openai.requires_local_executor` 为 `true`。如果将来直接在插件内注册本机 MCP 服务，需要先核对本地 MCP 的提交资格。[桌面插件要求](https://developers.openai.com/plugins/deploy/desktop-only)
 3. 核对 Developer Tools 分类、发布者、图标、官网、支持链接和启动示例。按控制台提示完成检查和审核，获批后发布。ChatGPT 与 Codex 共用公共目录。本地插件目录用于开发和团队分发。[插件包装规范](https://developers.openai.com/plugins/build/plugins) · [目录与分发](https://developers.openai.com/codex/plugins/)
 
 ## 构建和复核
 
-将已发布的 `playablerelay-init-0.2.0.dev17.zip` 放在 `dist/skills/`，或为构建和测试命令传入相同的 `--init-archive`。维护者从仓库根目录执行以下命令。仅用户安装时无需预装这些开发工具。
+将已发布的 `playablerelay-init-0.2.0.dev18.zip` 放在 `dist/skills/`，或为构建和测试命令传入相同的 `--init-archive`。维护者从仓库根目录执行以下命令。仅用户安装时无需预装这些开发工具。
 
 ```powershell
 uv run --locked python tools/package_client_skills.py --marketplace
@@ -90,4 +90,4 @@ Get-Content dist/marketplace/SHA256SUMS
 
 两个 CLI 参数可填写实际可执行文件路径。省略某个参数会跳过对应客户端的原生发现测试。改动发布者名称、描述或示例后，从 [marketplace.json](marketplace.json) 重新构建并核对摘要。Codex 技能卡片信息位于 [agents/openai.yaml](playablerelay-start/agents/openai.yaml)。
 
-本次候选包通过了重复构建、YAML 字段、图标、公开插件 JSON Schema、受限 PATH 下的 Windows 规划、固定包摘要和篡改拒绝测试。Codex CLI 0.174.0-alpha.17 和 Claude Code 2.1.335 在独立配置中完成本地安装和技能发现。WorkBuddy 原生对话部署与 Git LFS 往返实测使用 1.0.5。1.0.7 已在开放平台解析出信息预览。1.0.8 仍待重新上传、原生安装与审核验证。
+本次发布包通过了重复构建、YAML 字段、图标、公开插件 JSON Schema、受限 PATH 下的 Windows 规划、固定包摘要和篡改拒绝测试。Codex CLI 0.174.0-alpha.17 和 Claude Code 2.1.335 在独立配置中完成本地安装和技能发现。WorkBuddy 原生对话部署与 Git LFS 往返实测使用 1.0.5。1.0.7 已在开放平台解析出信息预览。1.0.9 仍待重新上传、原生安装与审核验证。

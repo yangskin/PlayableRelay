@@ -5,9 +5,13 @@ function Get-RelayCapabilityMap {
         'deploy-skill' = @('skills/playablerelay-deploy/SKILL.md')
         'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','material','memory','niagara','python','sdd','validation','visual-review' |
             ForEach-Object { "skills/unreal-$_/SKILL.md" }) + @(
+            'skills/unreal-model-generation/SKILL.md', 'skills/unreal-model-generation/scripts/generate.py',
+            'skills/unreal-model-generation/scripts/prepare.py',
+            'skills/unreal-model-generation/scripts/pipeline.py', 'skills/unreal-model-generation/scripts/blender_mcp.py',
             'skills/unreal-project-sync/SKILL.md', 'skills/unreal-project-sync/scripts/sync-project.ps1',
             'skills/unreal-project-sync/scripts/git-service.ps1', 'skills/unreal-project-sync/scripts/git-transfer.ps1')
         'asset-reimport' = @('skills/unreal-asset-reimport/.gitattributes', 'skills/unreal-asset-reimport/SKILL.md',
+            'skills/unreal-asset-reimport/scripts/assetcustoms.py',
             'skills/unreal-asset-reimport/scripts/snapshot_assets.py',
             'skills/unreal-asset-reimport/scripts/remap_imported_slots.py',
             'skills/unreal-asset-reimport/scripts/static_mesh_reimport.py',

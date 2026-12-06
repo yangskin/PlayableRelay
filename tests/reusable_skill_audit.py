@@ -6,12 +6,18 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = {
+    'unreal-model-generation',
     'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor',
     'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
     'unreal-validation', 'unreal-memory', 'unreal-visual-review', 'unreal-project-sync',
 }
 FORBIDDEN = re.compile(r'\bp111\b|\bdonor\b|\bdrawbridge\b|吊桥|贪吃蛇', re.I)
 EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
+    'skills/unreal-model-generation/scripts/generate.py',
+    'skills/unreal-model-generation/scripts/prepare.py',
+    'skills/unreal-model-generation/scripts/pipeline.py',
+    'skills/unreal-model-generation/scripts/blender_mcp.py',
+    'skills/unreal-asset-reimport/scripts/assetcustoms.py',
     'skills/unreal-project-sync/scripts/sync-project.ps1',
     'skills/unreal-asset-reimport/.gitattributes',
     *(f'skills/unreal-asset-reimport/scripts/{name}.py' for name in (

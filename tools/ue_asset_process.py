@@ -64,10 +64,46 @@ def missing_project_modules(log):
                    for line in stream)
 
 
+def bundle_paths(destination):
+    name = destination.rsplit('/', 1)[1]
+    return {key: destination + '/' + stem for key, stem in {
+        'mesh': 'SM_'+name, 'material': 'M_'+name, 'BaseColor': 'T_'+name+'_BaseColor',
+        'Normal': 'T_'+name+'_Normal', 'ORM': 'T_'+name+'_ORM'}.items()}
+
+
+def stage_bundle(request, directory):
+    manifest = Path(request['manifest']).resolve(strict=True)
+    if manifest.stat().st_size > 65536:
+        raise ValueError('Oversized asset manifest.')
+    raw = manifest.read_bytes()
+    if sha256(raw).hexdigest() != request['manifest_sha256']:
+        raise ValueError('Asset manifest digest changed.')
+    data = json.loads(raw)
+    if (not isinstance(data, dict) or data.get('schema') != 1 or data.get('layout') != 'ORM'
+            or data.get('normal') != 'DirectX' or type(data.get('triangles')) is not int or data['triangles'] <= 0
+            or data.get('name') != request['destination'].rsplit('/',1)[1]
+            or not isinstance(data.get('files'), dict)
+            or set(data['files']) != {'mesh.fbx','BaseColor.png','Normal.png','ORM.png'}):
+        raise ValueError('Invalid AssetCustoms bundle or destination name.')
+    paths = bundle_paths(request['destination'])
+    for filename, expected in data['files'].items():
+        src = manifest.parent / filename
+        if src.resolve(strict=True) != src or not 0 < src.stat().st_size <= 512*1024*1024:
+            raise ValueError('Unexpected asset input path or size.')
+        target = directory / (paths[src.stem].rsplit('/',1)[1]+src.suffix)
+        if request.get('apply'):
+            shutil.copyfile(src, target)
+        if digest(target if request.get('apply') else src) != expected:
+            raise ValueError('Asset digest changed: '+filename)
+    request.update(packages=paths, triangles=data['triangles'])
+
+
 def original_packages(project, action, request):
-    if action == 'snapshot-asset-state':
+    if action in ('snapshot-asset-state', 'assetcustoms-export'):
         return []
     names = [(request['destination'], '.uasset')]
+    if action == 'assetcustoms-import':
+        names = [(path, '.uasset') for path in bundle_paths(request['destination']).values()]
     if action == 'reimport-static-mesh':
         names.append((request['map'], '.umap'))
     if action == 'import-skeletal-mesh':
@@ -190,10 +226,20 @@ def execute(project, editor, request_path):
         return recover(project, base, request)
     backend = Path(__file__).resolve().parents[1] / 'skills/unreal-asset-reimport/scripts' / filename
     pending = base / 'pending.json'
-    writes = action != 'snapshot-asset-state'
+    writes = action not in ('snapshot-asset-state', 'assetcustoms-export')
     if writes and pending.exists():
         return pending_write(pending)
     directory.mkdir(parents=True)
+    if action == 'assetcustoms-import':
+        stage_bundle(request, directory)
+        targets = original_packages(project, action, request)
+        folder = targets[0].parent
+        if any(p.exists() for p in targets) or (folder.exists() and any(folder.iterdir())):
+            raise ValueError('AssetCustoms requires a new destination folder.')
+        if not request.get('apply'):
+            directory.rmdir()
+            return dict(status='planned', packages=request['packages'], triangles=request['triangles'],
+                        manifest_sha256=request['manifest_sha256'])
     request.update(operation=operation, run_id=run_id, output=str(directory/'editor-result.json'))
     config = directory / 'request.json'
     config.write_text(json.dumps(request, ensure_ascii=False), encoding='utf-8')
@@ -218,7 +264,11 @@ def execute(project, editor, request_path):
     command = [str(editor), str(project), '-ExecutePythonScript='+backend.as_posix(), '-abslog='+log.as_posix(),
                '-EnablePlugins=PythonScriptPlugin','-DisablePlugins=UEEditorMCP','-unattended','-nosplash','-nullrhi','-nosound',
                '-NoLiveCoding','-NoAnalytics']
-    if action == 'snapshot-asset-state':
+    if action in ('assetcustoms-import', 'assetcustoms-export'):
+        # UE 5.9 requires a renderer for material compilation and texture evaluation.
+        command.remove('-nullrhi')
+        command.append('-RenderOffscreen')
+    if action in ('snapshot-asset-state', 'assetcustoms-export'):
         command.append('-nowrite')
     try:
         child = subprocess.run(command, cwd=project.parent, env=environment, timeout=480,
@@ -264,4 +314,4 @@ if __name__ == '__main__':
         result = {'status':'failed','error':'invalid_asset_request','message':str(exc),
                   'recovery':'Verify the action schema, project paths and available disk space.'}
     print(json.dumps(result, ensure_ascii=True))
-    sys.exit(0 if result['status'] == 'passed' else 1)
+    sys.exit(0 if result['status'] in ('passed','planned') else 1)

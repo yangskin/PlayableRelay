@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
+import lzma
 from pathlib import Path
 import tarfile
 from tempfile import NamedTemporaryFile
@@ -14,18 +15,10 @@ from package import ROOT, add_member
 SKILL = "playablerelay-start"
 PLUGIN = "playablerelay"
 CATALOG = "playablerelay-clients"
-VERSION = "1.0.5"
 WORKBUDDY_MAX_BYTES = 3_000_000
 SOURCE = ROOT / "clients" / SKILL
-DESCRIPTION = "Set up an Unreal Engine 5.9 workspace on Windows and save, push or pull project changes."
-RELEASE_SKILL_INTRO = b"""---
-name: playablerelay-start
-description: Set up or verify a Windows UE 5.9 workspace. Provide private Git/LFS history actions for older workspaces that lack project-local sync tools.
----
-
-# Prepare an Unreal workspace
-
-"""
+LISTING = json.loads((SOURCE.parent / "marketplace.json").read_text(encoding="utf-8"))
+VERSION = LISTING["version"]
 
 
 def encoded(value):
@@ -68,16 +61,21 @@ def marketplace_metadata(listing):
 def compress_workbuddy_init(workbuddy, pin):
     # Keep the exact release bytes, including offline examples and their manifests.
     payload = workbuddy.pop(f"assets/{pin['archive']}")
-    packed = BytesIO()
-    with tarfile.open(fileobj=packed, mode="w:xz", preset=9) as archive:
+    raw = BytesIO()
+    with tarfile.open(fileobj=raw, mode="w:") as archive:
         entry = tarfile.TarInfo("init.zip")
         entry.size = len(payload)
         archive.addfile(entry, BytesIO(payload))
-    workbuddy["assets/init.tar.xz"] = packed.getvalue()
+    # Tune the LZMA2 context for the mix of scripts and precompressed media.
+    # Keep the outer ZIP stored so different zlib builds produce identical bytes.
+    packed = lzma.compress(raw.getvalue(), filters=[
+        {"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME, "lc": 4, "pb": 0},
+    ])
+    workbuddy["assets/init.tar.xz"] = packed
     workbuddy["init-release.json"] = workbuddy["release.json"]
     workbuddy["release.json"] = encoded({
         "schema": 1, "version": pin["version"], "archive": "init.tar.xz",
-        "sha256": sha256(packed.getvalue()).hexdigest(),
+        "sha256": sha256(packed).hexdigest(),
     })
     workbuddy["scripts/extract-init.ps1"] = workbuddy["scripts/acquire.ps1"]
     workbuddy["scripts/acquire.ps1"] = (SOURCE / "scripts/unpack-workbuddy.ps1").read_bytes()
@@ -95,7 +93,7 @@ offline materials for the exact pinned file before retrying. Preserve the worksp
 """
 
 
-def build_clients(init_archive, output, *, marketplace=False):
+def build_clients(init_archive, output):
     pin = json.loads((SOURCE / "release.json").read_text())
     payload = init_archive.read_bytes()
     if init_archive.name != pin["archive"] or sha256(payload).hexdigest() != pin["sha256"]:
@@ -110,42 +108,21 @@ def build_clients(init_archive, output, *, marketplace=False):
                            "scripts/git-transfer.ps1")}
     native["scripts/acquire.ps1"] = (ROOT / "skills/playablerelay-bootstrap/scripts/acquire.ps1").read_bytes()
     native[f"assets/{pin['archive']}"] = payload
-    if marketplace:
-        native["LICENSE"] = (ROOT / "LICENSE").read_bytes()
-    else:
-        # Reproduce the pinned 1.0.5 installer with its original discovery text.
-        _, marker, instructions = native["SKILL.md"].partition(b"For a previously deployed game,")
-        if not marker:
-            raise ValueError("The shared client instructions have changed since 1.0.5.")
-        native["SKILL.md"] = RELEASE_SKILL_INTRO + marker + instructions
+    native["LICENSE"] = (ROOT / "LICENSE").read_bytes()
+    header, interface = marketplace_metadata(LISTING)
     workbuddy = dict(native)
-    header = (f"version: {VERSION}\nauthor: PlayableRelay\n"
-              "display_name: PlayableRelay 虚幻开发环境\ndisplay_name_en: PlayableRelay Unreal Setup\n"
-              "description_zh: 通过对话搭建和验证 Windows UE 5.9 工程，保存改动、推送和拉取最新版本。\n"
-              f"description_en: {DESCRIPTION}\n"
-              'examples_zh: ["我是新手，帮我规划虚幻开发环境。"]\n'
-              'examples_en: ["Help me prepare my Unreal workspace on Windows."]\n')
-    version = VERSION
-    interface = {"displayName": "PlayableRelay Unreal Setup", "shortDescription": DESCRIPTION}
-    plugin_meta = {"name": PLUGIN, "version": version, "description": DESCRIPTION, "author": {"name": "PlayableRelay"}}
+    workbuddy["SKILL.md"] = native["SKILL.md"].replace(b"---\n", ("---\n" + header).encode(), 1)
+    compress_workbuddy_init(workbuddy, pin)
+
+    plugin_meta = {"name": PLUGIN, "version": VERSION, "description": LISTING["description"],
+                   "author": {"name": LISTING["publisher"]}, "homepage": LISTING["websiteURL"], "license": "MIT"}
     skill_path = f"skills/{SKILL}/SKILL.md"
     plugin = {f"skills/{SKILL}/{name}": data for name, data in native.items()}
-    codex_meta = {"skills": "./skills/"}
-    openai = {"onboardingSkill": "./" + skill_path, "interface": interface}
-    if marketplace:
-        listing = json.loads((SOURCE.parent / "marketplace.json").read_text(encoding="utf-8"))
-        version = listing["version"]
-        header, interface = marketplace_metadata(listing)
-        plugin_meta.update(version=version, description=listing["description"], author={"name": listing["publisher"]},
-                           homepage=listing["websiteURL"], license="MIT")
-        openai.update(interface=interface, requires_local_executor=True)
-        codex_meta.update(interface=interface, requires_local_executor=True)
-        plugin["assets/playablerelay.svg"] = (SOURCE.parent / "playablerelay.svg").read_bytes()
-        ui = (SOURCE / "agents/openai.yaml").read_text(encoding="utf-8")
-        plugin[f"skills/{SKILL}/agents/openai.yaml"] = ui.encode()
-    workbuddy["SKILL.md"] = native["SKILL.md"].replace(b"---\n", ("---\n" + header).encode(), 1)
-    if marketplace:
-        compress_workbuddy_init(workbuddy, pin)
+    codex_meta = {"skills": "./skills/", "interface": interface, "requires_local_executor": True}
+    openai = {"onboardingSkill": "./" + skill_path, "interface": interface, "requires_local_executor": True}
+    plugin["assets/playablerelay.svg"] = (SOURCE.parent / "playablerelay.svg").read_bytes()
+    ui = (SOURCE / "agents/openai.yaml").read_text(encoding="utf-8")
+    plugin[f"skills/{SKILL}/agents/openai.yaml"] = ui.encode()
     plugin["plugin.json"] = encoded({
         "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", **plugin_meta,
         "extensions": {"com.openai": openai}})
@@ -167,11 +144,11 @@ def build_clients(init_archive, output, *, marketplace=False):
         ("chatgpt-plugin", plugin),
         ("client-catalog", catalog),
     ):
-        if marketplace and name == "workbuddy":
-            artifacts.append(write_archive(output, name, listing["workbuddyVersion"], members,
+        if name == "workbuddy":
+            artifacts.append(write_archive(output, name, LISTING["workbuddyVersion"], members,
                                            max_bytes=WORKBUDDY_MAX_BYTES))
         else:
-            artifacts.append(write_archive(output, name, version, members))
+            artifacts.append(write_archive(output, name, VERSION, members))
     checksums = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in artifacts)
     (output / "SHA256SUMS").write_bytes(checksums.encode("ascii"))
     return artifacts
@@ -180,10 +157,10 @@ def build_clients(init_archive, output, *, marketplace=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--init-archive", type=Path)
-    parser.add_argument("--marketplace", action="store_true", help="Build marketplace candidates separately from the public release.")
+    parser.add_argument("--marketplace", action="store_true", help="Write identical release packages to dist/marketplace.")
     parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
     pin = json.loads((SOURCE / "release.json").read_text())
     output = args.output_dir or ROOT / ("dist/marketplace" if args.marketplace else "dist/clients")
-    for path in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], output, marketplace=args.marketplace):
+    for path in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], output):
         print(path)

@@ -5,7 +5,7 @@ description: Prepare, verify and hand over a neutral Windows UE 5.9 development 
 
 # Creator onboarding
 
-Use the versioned neutral initialization ZIP selected for this deployment. Obtain its digest from the maintainer or the matching private [PlayableRelay release](https://github.com/yangskin/PlayableRelay/releases). Verify the SHA-256 before extraction, then use the enclosed runtime and release manifest together. Windows PowerShell 5.1 starts without system Git, Python or uv. Prefer a capable low- or mid-tier agent, such as a Terra-equivalent model.
+Use the versioned neutral initialization ZIP selected for this deployment. Obtain its digest from the maintainer or the matching [PlayableRelay release](https://github.com/yangskin/PlayableRelay/releases). Verify the SHA-256 before extraction, then use the enclosed runtime and release manifest together. Windows PowerShell 5.1 starts without system Git, Python or uv. Prefer a capable low- or mid-tier agent, such as a Terra-equivalent model.
 
 Confirm the creator's project directory and SDD space; reuse choices already supplied. Offer `Documents/MyGame` and `Design/SDD` within that project as examples. An SDD space can be an existing directory or a selected online space. An agent with authorized local Windows execution performs commands and reads reports. A ChatGPT or other chat-only client must hand off the package, verified digest, paths and instructions to an authorized Windows executor and wait for real results; it cannot claim execution.
 

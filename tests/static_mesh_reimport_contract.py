@@ -6,6 +6,7 @@ import types
 import unittest
 import tempfile
 
+sys.dont_write_bytecode = True
 sys.modules['unreal'] = types.SimpleNamespace()
 path = Path(__file__).resolve().parents[1] / 'skills/unreal-asset-reimport/scripts/static_mesh_reimport.py'
 spec = importlib.util.spec_from_file_location('relay_static_reimport', path)

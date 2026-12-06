@@ -8,6 +8,10 @@ TEXT = {'type': 'string', 'minLength': 1, 'maxLength': 1024}
 PACKAGE = {'type': 'string', 'pattern': r'^/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+$'}
 TIME = {'type': 'number', 'minimum': 0}
 PROPERTIES = {
+    'manifest': dict(TEXT, description='Absolute path to the AssetCustoms asset.json produced by prepare.py.'),
+    'manifest_sha256': {'type':'string', 'pattern':'^[0-9a-f]{64}$'},
+    'apply': {'type':'boolean', 'default':False},
+    'asset': PACKAGE,
     'EngineRoot': TEXT, 'map': PACKAGE, 'destination': PACKAGE, 'skeleton': PACKAGE,
     'skeletal_mesh': PACKAGE, 'source_fbx': TEXT, 'bone': TEXT, 'sample_time': TIME,
     'run_id': {'type':'string','pattern':'^[0-9a-f]{32}$'},
@@ -26,6 +30,10 @@ PROPERTIES = {
 
 # Each parameter is checked again by the fixed backend against actual engine state.
 OPERATIONS = {
+    'assetcustoms-import': ('Plan or create a static mesh, material and DirectX PBR textures in a new /Game folder. Set apply only after inspecting the plan.',
+        ('manifest','manifest_sha256','destination'), ('apply',), 'assetcustoms.py', 'import_bundle'),
+    'assetcustoms-export': ('Export a saved static mesh to a new FBX and its material textures to TGA in the operation report directory.',
+        ('asset',), (), 'assetcustoms.py', 'export_bundle'),
     'snapshot-asset-state': ('Read saved assets, level instances, materials and optional bone samples.',
         (), ('map','assets','actors','include_lights','find_mesh_instances','animation_samples'), 'snapshot_assets.py', 'snapshot'),
     'reimport-static-mesh': ('Replace one saved mesh from FBX and validate its slots and level instance settings.',
@@ -97,6 +105,12 @@ def validate(action, params):
                 check(item, spec['properties'][name], name)
     for key, value in params.items():
         check(value, contract['properties'][key], key)
+    if action == 'assetcustoms-import':
+        source = Path(params['manifest'])
+        if not source.is_absolute() or source.name != 'asset.json' or not source.is_file():
+            raise ValueError('Expected an absolute path to asset.json.')
+        if not re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,47}', params['destination'].split('/')[-1]):
+            raise ValueError('End destination with the asset name.')
     if 'source_fbx' in params:
         source = Path(params['source_fbx'])
         if not source.is_absolute() or source.suffix.lower() != '.fbx' or not source.is_file():

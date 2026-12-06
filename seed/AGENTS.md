@@ -12,7 +12,8 @@ Open this directory, which contains the `.uproject`. Match the creator's request
 | Operate the editor, inspect a level or run PIE | [Editor](.agents/skills/unreal-editor/SKILL.md) |
 | Implement gameplay or tools | [C++](.agents/skills/unreal-cpp/SKILL.md), [Blueprint](.agents/skills/unreal-blueprint/SKILL.md), [Python](.agents/skills/unreal-python/SKILL.md) |
 | Edit materials or effects | [Materials](.agents/skills/unreal-material/SKILL.md), [Niagara](.agents/skills/unreal-niagara/SKILL.md) |
-| Import or reimport assets, inspect thumbnails or capture evidence | [Asset import](.agents/skills/unreal-asset-reimport/SKILL.md), [Visual review](.agents/skills/unreal-visual-review/SKILL.md) |
+| Generate a 3D model, organize PBR textures, convert GLB or FBX, or use AssetCustoms | [Model generation](.agents/skills/unreal-model-generation/SKILL.md) |
+| Import, export or reimport assets, inspect thumbnails or capture evidence | [Asset import](.agents/skills/unreal-asset-reimport/SKILL.md), [Visual review](.agents/skills/unreal-visual-review/SKILL.md) |
 | Validate a change or prepare a playable version | [Validation](.agents/skills/unreal-validation/SKILL.md) |
 | Inspect or repair the deployed environment | [Deployment](.playablerelay/skills/playablerelay-deploy/SKILL.md) |
 

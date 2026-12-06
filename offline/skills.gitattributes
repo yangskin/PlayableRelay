@@ -2,3 +2,4 @@
 .gitattributes -text
 unreal-*/SKILL.md -text
 unreal-project-sync/scripts/*.ps1 -text
+unreal-model-generation/scripts/*.py -text
