@@ -25,7 +25,7 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 技能 ZIP（公开版 1.0.9）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.9/playablerelay-workbuddy-1.0.9.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+[下载 WorkBuddy 技能 ZIP（公开版 1.0.10）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.10/playablerelay-workbuddy-1.0.10.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
 
 > 帮我搭好 UE 开发环境。
 

@@ -18,7 +18,8 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from package_client_skills import CATALOG, LISTING, PLUGIN, SKILL, SOURCE, VERSION, build_clients
+from package_client_skills import (CATALOG, LISTING, PLUGIN, SKILL, SOURCE, VERSION,
+                                   build_clients, check_workbuddy_resources)
 
 
 def run(args, *, env=None, cwd=None, success=True):
@@ -133,6 +134,23 @@ def check_marketplace(archives, version, wb_version):
 
 def check_workbuddy_init(args, work, environment, pin):
     skill = work / "workbuddy" / SKILL
+    members = {p.relative_to(skill).as_posix(): p.read_bytes() for p in skill.rglob("*") if p.is_file()}
+    check_workbuddy_resources(members)
+    for missing in ("scripts/initialize.ps1", "references/missing.md"):
+        broken = dict(members)
+        if missing in broken:
+            del broken[missing]
+        else:
+            broken["SKILL.md"] += f"\nSee [guide]({missing})".encode()
+        try:
+            check_workbuddy_resources(broken)
+        except ValueError as error:
+            assert missing in str(error)
+        else:
+            raise AssertionError(f"Missing resource accepted: {missing}")
+    assert b"scripts/initialize.ps1 -Action agent-setup -PlanOnly" in members["SKILL.md"]
+    setup = [*args[:args.index("-File")+1], skill / "scripts/initialize.ps1",
+             "-Action", "agent-setup", "-PlanOnly"]
     asset = skill / "assets/init.tar.xz"
     packed = asset.read_bytes()
     outer = json.loads((skill / "release.json").read_bytes())
@@ -150,13 +168,17 @@ def check_workbuddy_init(args, work, environment, pin):
         assert b"project.assetcustoms_export" in init.read(runtime + "skills/unreal-asset-reimport/SKILL.md")
     manifest = skill / "init-release.json"
     manifest.write_text(json.dumps(dict(pin, uri="offline-test://unavailable")), encoding="utf-8")
+    setup_plan = run(setup, env=environment, cwd=work)
+    assert all(marker in setup_plan for marker in ("UV_PLAN", "PYTHON_PLAN", "PLAN_ONLY")), setup_plan
     assert json.loads(run(args, env=environment, cwd=work))["status"] == "planned"
     asset.write_bytes(packed + b"unexpected")
+    assert json.loads(run(setup, env=environment, cwd=work, success=False))["code"] == "HASH_MISMATCH"
     failed = json.loads(run(args, env=environment, cwd=work, success=False))
     assert failed["code"] == "HASH_MISMATCH", failed
     asset.write_bytes(packed)
     wrong_pin = dict(pin, sha256="0" * 64)
     manifest.write_text(json.dumps(wrong_pin), encoding="utf-8")
+    assert json.loads(run(setup, env=environment, cwd=work, success=False))["code"] == "HASH_MISMATCH"
     failed = json.loads(run(args, env=environment, cwd=work, success=False))
     assert failed["code"] == "HASH_MISMATCH", failed
     # Simulate a system reader that cannot unpack the bundled format.
@@ -240,7 +262,8 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
     plugin_id = f"{PLUGIN}@{CATALOG}"
     results = ["four-zip-layouts", "market-fields", "workbuddy-windows-plan", "runtime-pin", "restricted-path",
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
-    results.extend(["workbuddy-size", "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
+    results.extend(["workbuddy-size", "workbuddy-resource-references", "environment-only-plan",
+                    "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
                         "both-digests-enforced", "local-zip-fallback"])
     if codex:
         home = work / "codex"

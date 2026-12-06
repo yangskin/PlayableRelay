@@ -5,6 +5,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 import lzma
+import re
 from pathlib import Path
 import tarfile
 from tempfile import NamedTemporaryFile
@@ -58,6 +59,18 @@ def marketplace_metadata(listing):
     return header, interface
 
 
+def check_workbuddy_resources(members):
+    """Check the visible skill root, without looking inside the runtime payload."""
+    text = members["SKILL.md"].decode("utf-8").replace("\\", "/")
+    paths = set(re.findall(r"(?<![\w/-])(?:\./)?((?:scripts|assets|references|docs)/[\w./-]+\.[\w-]+)", text))
+    paths.update(("scripts/initialize.ps1", "scripts/start-project.ps1", "scripts/acquire.ps1",
+                  "scripts/extract-init.ps1", "scripts/git-service.ps1", "scripts/git-transfer.ps1",
+                  "assets/init.tar.xz", "init-release.json", "release.json"))
+    missing = sorted(path for path in paths if not members.get(path))
+    if missing:
+        raise ValueError("WorkBuddy skill missing resources: " + ", ".join(missing))
+
+
 def compress_workbuddy_init(workbuddy, pin):
     # Keep the exact release bytes, including offline examples and their manifests.
     payload = workbuddy.pop(f"assets/{pin['archive']}")
@@ -79,18 +92,20 @@ def compress_workbuddy_init(workbuddy, pin):
     })
     workbuddy["scripts/extract-init.ps1"] = workbuddy["scripts/acquire.ps1"]
     workbuddy["scripts/acquire.ps1"] = (SOURCE / "scripts/unpack-workbuddy.ps1").read_bytes()
-    workbuddy["SKILL.md"] += b"""
-## WorkBuddy package and limited connectivity
+    workbuddy["scripts/initialize.ps1"] = (SOURCE / "scripts/initialize.ps1").read_bytes()
+    # WorkBuddy ships a compressed archive. Replace only the ZIP-specific closing paragraph.
+    body, marker, tail = workbuddy["SKILL.md"].rpartition(b"After setup, use the project-local")
+    if not marker or b"\n" in tail.strip() or b"scripts/acquire.ps1" not in tail:
+        raise ValueError("Review the WorkBuddy setup instructions against the shared skill.")
+    workbuddy["SKILL.md"] = body + b"""After setup, follow the project's own instructions for decisions and removal.
 
-Use the installed scripts directly. Setup instructions and the complete initialization ZIP are local.
-The launcher checks the compressed bundle and the original ZIP against separate SHA-256 pins.
-It can use a verified local ZIP from %LOCALAPPDATA%/PlayableRelay/downloads if Windows tar lacks XZ.
-Read init-release.json for the original filename and digest.
-
-Missing external tools and MCP dependencies can still require network access. If a download fails,
-identify the missing component from its receipt. Check the local downloads folder and any supplied
-offline materials for the exact pinned file before retrying. Preserve the workspace and digest checks.
+For environment tools only, run `scripts/initialize.ps1 -Action agent-setup -PlanOnly` with Windows
+PowerShell 5.1. Omit -PlanOnly only for an authorized installation. Use `scripts/start-project.ps1`
+for project setup and verification. Both launchers verify the bundled `assets/init.tar.xz` and the
+original ZIP locally. If Windows tar lacks XZ, place the pinned ZIP from init-release.json in
+%LOCALAPPDATA%/PlayableRelay/downloads. Missing dependencies may need offline installers or a network.
 """
+    check_workbuddy_resources(workbuddy)
 
 
 def build_clients(init_archive, output):
