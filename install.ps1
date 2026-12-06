@@ -15,8 +15,8 @@ $nativeModules = Join-Path $PSHOME 'Modules'
 if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
-$digest = 'a8f6b7a8af42db9304389fb2a2568ed61903e4d4d8e660266d984a55522c53df'
-$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-client-catalog-1.0.5.zip'
+$digest = '17f5c364a749f206976d85317ea6b83dabaa88e5fd1a36490a39bfcf6481750f'
+$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.9/playablerelay-client-catalog-1.0.9.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
@@ -31,7 +31,8 @@ function Test-InstallerTree([string]$Directory, $Hashes) {
     if (@($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { return $false }
     $files=@($items | Where-Object { !$_.PSIsContainer })
     $folders=@($items | Where-Object PSIsContainer)
-    if ($files.Count -ne $Hashes.Count -or $folders.Count -ne 2) { return $false }
+    $expectedFolders = @($Hashes.Keys | Where-Object { $_ -match '/' } | ForEach-Object { $_.Split('/')[0] } | Sort-Object -Unique)
+    if ($files.Count -ne $Hashes.Count -or $folders.Count -ne $expectedFolders.Count) { return $false }
     foreach ($file in $files) {
         $relative=$file.FullName.Substring($Directory.Length + 1).Replace('\','/')
         if (!$Hashes.ContainsKey($relative) -or (Get-InstallerDigest $file.FullName) -cne $Hashes[$relative]) { return $false }
@@ -44,7 +45,7 @@ try {
             Codex { Join-Path $env:USERPROFILE '.agents/skills' }
             ClaudeCode { Join-Path $env:USERPROFILE '.claude/skills' }
             Copilot { Join-Path $env:USERPROFILE '.copilot/skills' }
-            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.5' }
+            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.9' }
         }
     }
     $root = [IO.Directory]::CreateDirectory($SkillsRoot).FullName
@@ -110,7 +111,12 @@ try {
             $previous104['scripts/start-project.ps1']='8746cf0906daa16fff89add3b19c6a77c682d09c29e4191e0c187abc878db6d3'
             $previous104['scripts/git-service.ps1']='95c2e7e3762e5dc31526da07a13a5d641a767629c8674eeb7bad8785b6df83cc'
             $previous104['scripts/git-transfer.ps1']='84af1de044b9fdb518176f8ee1d4751d5a8858bef9289055544dec4a68df59a2'
-            if (!(Test-InstallerTree $destination $previous104) -and !(Test-InstallerTree $destination $previous103) -and !(Test-InstallerTree $destination $previous)) {
+            $previous105=$previous104.Clone()
+            $previous105.Remove('assets/playablerelay-init-0.2.0.dev16.zip')
+            $previous105['SKILL.md']='f8558cd2564b04f20a6e5a53039a0d6f6a78a5951aa26ce6ba2f3fe1eedbffdf'
+            $previous105['assets/playablerelay-init-0.2.0.dev17.zip']='a3672ebe3d159d9e1bcc87d380d1265bd624d9af6c3ebb013a240f028de29062'
+            $previous105['release.json']='887f7a665e72e6c6eeb5c7bf5f0fce3a09a6536f3c0e0b45722c6bb9860c6d45'
+            if (!(Test-InstallerTree $destination $previous105) -and !(Test-InstallerTree $destination $previous104) -and !(Test-InstallerTree $destination $previous103) -and !(Test-InstallerTree $destination $previous)) {
                 throw 'Existing skill differs from the released versions.'
             }
             $backup=Join-Path $stage 'previous'
@@ -128,7 +134,7 @@ try {
     $owned=$false
     $skill = Join-Path $destination 'SKILL.md'
     if ($Mode -eq 'Install') {
-        [ordered]@{status=$installStatus;version='1.0.5';skillPath=$skill;sha256=$digest} | ConvertTo-Json
+        [ordered]@{status=$installStatus;version='1.0.9';skillPath=$skill;sha256=$digest} | ConvertTo-Json
         exit 0
     }
     $code = 'DEPLOYMENT_FAILED'
