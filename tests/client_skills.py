@@ -2,14 +2,18 @@
 
 import argparse
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 from queue import Queue
+import re
 import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
 from threading import Thread
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,22 +73,121 @@ def discover_codex_skill(executable, env, work, project_skills=None):
         process.stdout.close()
 
 
-def check_clients(archives, work, claude, codex):
+def check_marketplace(archives, version, wb_version):
+    import yaml
+
+    listing = json.loads((ROOT / "clients/marketplace.json").read_text(encoding="utf-8"))
+    upload = archives / f"playablerelay-workbuddy-{wb_version}.zip"
+    assert upload.stat().st_size <= 3_000_000
+    with ZipFile(upload) as bundle:
+        assert all(name.startswith(f"{SKILL}/") for name in bundle.namelist())
+        front = yaml.safe_load(bundle.read(f"{SKILL}/SKILL.md").decode().split("---\n")[1])
+        assert front["name"] == SKILL and front["version"] == wb_version
+        for key in ("display_name", "display_name_en", "description", "description_zh", "description_en", "author"):
+            assert isinstance(front[key], str) and front[key].strip(), key
+        for language, suffix in (("zh", "Zh"), ("en", "En")):
+            examples = front[f"examples_{language}"]
+            assert examples == listing[f"examples{suffix}"] and len(set(examples)) == 3
+            assert all(isinstance(example, str) and example.strip() for example in examples)
+            description = front[f"description_{language}"]
+            assert description == listing["descriptionZh" if language == "zh" else "description"]
+            for text in [front["description"], description, *examples]:
+                assert not re.search(r"\b\d+\.\d+", text), text
+        for alias in ("UE", "Unreal", "虚幻"):
+            assert alias in front["description"] and any(alias in s for s in front["examples_zh"])
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        guide = (ROOT / "clients/marketplace.md").read_text(encoding="utf-8")
+        assert front["description_en"] in readme
+        for phrase in (front["description_zh"], *front["examples_zh"]):
+            assert phrase in readme and phrase in guide, phrase
+        assert upload.name in guide
+    with ZipFile(archives / f"playablerelay-chatgpt-plugin-{version}.zip") as bundle:
+        manifest = json.loads(bundle.read("plugin.json"))
+        assert manifest["version"] == version and manifest["name"] == PLUGIN
+        extension = manifest["extensions"]["com.openai"]
+        assert extension["requires_local_executor"] is True
+        interface = extension["interface"]
+        assert interface["developerName"] == front["author"] == manifest["author"]["name"]
+        assert interface["displayName"] == front["display_name_en"]
+        assert isinstance(interface["capabilities"], list) and interface["category"] == "Developer Tools"
+        assert interface["defaultPrompt"] == front["examples_en"]
+        assert 1 <= len(interface["defaultPrompt"]) <= 3
+        assert all(0 < len(p) <= 128 and len(p.splitlines()) == 1 for p in interface["defaultPrompt"])
+        for field, limit in (("displayName", 30), ("shortDescription", 30),
+                             ("longDescription", 4000), ("developerName", 80)):
+            assert 0 < len(interface[field].strip()) <= limit, field
+        for field in ("logo", "composerIcon"):
+            icon = ElementTree.fromstring(bundle.read(interface[field].removeprefix("./")))
+            assert icon.tag == "{http://www.w3.org/2000/svg}svg"
+            assert 48 <= int(icon.attrib["width"]) == int(icon.attrib["height"])
+        ui = yaml.safe_load(bundle.read(f"skills/{SKILL}/agents/openai.yaml"))["interface"]
+        assert ui["display_name"] == interface["displayName"]
+        assert 25 <= len(ui["short_description"]) <= 64 and f"${SKILL}" in ui["default_prompt"]
+        with ZipFile(archives / f"playablerelay-client-catalog-{version}.zip") as catalog:
+            base = f"plugins/{PLUGIN}/"
+            for name in bundle.namelist():
+                assert catalog.read(base + name) == bundle.read(name), name
+            codex = json.loads(catalog.read(base + ".codex-plugin/plugin.json"))
+            assert codex["requires_local_executor"] is True and codex["interface"] == interface
+
+
+def check_workbuddy_init(args, work, environment, pin):
+    skill = work / "workbuddy" / SKILL
+    asset = skill / "assets/init.tar.xz"
+    packed = asset.read_bytes()
+    outer = json.loads((skill / "release.json").read_bytes())
+    assert outer["sha256"] == hashlib.sha256(packed).hexdigest()
+    with tarfile.open(fileobj=BytesIO(packed), mode="r:xz") as archive:
+        assert archive.getnames() == ["init.zip"]
+        original = archive.extractfile("init.zip").read()
+        assert hashlib.sha256(original).hexdigest() == pin["sha256"]
+    manifest = skill / "init-release.json"
+    manifest.write_text(json.dumps(dict(pin, uri="offline-test://unavailable")), encoding="utf-8")
+    assert json.loads(run(args, env=environment, cwd=work))["status"] == "planned"
+    asset.write_bytes(packed + b"unexpected")
+    failed = json.loads(run(args, env=environment, cwd=work, success=False))
+    assert failed["code"] == "HASH_MISMATCH", failed
+    asset.write_bytes(packed)
+    wrong_pin = dict(pin, sha256="0" * 64)
+    manifest.write_text(json.dumps(wrong_pin), encoding="utf-8")
+    failed = json.loads(run(args, env=environment, cwd=work, success=False))
+    assert failed["code"] == "HASH_MISMATCH", failed
+    # Simulate a system reader that cannot unpack the bundled format.
+    manifest.write_text(json.dumps(pin), encoding="utf-8")
+    asset.write_bytes(b"unsupported format")
+    outer["sha256"] = hashlib.sha256(asset.read_bytes()).hexdigest()
+    (skill / "release.json").write_text(json.dumps(outer), encoding="utf-8")
+    failed = json.loads(run(args, env=environment, cwd=work, success=False))
+    assert failed["code"] == "ARCHIVE_READER_UNAVAILABLE", failed
+    local = Path(environment["LOCALAPPDATA"]) / "PlayableRelay/downloads" / pin["archive"]
+    local.parent.mkdir(parents=True, exist_ok=True)
+    local.write_bytes(original)
+    assert json.loads(run(args, env=environment, cwd=work))["status"] == "planned"
+
+
+def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VERSION):
     pin = json.loads((SOURCE / "release.json").read_text())
     catalog = work / "catalog"
     for kind, prefix in (("workbuddy", SKILL), ("claude-skill", SKILL),
                          ("chatgpt-plugin", f"skills/{SKILL}"),
                          ("client-catalog", f"plugins/{PLUGIN}/skills/{SKILL}")):
-        with ZipFile(archives / f"playablerelay-{kind}-{VERSION}.zip") as bundle:
+        package_version = wb_version if kind == "workbuddy" else version
+        with ZipFile(archives / f"playablerelay-{kind}-{package_version}.zip") as bundle:
             assert bundle.testzip() is None
             assert [n for n in bundle.namelist() if n.endswith("SKILL.md")] == [f"{prefix}/SKILL.md"]
             skill = bundle.read(f"{prefix}/SKILL.md").decode()
             assert skill.startswith("---\n") and f"name: {SKILL}\n" in skill
             if kind == "workbuddy":
+                bundle.extractall(work / "workbuddy")
                 for key in ("name", "display_name", "display_name_en", "description", "description_zh",
                             "description_en", "version", "author"):
                     assert any(line.startswith(key + ": ") for line in skill.split("---\n")[1].splitlines()), key
-            assert hashlib.sha256(bundle.read(f"{prefix}/assets/{pin['archive']}")).hexdigest() == pin["sha256"]
+            if kind == "workbuddy" and wb_version != VERSION:
+                assert json.loads(bundle.read(f"{prefix}/init-release.json")) == pin
+                assert not any(name.endswith(".zip") for name in bundle.namelist())
+            else:
+                assert json.loads(bundle.read(f"{prefix}/release.json")) == pin
+                assert hashlib.sha256(bundle.read(f"{prefix}/assets/{pin['archive']}")).hexdigest() == pin["sha256"]
             if kind == "chatgpt-plugin":
                 manifest = json.loads(bundle.read("plugin.json"))
                 assert manifest["extensions"]["com.openai"]["onboardingSkill"] == f"./{prefix}/SKILL.md"
@@ -100,6 +203,13 @@ def check_clients(archives, work, claude, codex):
     args = [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", entry,
             "-ProjectDirectory", project, "-SddSpace", "Design/SDD"]
     request = work / "request.json"
+    wb_entry = work / "workbuddy" / SKILL / "scripts/start-project.ps1"
+    wb_args = [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+               "-File", wb_entry, "-Action", "plan-project", "-ProjectDirectory", project, "-SddSpace", "Design/SDD"]
+    wb_plan = json.loads(run(wb_args, env=environment, cwd=work))
+    assert wb_plan["status"] == "planned" and not project.exists()
+    if wb_version != VERSION:
+        check_workbuddy_init(wb_args, work, environment, pin)
     for content in ({"schema": 1, "action": "remove-environment"},
                     [{"schema": 1, "action": "plan-project"}],
                     {"schema": True, "action": "plan-project"},
@@ -122,8 +232,11 @@ def check_clients(archives, work, claude, codex):
         file.write(b"unexpected")
     assert json.loads(run([*args, "-RequestFile", request], env=environment, success=False))["code"] == "HASH_MISMATCH"
     plugin_id = f"{PLUGIN}@{CATALOG}"
-    results = ["four-zip-layouts", "market-fields", "runtime-pin", "restricted-path",
+    results = ["four-zip-layouts", "market-fields", "workbuddy-windows-plan", "runtime-pin", "restricted-path",
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
+    if wb_version != VERSION:
+        results.extend(["workbuddy-size", "bundled-init-digest", "plan-without-release-url",
+                        "both-digests-enforced", "local-zip-fallback"])
     if codex:
         home = work / "codex"
         home.mkdir()
@@ -147,19 +260,30 @@ def check_clients(archives, work, claude, codex):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archives", type=Path, default=ROOT / "dist/clients")
+    parser.add_argument("--archives", type=Path)
+    parser.add_argument("--marketplace", action="store_true", help="Check candidate listings with PyYAML.")
     parser.add_argument("--init-archive", type=Path)
     parser.add_argument("--claude", help="Optional native Claude Code executable")
     parser.add_argument("--codex", help="Optional native Codex executable")
     parser.add_argument("--project", type=Path, help="Check native Codex skill discovery in this deployed game")
     args = parser.parse_args()
+    archives = args.archives or ROOT / ("dist/marketplace" if args.marketplace else "dist/clients")
+    version = wb_version = VERSION
+    if args.marketplace:
+        listing = json.loads((ROOT / "clients/marketplace.json").read_text(encoding="utf-8"))
+        version = listing["version"]
+        wb_version = listing["workbuddyVersion"]
     pin = json.loads((SOURCE / "release.json").read_text())
     with TemporaryDirectory(prefix="relay-clients-") as temp:
         work = Path(temp)
-        for copy in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], work / "rebuild"):
-            assert copy.read_bytes() == (args.archives / copy.name).read_bytes(), copy.name
-        assert (work / "rebuild/SHA256SUMS").read_bytes() == (args.archives / "SHA256SUMS").read_bytes()
-        passed = check_clients(args.archives, work, args.claude, args.codex)
+        for copy in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], work / "rebuild",
+                                  marketplace=args.marketplace):
+            assert copy.read_bytes() == (archives / copy.name).read_bytes(), copy.name
+        assert (work / "rebuild/SHA256SUMS").read_bytes() == (archives / "SHA256SUMS").read_bytes()
+        passed = check_clients(archives, work, args.claude, args.codex, version, wb_version)
+        if args.marketplace:
+            check_marketplace(archives, version, wb_version)
+            passed.append("marketplace-metadata")
         if args.project:
             if not args.codex:
                 parser.error("--project requires --codex")

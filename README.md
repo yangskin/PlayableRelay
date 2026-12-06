@@ -1,26 +1,52 @@
 # PlayableRelay
 
-PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
+用对话搭好虚幻引擎开发环境，跑通新项目或接入已有项目。你可以保存和恢复进度，换个 AI 助手也能接着做。
 
-PlayableRelay sets up a neutral Windows Unreal Engine 5.9 workspace through your agent and verifies it with a build and an editor play session.
+**第一次用虚幻引擎**，告诉助手你想开始开发。它会检查电脑、补齐开发工具、创建项目，再编译并在编辑器里试运行。验证通过后，你会拿到项目路径。
+
+**已经有项目**，打开 `.uproject` 所在目录，让助手先检查项目。接入时保留原有的关卡、项目规则和版本库。之后可以用对话保存改动、恢复以前的版本，或让另一个助手读取项目记录，接着上次的任务做。
 
 ## 最简单的部署方法
 
-在要开发游戏的 Windows 电脑上打开 **Codex**，允许它在本机运行命令，然后把下面这句话发给它。Agent 会下载已发布的脚手架，自动准备 Git、Git LFS、本地 Gitea、uv、Python 和 C++ 编译工具。
+在要开发游戏的 Windows 电脑上，选择一个能运行本机命令的 AI 助手。无需提前安装 Git 或 Python。
 
-> 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 在这台电脑搭好 UE 5.9 开发环境，独立验证后告诉我工程路径。
+### WorkBuddy
 
-**用 WorkBuddy 首次部署**时，先下载技能 ZIP，在「技能 → 添加技能 → 上传技能」中选择原 ZIP，按提示完成扫描和安装。然后打开新对话，发送上面同一句话。[下载 WorkBuddy 技能 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip)
+[下载 WorkBuddy 技能 ZIP（公开版 1.0.5）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
 
-如果电脑还没有 UE 5.9，按 agent 提示通过 Epic Games Launcher 安装引擎，再在原对话说「已装好，请继续部署并验证」。看到 `ready` 和工程路径就完成了。打开 **`.uproject` 所在目录**即可继续用对话操作，例如「帮我保存并同步」。默认工程目录是 `%USERPROFILE%\Unreal Projects\MyFirstUE`。
+> 帮我搭好 UE 开发环境。
+
+也可以直接说「我刚装好 Unreal，帮我建个能跑起来的项目。」如果已有项目，在项目目录里问「帮我看看这个虚幻项目能不能正常运行。」
+
+### Codex 等支持本机执行的助手
+
+首次使用时，发送带安装指南的这句话。
+
+> 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 帮我搭好虚幻引擎开发环境。
+
+### 怎么知道准备好了
+
+当前支持 **Windows 和 UE 5.9**。你可以直接说 UE、Unreal 或虚幻引擎，助手会检查本机版本。如果缺少引擎，按提示通过 Epic Games Launcher 安装，再回到原对话说「已装好，请继续」。部分工具安装需要 Windows 授权。
+
+看到 `ready` 和 `.uproject` 路径，就可以打开项目所在目录。默认目录为 `%USERPROFILE%\Unreal Projects\MyFirstUE`。以后可以直接说「帮我保存并同步」。准备好至少一页策划案并确认开始后，再让助手实现具体玩法。
+
+[各客户端安装方式](clients/README.md) · [网络受限时准备离线材料](docs/offline.md) · [上架指南与候选包](clients/marketplace.md)
 
 ## Quick start in English
 
-Send this to an agent with permission to run commands on the target Windows PC. For a first WorkBuddy installation, import the native skill ZIP linked above, then send the same request.
+Set up Unreal Engine development with an AI assistant. Run your first project or connect an existing one, save and restore progress, and pick up where you left off with another assistant.
 
-> Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up UE 5.9 development on this Windows PC, verify it, and give me the project path.
+On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
+
+> Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up my Unreal development environment.
+
+The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
 [Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.5)
+
+PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
+
+## How setup works
 
 A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred. A chat-only ChatGPT session needs an authorized Windows executor for local setup and verification.
 

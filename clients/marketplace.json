@@ -1,0 +1,23 @@
+{
+  "version": "1.0.8",
+  "workbuddyVersion": "1.0.8",
+  "publisher": "PlayableRelay",
+  "displayName": "PlayableRelay Unreal Setup",
+  "displayNameZh": "PlayableRelay 虚幻开发环境",
+  "shortDescription": "Get started with Unreal Engine",
+  "description": "Set up Unreal Engine development with an AI assistant. Run your first project or connect an existing one, save and restore progress, and pick up where you left off with another assistant.",
+  "descriptionZh": "用对话搭好虚幻引擎开发环境，跑通新项目或接入已有项目。你可以保存和恢复进度，换个 AI 助手也能接着做。",
+  "longDescription": "Tell your AI assistant you want to start developing with Unreal Engine. PlayableRelay helps set up the tools on your Windows PC, creates a project and checks that it runs in the editor. For an existing project, the assistant first checks its files, rules and version control. Save and restore progress locally. Project instructions, decisions and checkpoints help another assistant continue the work. The current setup targets Unreal Engine 5.9. If the engine is missing, the assistant guides you through installation with Epic. Windows PowerShell and local execution are required. Missing tools may require internet access or offline installers.",
+  "websiteURL": "https://github.com/yangskin/PlayableRelay",
+  "supportURL": "https://github.com/yangskin/PlayableRelay/issues",
+  "examplesZh": [
+    "帮我搭好 UE 开发环境。",
+    "我刚装好 Unreal，帮我建个能跑起来的项目。",
+    "帮我看看这个虚幻项目能不能正常运行。"
+  ],
+  "examplesEn": [
+    "Set up my UE development environment.",
+    "I just installed Unreal. Help me create my first project and get it running.",
+    "Can you check that this Unreal Engine project runs correctly?"
+  ]
+}

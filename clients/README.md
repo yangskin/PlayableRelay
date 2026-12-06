@@ -1,8 +1,8 @@
 # Install PlayableRelay in an agent client
 
-For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Use the client imports below for native marketplace installation or manual ZIP distribution.
+For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Download the [published client files and checksums](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.5) for a native import. Publishers can build the separate [marketplace candidates](marketplace.md) for WorkBuddy and the other clients at version 1.0.8.
 
-Client release **1.0.5** bundles the Windows initialization release **0.2.0.dev17**. The creator installs one skill, opens a new conversation and chooses an empty Windows project directory and a place for design documents. A first prompt can be *I am new to Unreal. Help me plan the development environment for this workspace. Keep the design documents in Design/SDD.*
+Client release **1.0.5** bundles the Windows initialization release **0.2.0.dev17**. Install one skill, open a new conversation in an empty Windows workspace and send the [README setup request](../README.md#quick-start-in-english). A plan-only request stops before installation.
 
 After deployment, open the folder containing the game's `.uproject`. Its [English task table](../seed/AGENTS.md) links to the skills and scripts that travel with the game in Git. In WorkBuddy, for example, a creator can open a new conversation there and say *帮我保存并同步*. A local script uses the registered private repository and returns the revision it read back. Claude Code and WorkBuddy receive root instruction files pointing to AGENTS.md. The Copilot instruction file links to the same table. Hosted chat needs a Windows executor with access to this checkout.
 
@@ -35,11 +35,11 @@ On a Windows-capable client, the installed skill runs one named operation at a t
 
 If the creator later requests game development, the deployed project uses its own rules for a confirmed brief and permission to implement. Its Memory and UEEditor MCP configuration is already available.
 
-In an existing project, the creator can ask to save specific files and sync, get the latest changes, or make another local copy. In WorkBuddy, start with **“用当前工作区的 PlayableRelay 技能保存这份说明并同步。”** If WorkBuddy picks ordinary Git, select the installed `playablerelay-start` skill or mention its `SKILL.md` in the chat and repeat the task. The skill handles local Git identity, service startup, private repository credentials and Git LFS transfers. The agent can find each operation's JSON receipt at `clientReceiptPath`.
+In the deployed project folder, ask **“帮我保存并同步”**, **“帮我拉取最新版本”** or **“把本机私有仓库里的工程完整还原到另一个新目录，保留原件”**. The project handles local Git identity, service startup, private repository credentials and Git LFS transfers. Each operation returns a JSON receipt at `clientReceiptPath`. [WorkBuddy deployment and restore test](../docs/validation/workbuddy-readme-105.md)
 
-## Prepare the WorkBuddy marketplace submission
+## Prepare a marketplace submission
 
-Use the WorkBuddy ZIP from the table. Its single skill folder contains English instructions, a Chinese and English listing name, descriptions and example prompts, the version and the publisher label `PlayableRelay`. Match that label to the publishing identity registered in the WorkBuddy Open Platform. Personal import and publisher submission are separate operations. Submit from the publisher account and keep the platform review receipt with that version's checksum. For an existing local installation, inspect the installed version before retrying a duplicate-name import. Preserve the previous skill until ownership is established.
+Use the [publisher guide](marketplace.md) to choose the correct archive, check the publishing identity and run the marketplace-specific tests. The [listing source](marketplace.json) supplies both languages and the OpenAI directory details. The commands below reproduce the public 1.0.5 downloads.
 
 [WorkBuddy publisher specification](https://open.workbuddy.cn/docs/skill) · [WorkBuddy onboarding](https://open.workbuddy.cn/docs/onboarding) · [Claude custom skills](https://support.claude.com/en/articles/12512180-use-skills-in-claude) · [ChatGPT plugin controls](https://learn.chatgpt.com/docs/enterprise/apps-and-connectors) · [OpenAI plugin packages](https://developers.openai.com/plugins/deploy/submission)
 

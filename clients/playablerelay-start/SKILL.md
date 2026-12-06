@@ -1,9 +1,11 @@
 ---
 name: playablerelay-start
-description: Set up or verify a Windows UE 5.9 workspace. Provide private Git/LFS history actions for older workspaces that lack project-local sync tools.
+description: Set up an Unreal Engine development environment, run a first project, or check an existing project on Windows. Recognize UE, UE5, Unreal, 虚幻 and 虚幻引擎 even when no version is given. Help creators save, sync or restore work in older PlayableRelay projects.
 ---
 
 # Prepare an Unreal workspace
+
+For general setup or a first project, plan, provision and independently verify the workspace. Prefer the selected empty folder or default to `%USERPROFILE%\Unreal Projects\MyFirstUE`. Detect UE 5.9 locally when the creator omits the version. For an existing project, check its registration, rules and version control first. Use `verify-project` for a registered project. For an unmanaged project, explain the setup needed before making changes. When resuming development, read the project's own instructions and latest task checkpoint.
 
 For a previously deployed game, open the directory containing its .uproject and follow its AGENTS.md task table. If it includes the project sync skill, its local script handles saves and synchronization. Use this onboarding skill for setup or when the older project lacks that entry.
 

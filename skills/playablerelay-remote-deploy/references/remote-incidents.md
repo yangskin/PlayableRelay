@@ -146,3 +146,19 @@ The dev17 candidate placed the English task table, native instruction files and 
 The independent QA clone had the tracked guides and sync tools but lacked the machine-local editor MCP dependencies. WorkBuddy reported that limitation. Treat saving an on-disk file and verifying unsaved editor packages as separate results. For editor work, configure and verify the project-bound MCP on that checkout. Preserve the original working copy when preparing a separate QA clone.
 
 WorkBuddy wrote a daily client memory file under `.workbuddy` during the first conversation. The operator backed it up outside the independent checkout before the repeat. Both commits contained only the intended note. Inspect the changed paths when testing with a live client and retain unrelated client memory.
+
+## WorkBuddy 1.0.5 import over a previous installation
+
+The ZIP linked from the public README passed SHA-256 verification and WorkBuddy's safety scan. After the operator selected “继续安装”, the client listed one enabled skill with the same name. Its `SKILL.md` still reported 1.0.3 and `release.json` selected dev16. Only `scripts/acquire.ps1` matched among the seven files in the 1.0.5 ZIP. The expected dev17 initialization ZIP was missing from that location. The operator backed up the old skill and verified all seven original files by hash.
+
+Check the active skill directory before starting the deployment conversation. Compare each distributed file with the scanned ZIP and verify the embedded archive against `release.json`. For 1.0.5 the expected archive is `playablerelay-init-0.2.0.dev17.zip`. Record an upgrade collision separately from a first import into an empty skill directory.
+
+For the first-import test, the operator moved the original QA skill folder intact to a separate staging directory and checked its contents against the backup. Refreshing the installed skills list showed an empty list. The same ZIP passed the native upload scan again. After installation, WorkBuddy showed 1.0.5 enabled and all seven distributed files matched the ZIP. This isolates skill discovery on a machine with an existing Unreal toolchain.
+
+## WorkBuddy 1.0.5 single-message deployment and restore
+
+The first provision failed at `configure-mcp` with `project_configure_mcp_failed` and Windows error 5 during the rename to `python-packages`. WorkBuddy reported completing the dependency publication and retried in the same conversation. Preserve the failed receipt and log separately. The later independent verification reached `ready` with nine passed checks and a new PIE report. The cause of the access denial and exact intermediate steps remain unresolved. The UE 5.9 compiler also warned about the deprecated input overload in the seed playtest.
+
+WorkBuddy 5.11.3 showed Hy4 flash. The full selector lacked a selectable Auto entry. The Auto label under custom model setup required a Tencent Cloud Token Plan API key. Check the active model separately from default permissions. Record Auto coverage only when the selected route can be verified.
+
+During the restore audit, querying `origin` failed because the checkout used `relay`. Inspect configured remotes before checking the repository URL. A PowerShell observer also hit an empty pipeline element when formatting loop output. Collect loop results before piping them to a formatter. Both checks were repeated successfully. The original, restore and bare branch converged. Client memory and generated input settings were untracked in the original. [Deployment and restore evidence](../../../docs/validation/workbuddy-readme-105.md)

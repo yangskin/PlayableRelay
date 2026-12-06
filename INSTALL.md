@@ -2,19 +2,23 @@
 
 Copy this sentence into an agent that can run commands on your Windows PC.
 
-> 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 在这台电脑搭好 UE 5.9 开发环境，独立验证后告诉我工程路径。
+> 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 帮我搭好虚幻引擎开发环境。
 
-> Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up UE 5.9 development on this Windows PC, verify the workspace independently, and give me the project path.
+> Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up my Unreal development environment.
 
 ## Instructions for the agent
 
-Use the creator's language and current model. Run the following on the intended Windows machine. If the conversation is hosted elsewhere, hand the guide and project path to an authorized agent on that machine and obtain its receipt. Setup uses Windows PowerShell 5.1 and requires no preinstalled Git, Node.js, Python, uv or GitHub login.
+Use the creator's language and current model. Treat UE, UE5, Unreal, 虚幻 and 虚幻引擎 as Unreal Engine. Detect the supported UE 5.9 installation when no version is specified. For a request to check an existing project, inspect its rules, registration and version control before making any changes. Do not start a new deployment for a check. Run the following on the intended Windows machine. If the conversation is hosted elsewhere, hand the guide and project path to an authorized agent on that machine and obtain its receipt. Setup uses Windows PowerShell 5.1 and requires no preinstalled Git, Node.js, Python, uv or GitHub login.
 
-**For Codex and other Windows agents that permit downloaded launchers, run the pinned installer below once with `-Mode Deploy`.** It checks for an existing skill and runs all three stages in one Windows tool session. Keep the invocation alive until it exits, using the client's background job or polling feature for a long build. The final JSON includes `skillPath` and `receiptPath`.
+**If the client already has the PlayableRelay plugin installed**, use the enabled plugin's `playablerelay-start` skill and the native execution steps below. Resolve the scripts and initialization archive from that same installation. The plugin catalog and standalone launcher are alternate installation paths.
+
+**For a first installation in Codex or another Windows agent that permits downloaded launchers, run the pinned installer below once with `-Mode Deploy`.** It checks for an existing skill and runs all three stages in one Windows tool session. Keep the invocation alive until it exits, using the client's background job or polling feature for a long build. The final JSON includes `skillPath` and `receiptPath`.
 
 **In WorkBuddy, use its native skill installation and execution path.** If `playablerelay-start` is missing or older than 1.0.5, download the [official WorkBuddy 1.0.5 skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.5/playablerelay-workbuddy-1.0.5.zip), use **添加技能 → 上传技能**, and complete the client's scan and installation confirmation. The published ZIP SHA-256 is `486de0ea61013abb6111d282e07eebb3a761d1706e1c8f4abfc6e166b8618747`. Open a new conversation if the client requires it for discovery.
 
-When the native skill is available, use its installed `scripts/start-project.ps1` for `plan-project`, `provision-project`, then `verify-project`. Keep the Windows tool session alive across all three child processes. Supply a different `-ReportPath` outside the project for each stage. Stop on the first nonzero exit and follow that receipt. If the client blocks a downloaded script, respect the decision and use the scanned native skill. Report which path actually ran.
+When the native skill is available, check the active skill's version and `release.json` after import. WorkBuddy can keep an older same-name skill active even after a successful scan. Preserve the previous installation and resolve the version conflict before running setup. WorkBuddy versions 1.0.7 and 1.0.8 bundle `assets/init.tar.xz` and pin the original `playablerelay-init-0.2.0.dev17.zip` in `init-release.json`. Use the installed launcher directly. It verifies both layers locally. Missing external tools may need network access or [prepared materials](docs/offline.md).
+
+Use the installed `scripts/start-project.ps1` for `plan-project`, `provision-project`, then `verify-project`. Keep the Windows tool session alive across all three child processes. Supply a different `-ReportPath` outside the project for each stage. Stop on the first nonzero exit and follow that receipt. If the client blocks a downloaded script, respect the decision and use the scanned native skill. Report which path actually ran.
 
 1. Use the requested project path. If the user specified a workspace, use it when empty or already managed by PlayableRelay. For a new project with no path preference, use the default `%USERPROFILE%\Unreal Projects\MyFirstUE`. Keep the default local design space `Design/SDD` unless the creator chose another. Preserve unrelated projects.
 2. For the launcher, choose `Codex`, `ClaudeCode`, or `Copilot` for those local clients. Use `WindowsAgent` for a local executor for ChatGPT or another Windows shell agent. This last option installs a callable local skill under LocalAppData. The [native client packages](clients/README.md) are available for in-client discovery.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PlayableRelay Unreal Setup"
+  short_description: "Set up Unreal development and run your first project"
+  default_prompt: "Use $playablerelay-start to set up my Unreal development environment."
