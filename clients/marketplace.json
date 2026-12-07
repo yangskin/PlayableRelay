@@ -1,9 +1,9 @@
 {
   "version": "1.0.9",
-  "workbuddyVersion": "1.0.10",
+  "workbuddyVersion": "1.0.11",
   "publisher": "PlayableRelay",
   "displayName": "PlayableRelay Unreal AI Setup",
-  "displayNameZh": "PlayableRelay 虚幻 AI 开发环境",
+  "displayNameZh": "虚幻游戏开发",
   "shortDescription": "Build with AI in Unreal Engine",
   "description": "Set up Unreal Engine for AI-assisted development in one step. Describe what you want in everyday language, then work with AI to build features, edit and import models, test changes and save your progress.",
   "descriptionZh": "一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。",

@@ -84,6 +84,7 @@ def check_marketplace(archives, version, wb_version):
         assert all(name.startswith(f"{SKILL}/") for name in bundle.namelist())
         front = yaml.safe_load(bundle.read(f"{SKILL}/SKILL.md").decode().split("---\n")[1])
         assert front["name"] == SKILL and front["version"] == wb_version
+        assert front["display_name"] == listing["displayNameZh"]
         for key in ("display_name", "display_name_en", "description", "description_zh", "description_en", "author"):
             assert isinstance(front[key], str) and front[key].strip(), key
         for language, suffix in (("zh", "Zh"), ("en", "En")):
@@ -98,6 +99,7 @@ def check_marketplace(archives, version, wb_version):
             assert alias in front["description"] and any(alias in s for s in front["examples_zh"])
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         guide = (ROOT / "clients/marketplace.md").read_text(encoding="utf-8")
+        assert front["display_name"] in readme and front["display_name"] in guide
         assert front["description_en"] in readme
         for phrase in (front["description_zh"], *front["examples_zh"]):
             assert phrase in readme and phrase in guide, phrase
