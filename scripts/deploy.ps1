@@ -411,7 +411,12 @@ try {
                     $sha = [Security.Cryptography.SHA256]::Create()
                     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
                     finally { $sha.Dispose() }
-                    if ($digest -eq '366f19a28b9e622c18c18d756b01108ed17c6e4ae33c44646c7b6ec2ceb84e1e') { $navigation += 'AGENTS.md' }
+                    $stockGuides = @(
+                        '366f19a28b9e622c18c18d756b01108ed17c6e4ae33c44646c7b6ec2ceb84e1e',
+                        '2d8b9150dbfb75653e159f3678128ec3539fa741b11e3f77cc2b9e332632bd2d',
+                        'aea5a2fd919e00414f55e5965740f45354c54853a7fbdd4aefd1d0fdc40a372c'
+                    )
+                    if ($digest -in $stockGuides) { $navigation += 'AGENTS.md' }
                 }
             }
             if ($needRules -and ($includeNavigation -or $Action -in 'inspect','attach')) { $navigation += 'AGENTS.md' }

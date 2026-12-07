@@ -14,9 +14,9 @@ Use the creator's language and current model. Treat UE, UE5, Unreal, 虚幻 and 
 
 **For a first installation in Codex or another Windows agent that permits downloaded launchers, run the pinned installer below once with `-Mode Deploy`.** It checks for an existing skill and runs all three stages in one Windows tool session. Keep the invocation alive until it exits, using the client's background job or polling feature for a long build. The final JSON includes `skillPath` and `receiptPath`.
 
-**In WorkBuddy, use its native skill installation and execution path.** If `playablerelay-start` is missing or older than 1.0.11, download the [official WorkBuddy 1.0.11 skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.11/playablerelay-workbuddy-1.0.11.zip), use **添加技能 → 上传技能**, and complete the client's scan and installation confirmation. The published ZIP SHA-256 is `554ed8378f48731ee1b5d3488d08e4d5f4f1e1f6fbb0154daa85b7270cbd870e`. Open a new conversation if the client requires it for discovery.
+**In WorkBuddy, use its native skill installation and execution path.** If `playablerelay-start` is missing or older than 1.0.12, download the [official WorkBuddy 1.0.12 skill ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.12/playablerelay-workbuddy-1.0.12.zip), use **添加技能 → 上传技能**, and complete the client's scan and installation confirmation. The published ZIP SHA-256 is `554ed8378f48731ee1b5d3488d08e4d5f4f1e1f6fbb0154daa85b7270cbd870e`. Open a new conversation if the client requires it for discovery.
 
-When the native skill is available, check the active skill's version and `release.json` after import. WorkBuddy can keep an older same-name skill active even after a successful scan. Preserve the previous installation and resolve the version conflict before running setup. WorkBuddy 1.0.11 bundles `assets/init.tar.xz` and pins the original `playablerelay-init-0.2.0.dev18.zip` in `init-release.json`. Use the installed launcher directly. It verifies both layers locally. Missing external tools may need network access or [prepared materials](docs/offline.md).
+When the native skill is available, check the active skill's version and `release.json` after import. WorkBuddy can keep an older same-name skill active even after a successful scan. Preserve the previous installation and resolve the version conflict before running setup. WorkBuddy 1.0.12 bundles `assets/init.tar.xz` and pins the original `playablerelay-init-0.2.0.dev19.zip` in `init-release.json`. Use the installed launcher directly. It verifies both layers locally. Missing external tools may need network access or [prepared materials](docs/offline.md).
 
 Use the installed `scripts/start-project.ps1` for `plan-project`, `provision-project`, then `verify-project`. Keep the Windows tool session alive across all three child processes. Supply a different `-ReportPath` outside the project for each stage. Stop on the first nonzero exit and follow that receipt. If the client blocks a downloaded script, respect the decision and use the scanned native skill. Report which path actually ran.
 
@@ -27,8 +27,8 @@ Use the installed `scripts/start-project.ps1` for `plan-project`, `provision-pro
 ```powershell
 $client = 'WindowsAgent'
 $project = Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'
-$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/b364a4237a4675e22d2fc5174b29dceee35dbf9d/install.ps1'
-$expected = 'a8ae24db052af0eba9b1ef203a5423479c46d6994f9aaf32a8b5f8468ef62103'
+$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/4926267038af514c0bba85c693cfd49acab48d1f/install.ps1'
+$expected = 'c5ca1f56b7f9e679e736f77e0f9b8336d85869dd42ee208f70b628e752123db0'
 $file = Join-Path ([IO.Path]::GetTempPath()) ('playablerelay-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $web = New-Object Net.WebClient
@@ -41,11 +41,11 @@ $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file -Client $client -ProjectDirectory $project -Mode Deploy
 ```
 
-The installer verifies the released client catalog before it installs `playablerelay-start`. The installer reuses an identical skill and upgrades unmodified 1.0.2, 1.0.3 and 1.0.4 installations. Existing edits produce `SKILL_CONFLICT`. A full deployment calls `plan-project`, `provision-project`, then `verify-project` in independent Windows processes. Missing non-engine tools are provisioned by the runtime. Windows may request elevation.
+The installer verifies the released client catalog before it installs `playablerelay-start`. The installer reuses an identical skill and upgrades unmodified 1.0.2, 1.0.3, 1.0.4, 1.0.5 and 1.0.9 installations. Existing edits produce `SKILL_CONFLICT`. A full deployment calls `plan-project`, `provision-project`, then `verify-project` in independent Windows processes. Missing non-engine tools are provisioned by the runtime. Windows may request elevation.
 
 For `engine-required`, help the creator locate their UE 5.9 installation or install it through Epic. Resume with the same project and SDD paths, adding `-EngineRoot '<installed UE 5.9 directory>'` when needed. For `restart-required`, report the required restart and resume after Windows returns. For other failures, read the JSON stage, recovery instruction and log. A partially provisioned project retains its identity on retry.
 
-After setup, open the directory containing the game's .uproject and start a new conversation. For example, say **“帮我保存并同步”**. The English task table in the project's AGENTS.md directs the agent to the skills and scripts in this checkout. For an earlier dev16 project, follow the [project guide upgrade](clients/README.md).
+After setup, open the directory containing the game's .uproject and start a new conversation. For example, say **“帮我保存并同步”**. The English task table in the project's AGENTS.md directs the agent to the skills and scripts in this checkout. For a dev16, dev17 or dev18 project, follow the [project guide upgrade](clients/README.md).
 
 For project history, follow the [project sync skill](skills/unreal-project-sync/SKILL.md). Its script saves selected files, starts the registered Gitea when needed and reads back the pushed revision. If a push fails after committing, the receipt identifies the saved revision for a retry. For incoming changes, say **“帮我把工程的最新改动拉下来。”**
 
@@ -59,6 +59,6 @@ Only hand over a ready project when the receipt has `action=verify-project`, `st
 | Plan without creating the project | `-Mode Plan` |
 | Prepare and verify a workspace | `-Mode Deploy` (default) |
 | Independently verify an existing workspace | `-Mode Verify` |
-| Supply a previously downloaded client catalog | `-Archive '<path to playablerelay-client-catalog-1.0.9.zip>'` |
+| Supply a previously downloaded client catalog | `-Archive '<path to playablerelay-client-catalog-1.0.12.zip>'` |
 
-The public launcher uses client skill 1.0.9 and runtime 0.2.0.dev18. [Pinned release](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.9) · [MIT license](LICENSE)
+The public launcher uses client skill 1.0.12 and runtime 0.2.0.dev19. [Pinned release](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.12) · [MIT license](LICENSE)

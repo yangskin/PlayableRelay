@@ -5,6 +5,8 @@ description: Model with Blender Lab MCP, generate static meshes with Tencent Tok
 
 # Model generation and AssetCustoms
 
+Before naming a source or choosing a destination, follow [asset naming and management](../unreal-asset-naming/SKILL.md). Check the design owner and planned package names before generating or importing.
+
 Start with a local source when one exists. Establish the target dimensions, triangle budget, approved source rights, normal convention and destination. Preserve editable originals and use a new output folder per revision. Run commands from this skill directory with Python 3.11+ or PlayableRelay tool Python. Local conversion works without an API key or MCP add-on.
 
 ## Blender Lab and WorkBuddy

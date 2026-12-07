@@ -6,13 +6,14 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = {
-    'unreal-model-generation',
+    'unreal-asset-naming', 'unreal-model-generation',
     'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor',
     'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
     'unreal-validation', 'unreal-memory', 'unreal-visual-review', 'unreal-project-sync',
 }
-FORBIDDEN = re.compile(r'\bp111\b|\bdonor\b|\bdrawbridge\b|吊桥|贪吃蛇', re.I)
+FORBIDDEN = re.compile(r'p111|crash!?crash!?|\bBLK\b|\bLJC\b|\bdonor\b|\bdrawbridge\b|吊桥|贪吃蛇', re.I)
 EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
+    'skills/unreal-asset-naming/scripts/check_asset_name.py',
     'skills/unreal-model-generation/scripts/generate.py',
     'skills/unreal-model-generation/scripts/prepare.py',
     'skills/unreal-model-generation/scripts/pipeline.py',
@@ -33,6 +34,10 @@ def main():
                    if path.is_file())
     names = {path.relative_to(ROOT).as_posix() for path in paths}
     assert names == EXPECTED, f'Unexpected or missing skill files: {sorted(names ^ EXPECTED)}'
+    for rel in ('seed/AGENTS.md', 'seed/Design/Assets.md'):
+        text = (ROOT / rel).read_text('utf-8')
+        assert not FORBIDDEN.search(text), rel
+        assert '.agents/skills/unreal-asset-naming/SKILL.md' in text, rel
     for name in ('seed/AGENTS.md', 'skills/playablerelay-init/SKILL.md', 'skills/playablerelay-deploy/SKILL.md',
                  'tools/dev_mcp_launcher.py', 'tools/dev_mcp_verify.py'):
         assert not re.search(r'[\u3400-\u9fff]', (ROOT / name).read_text('utf-8')), f'Untranslated bootstrap guidance: {name}'

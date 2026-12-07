@@ -11,7 +11,9 @@
 3. **边看边改**　让 AI 运行测试、截取画面，你看过效果再说哪里要调整。
 4. **保存并继续**　说「保存这一版」，以后可以找回之前的版本。换个助手，也能从项目记录里了解上次做到了哪一步。
 
-本版新增的[模型编辑与导入工具](docs/validation/assetcustoms-dev18.md)支持在本机处理 GLB、FBX 和贴图。新的自动导入流程适用于单一不透明材质的静态模型。Blender 及建模连接工具按需安装。使用本地素材无需购买云端生成服务。
+**按设计用途管理资源**　比如「把这张长椅放进花园，先看项目里有没有能复用的模型」。工程根目录的 [AGENTS.md](seed/AGENTS.md) 会引导助手先读[资源命名与管理规范](skills/unreal-asset-naming/SKILL.md)，沿用团队约定，检查重名和引用，并把资源路径、源文件、使用位置和验证结果记到设计文档里。
+
+[模型编辑与导入工具](docs/validation/assetcustoms-dev18.md)支持在本机处理 GLB、FBX 和贴图。新的自动导入流程适用于单一不透明材质的静态模型。Blender 及建模连接工具按需安装。使用本地素材无需购买云端生成服务。
 
 ## 从哪里开始？
 
@@ -25,7 +27,7 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.11）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.11/playablerelay-workbuddy-1.0.11.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.12）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.12/playablerelay-workbuddy-1.0.12.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
 
 > 帮我搭好 UE 开发环境。
 
@@ -56,7 +58,7 @@ On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE developm
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.9)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.12)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 

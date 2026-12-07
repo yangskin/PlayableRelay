@@ -16,6 +16,7 @@ function Git([string[]]$Arguments) {
     $lines
 }
 $rules=Join-Path $game 'AGENTS.md'
+$hadBuddy=Test-Path (Join-Path $game 'CODEBUDDY.md')
 $original=[IO.File]::ReadAllBytes($rules)
 [IO.File]::AppendAllText($rules,"A staged creator rule")
 $null=Git @('add','--','AGENTS.md')
@@ -29,18 +30,26 @@ $attempt=@(& $candidateEntry @arguments 2>&1)
 $rejected=$LASTEXITCODE
 $ErrorActionPreference='Stop'
 if (!$rejected -or ($attempt -join ' ') -notmatch 'staged changes' -or (Git @('rev-parse',':AGENTS.md')) -ne $staged -or
-    (Git @('rev-parse','HEAD')) -ne $baseline -or (Test-Path (Join-Path $game 'CODEBUDDY.md'))) { throw 'Staged guide was not preserved.' }
+    (Git @('rev-parse','HEAD')) -ne $baseline -or $hadBuddy -ne (Test-Path (Join-Path $game 'CODEBUDDY.md'))) { throw 'Staged guide was not preserved.' }
 $null=Git @('restore','--staged','--','AGENTS.md')
 $bridge=Join-Path $game 'CLAUDE.md'
 [IO.File]::WriteAllText($bridge,'Creator-owned instructions')
+$bridgeState=Git @('status','--porcelain','--','CLAUDE.md')
 & $candidateEntry @arguments | Out-Null
 if ($LASTEXITCODE) { throw 'The stock guide upgrade failed.' }
 if ((Get-FileHash $rules).Hash -ne (Get-FileHash (Join-Path $candidate 'seed/AGENTS.md')).Hash) { throw 'Stock root guide did not upgrade.' }
 if ([IO.File]::ReadAllText($bridge) -cne 'Creator-owned instructions' -or
-    (Git @('status','--porcelain','--','CLAUDE.md')) -cne '?? CLAUDE.md') { throw 'Customized client instructions changed ownership.' }
+    (Git @('status','--porcelain','--','CLAUDE.md')) -cne $bridgeState) { throw 'Customized client instructions changed ownership.' }
 $paths=@(Git @('ls-files','--','CODEBUDDY.md','.github/copilot-instructions.md','.agents/skills/unreal-project-sync'))
 if ($paths.Count -ne 6) { throw 'The client guides or project skill were missing from Git.' }
+$naming='.agents/skills/unreal-asset-naming'
+if (![IO.File]::ReadAllText($rules).Contains("$naming/SKILL.md") -or
+    @(Git @('ls-files','--',"$naming/SKILL.md","$naming/scripts/check_asset_name.py")).Count -ne 2) { throw 'Missing asset naming guide or checker.' }
 $upgraded=Git @('rev-parse','HEAD')
 & $candidateEntry @arguments | Out-Null
 if ($LASTEXITCODE -or (Git @('rev-parse','HEAD')) -ne $upgraded) { throw 'Repeated upgrade changed history.' }
+[IO.File]::AppendAllText($rules,"A custom naming convention")
+$custom=(Get-FileHash $rules).Hash
+& $candidateEntry @arguments | Out-Null
+if ($LASTEXITCODE -or (Get-FileHash $rules).Hash -ne $custom -or (Git @('rev-parse','HEAD')) -ne $upgraded) { throw 'Customized root guide changed.' }
 Write-Output "PROJECT_NAVIGATION_UPGRADE_OK baseline=$baseline updated=$upgraded"

@@ -29,8 +29,21 @@ function Find-ObjectInSeed([string]$Name, [string]$ExpectedStatus, [int]$Count) 
 }
 & $cmd create -PrepareOnly -Destination $project
 if ($LASTEXITCODE) { throw 'Seed creation failed.' }
+$descriptor = Join-Path $project 'RelaySeed.uproject'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $release 'scripts/dev-mcp.ps1') -Action Configure -Project $descriptor @engine
+if ($LASTEXITCODE) { throw 'Project MCP setup failed.' }
+$config = [IO.File]::ReadAllText((Join-Path $project '.playablerelay/mcp/stdio.json')) | ConvertFrom-Json
+$python = $config.mcpServers.'ue-editor-mcp'.command
+foreach ($action in 'project.build','project.find_object') {
+    $request = Join-Path $work "$action.json"
+    [IO.File]::WriteAllText($request,(@{action_id=$action} | ConvertTo-Json))
+    $schema = & $python -I (Join-Path $release 'tools/ue_mcp_client.py') --project $descriptor --tool ue_actions_schema --args-file $request
+    if ($LASTEXITCODE -or !($schema | ConvertFrom-Json).success -or !$schema.Contains($action)) { throw "Missing $action schema: $schema" }
+}
 & $cmd build -Project $project @engine
 if ($LASTEXITCODE) { throw 'Editor target build failed.' }
+$before = @(& git.exe -C $project status --porcelain) -join "`n"
+if ($LASTEXITCODE) { throw 'Unable to record fixture status.' }
 $namesFile = Join-Path $project 'Design/ObjectNames.json'
 $original = [IO.File]::ReadAllBytes($namesFile)
 $names = [IO.File]::ReadAllText($namesFile) | ConvertFrom-Json
@@ -48,5 +61,5 @@ $null = Find-ObjectInSeed 'Absent object' 'missing' 0
 $same = Find-ObjectInSeed $actor.instance 'found' 1
 if ($same.matches[0].instance -cne $actor.instance) { throw 'Could not disambiguate using the selected instance path.' }
 $changed = & git.exe -C $project status --porcelain
-if ($LASTEXITCODE -or $changed) { throw "Lookup modified project files: $changed" }
+if ($LASTEXITCODE -or ($changed -join "`n") -cne $before) { throw "Lookup modified project files: $changed" }
 Write-Output "OBJECT_LOOKUP_OK release=$expected reports=$reports"

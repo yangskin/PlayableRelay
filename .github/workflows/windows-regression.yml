@@ -215,6 +215,9 @@ jobs:
           python tests/actor_handoff.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/asset_host_contract.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/asset_naming.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/model_generation.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/mcp_runtime_upgrade.py

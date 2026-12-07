@@ -54,7 +54,7 @@ try {
         Assert-That (Test-Path -LiteralPath $first.specification -PathType Leaf) 'Missing SDD specification.'
         $tasks=Join-Path (Split-Path -Parent $first.specification) 'tasks.md'
         Assert-That (Test-Path -LiteralPath $tasks -PathType Leaf) 'Missing SDD acceptance tasks.'
-        $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport','unreal-memory','unreal-visual-review','unreal-project-sync','unreal-model-generation'
+        $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport','unreal-memory','unreal-visual-review','unreal-project-sync','unreal-model-generation','unreal-asset-naming'
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $game ".agents/skills/$name/SKILL.md") -PathType Leaf) "Missing $name" }
         $memoryHits=@(Get-ChildItem -LiteralPath (Join-Path $game 'memory-bank') -File -Recurse | Select-String -SimpleMatch $first.memoryRecordId)
         Assert-That ($memoryHits.Count -gt 0) 'Memory ID not found in saved records.'

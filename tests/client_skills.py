@@ -163,6 +163,10 @@ def check_workbuddy_init(args, work, environment, pin):
         assert hashlib.sha256(original).hexdigest() == pin["sha256"]
     with ZipFile(BytesIO(original)) as init:
         runtime = "playablerelay-init/assets/runtime/"
+        naming = "skills/unreal-asset-naming/"
+        assert (".agents/" + naming + "SKILL.md").encode() in init.read(runtime + "seed/AGENTS.md")
+        for member in ("SKILL.md", "scripts/check_asset_name.py"):
+            assert init.read(runtime + naming + member) == (ROOT / naming / member).read_bytes()
         for tool in ("prepare", "pipeline", "generate", "blender_mcp"):
             path = f"skills/unreal-model-generation/scripts/{tool}.py"
             assert init.read(runtime + path) == (ROOT / path).read_bytes()
@@ -316,7 +320,7 @@ if __name__ == "__main__":
             if project.is_file() and project.suffix.lower() == ".uproject":
                 project = project.parent
             skills = sorted((project / ".agents/skills").glob("unreal-*/SKILL.md"))
-            required = {"unreal-project-sync", "unreal-model-generation", "unreal-asset-reimport"}
+            required = {"unreal-asset-naming", "unreal-project-sync", "unreal-model-generation", "unreal-asset-reimport"}
             missing = required - {path.parent.name for path in skills}
             assert not missing, f"Missing deployed project skills in {project}: {sorted(missing)}"
             profile = work / "project-codex"

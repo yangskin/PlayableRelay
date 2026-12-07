@@ -9,6 +9,7 @@ Open this directory, which contains the `.uproject`. Match the creator's request
 | Save changes, save and sync, push, pull or clone | [Project history and sync](.agents/skills/unreal-project-sync/SKILL.md). Use its local PowerShell entry for the transfer. It starts the registered Gitea when needed and verifies the remote revision. |
 | Resume work, record a decision or hand off a task | [Project Memory](.agents/skills/unreal-memory/SKILL.md) |
 | Read, write or verify a specification | [Specification workflow](.agents/skills/unreal-sdd/SKILL.md) |
+| Create, name, import, duplicate, move, rename, delete or audit content | Read [Asset naming and management](.agents/skills/unreal-asset-naming/SKILL.md) first, then the relevant production skill. |
 | Operate the editor, inspect a level or run PIE | [Editor](.agents/skills/unreal-editor/SKILL.md) |
 | Implement gameplay or tools | [C++](.agents/skills/unreal-cpp/SKILL.md), [Blueprint](.agents/skills/unreal-blueprint/SKILL.md), [Python](.agents/skills/unreal-python/SKILL.md) |
 | Edit materials or effects | [Materials](.agents/skills/unreal-material/SKILL.md), [Niagara](.agents/skills/unreal-niagara/SKILL.md) |
@@ -27,7 +28,9 @@ Read the project's existing conventions first. Deployment and recovery are descr
 
 Read `Design/SddSpace.md` and its linked specifications, then load relevant development Skills under `.agents/skills/`. Use project Memory MCP to recover decisions and validation records and the project-bound UEEditor MCP to query the correct project. To verify an initialized project, use `verify-project` with its original project directory and SDD space. A verified neutral environment completes setup. Report its paths and checks, then wait for a separate development request. When game development is requested, the creator authors or coauthors at least one page in `Design/GameBrief.md`, confirms its exact SHA-256, and explicitly says to begin before implementation. See the initialization Skill for review and confirmation actions.
 
-Read `Design/Gameplay.md` for gameplay, `Names.md` and `ObjectNames.json` for Chinese object aliases, `Assets.md` before changing appearance, and `Tools.md` for queries and play. Preserve existing team rules and names. For duplicate names, list candidates with map, instance path and position.
+Before creating or reorganizing assets, follow the asset naming skill. Check the design owner, existing conventions, destination and consumers. Keep the design-to-package mapping in the team's index or `Design/Assets.md`. Preserve existing names and team rules.
+
+Read `Design/Gameplay.md` for gameplay, `Design/Names.md` and `Design/ObjectNames.json` for localized actor aliases, and `Design/Tools.md` for queries and play. For duplicate names, list candidates with map, instance path and position.
 
 On handoff, read the current task, decisions and outstanding work from project Memory MCP. For a Lisp SOP task ID run `relay.cmd sop-status -Project "<project>" -Name "<id>"`, then resume with `sop-run`. Local Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. For older Markdown handoffs use `relay.cmd handoff -Project "<project>"`, adding `-Name "<task>"` to read one. Verify manually tuned values before editing. [Lisp SOP](.playablerelay/runtime/docs/lisp-sop.md)
 

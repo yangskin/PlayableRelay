@@ -1,5 +1,7 @@
 # PlayableRelay development guide
 
+Before creating, importing, duplicating, renaming, moving, deleting or auditing Unreal assets, read [Asset naming and management](skills/unreal-asset-naming/SKILL.md). Follow the target project's conventions and trace each change to its design purpose, source and consumers. Keep the [project guide](seed/AGENTS.md) and [asset index](seed/Design/Assets.md) linked to the installed skill. Run `tests/asset_naming.py` for the defaults and repeat with `--project <fixture>` for the deployed checker.
+
 For the staged creator workflow, read the [development plan](docs/development-plan.md) and [dev14 acceptance record](docs/validation/dev14-onboarding.md). Use inexpensive models for conversation and deterministic scripts for installation, removal and verification.
 
 For WorkBuddy, Claude, Codex and ChatGPT, build the [client imports](clients/README.md) from the exact released init ZIP. Run `tests/client_skills.py` against the resulting archives. Record native skill discovery, Windows execution and hosted UI acceptance separately.

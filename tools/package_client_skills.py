@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 import tarfile
 from tempfile import NamedTemporaryFile
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from package import ROOT, add_member
 
@@ -33,7 +33,9 @@ def write_archive(directory, name, version, members, *, max_bytes=None):
     try:
         with ZipFile(partial, "w") as archive:
             for member, data in sorted(members.items()):
-                add_member(archive, member, data)
+                # Leave the pinned payload intact. Compress only WorkBuddy's text files.
+                compress = name == "workbuddy" and not member.endswith(".xz")
+                add_member(archive, member, data, compression=ZIP_DEFLATED if compress else ZIP_STORED)
         if max_bytes is not None and partial.stat().st_size > max_bytes:
             raise ValueError(f"{name} exceeds the {max_bytes} byte marketplace limit")
         partial.replace(path)
@@ -80,7 +82,6 @@ def compress_workbuddy_init(workbuddy, pin):
         entry.size = len(payload)
         archive.addfile(entry, BytesIO(payload))
     # Tune the LZMA2 context for the mix of scripts and precompressed media.
-    # Keep the outer ZIP stored so different zlib builds produce identical bytes.
     packed = lzma.compress(raw.getvalue(), filters=[
         {"id": lzma.FILTER_LZMA2, "preset": 9 | lzma.PRESET_EXTREME, "lc": 4, "pb": 0},
     ])
