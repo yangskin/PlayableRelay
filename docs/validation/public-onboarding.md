@@ -1,8 +1,14 @@
 # Public one-sentence onboarding
 
-The public installation guide targets a Windows agent. It pins the installer to Git revision `7fc346656e0bb9e8805ee18eb69bf02e9750f4de` and SHA-256 `b88bd95ff558bc91a7eb83f4f5d07db07074eb3ead59a5f473d7a2f21683b4de`. The installer consumes the existing client catalog 1.0.2, SHA-256 `d1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59`, with runtime 0.2.0.dev16. [Public guide](../../INSTALL.md) · [Release and license](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16)
+## WorkBuddy download verification on December 8, 2026
+
+The [installation guide](../../INSTALL.md) linked to WorkBuddy 1.0.12 but still quoted the digest of 1.0.11. The downloaded 1.0.12 ZIP matched the [release checksums](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.12/SHA256SUMS) and GitHub's asset digest. The correction leaves the released ZIPs unchanged.
+
+The four client ZIPs reproduced byte for byte from the published [dev19 initialization ZIP](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev19). The Windows client tests checked the WorkBuddy download links and digest, local planning, tamper rejection, marketplace metadata and Codex discovery. The public installer passed installation, upgrade, reuse and edit preservation checks. This run did not exercise the WorkBuddy or hosted client interfaces.
 
 ## Windows acceptance on December 4, 2026
+
+The public installation guide targets a Windows agent. It pins the installer to Git revision `7fc346656e0bb9e8805ee18eb69bf02e9750f4de` and SHA-256 `b88bd95ff558bc91a7eb83f4f5d07db07074eb3ead59a5f473d7a2f21683b4de`. The installer consumes the existing client catalog 1.0.2, SHA-256 `d1ade5e69a1f4e9ff155253db514cdafc93de2cd31f1e8437bc68751bd24ba59`, with runtime 0.2.0.dev16. [Public guide](../../INSTALL.md) · [Release and license](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev16)
 
 | Check | Observed result |
 | --- | --- |

@@ -74,6 +74,21 @@ def discover_codex_skill(executable, env, work, project_skills=None):
         process.stdout.close()
 
 
+def check_workbuddy_download(archives, wb_version):
+    upload = archives / f"playablerelay-workbuddy-{wb_version}.zip"
+    release = f"https://github.com/yangskin/PlayableRelay/releases/download/clients-v{wb_version}"
+    url = f"{release}/{upload.name}"
+    digest = hashlib.sha256(upload.read_bytes()).hexdigest()
+    for path in ("README.md", "clients/marketplace.md", "INSTALL.md"):
+        text = (ROOT / path).read_text(encoding="utf-8")
+        assert f"]({url})" in text, f"{path} must link to {url}"
+        if path == "INSTALL.md":
+            paragraph = next(p for p in text.split("\n\n") if url in p)
+            assert f"]({release}/SHA256SUMS)" in paragraph, f"{path} must link to {release}/SHA256SUMS"
+            assert re.findall(r"`([0-9a-f]{64})`", paragraph) == [digest], (
+                f"{path} must pin the SHA-256 of {upload.name} to {digest}")
+
+
 def check_marketplace(archives, version, wb_version):
     import yaml
 
@@ -309,7 +324,9 @@ if __name__ == "__main__":
         for copy in build_clients(args.init_archive or ROOT / "dist/skills" / pin["archive"], work / "rebuild"):
             assert copy.read_bytes() == (archives / copy.name).read_bytes(), copy.name
         assert (work / "rebuild/SHA256SUMS").read_bytes() == (archives / "SHA256SUMS").read_bytes()
+        check_workbuddy_download(archives, wb_version)
         passed = check_clients(archives, work, args.claude, args.codex, version, wb_version)
+        passed.append("workbuddy-public-download")
         if args.marketplace:
             check_marketplace(archives, version, wb_version)
             passed.append("marketplace-metadata")

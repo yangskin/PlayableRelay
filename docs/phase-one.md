@@ -2,7 +2,7 @@
 
 当前仓库已公开并采用 MIT 授权。新人可以把[一句话安装指南](../INSTALL.md)直接交给 Windows 上的 agent，部署后获取已验证的工程路径。[公开入口验收](validation/public-onboarding.md)
 
-UE 5.9 脚手架使用 dev19 和客户端 1.0.12，新增[资源命名与管理规范](../skills/unreal-asset-naming/SKILL.md)，保留[模型编辑和导入](validation/assetcustoms-dev18.md)。部署后直接打开 .uproject 所在目录，根目录的英文 AGENTS.md 会把保存、同步和开发任务指向工程内的技能。早期 dev17 验收时，远端 WorkBuddy 默认模型在新对话收到“帮我保存并同步”后，自动恢复了已停止的测试 Gitea，提交并推送了一份笔记。本地和裸库的提交及文件内容一致。[运行包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev18) · [客户端](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.9) · [验收记录](validation/workbuddy-project-sync.md#dev17-project-directory-discovery)
+UE 5.9 脚手架使用 dev19 和客户端 1.0.12，新增[资源命名与管理规范](../skills/unreal-asset-naming/SKILL.md)，保留[模型编辑和导入](validation/assetcustoms-dev18.md)。部署后直接打开 .uproject 所在目录，根目录的英文 AGENTS.md 会把保存、同步和开发任务指向工程内的技能。早期 dev17 验收时，远端 WorkBuddy 默认模型在新对话收到“帮我保存并同步”后，自动恢复了已停止的测试 Gitea，提交并推送了一份笔记。本地和裸库的提交及文件内容一致。[运行包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev19) · [客户端](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.12) · [验收记录](validation/workbuddy-project-sync.md#dev17-project-directory-discovery)
 
 阶段一验收 Windows 上由 Agent 自动搭建的私有 Git 服务和 UE 外部开发环境。用户将独立初始化 Skill 交给能够执行本机命令的 Agent，就可以要求它准备 uv、工具 Python、Git/LFS、Gitea、MSVC 和 Windows SDK。验收覆盖真实 Win64 编译、链接和运行，以及工程保存、私有托管和恢复。用户自行维护引擎安装。原开发计划中的 UE 5.8 种子、编译与试玩作为装有该引擎时可运行的兼容性回归。[开发计划](https://chatgpt.com/space/page_d4cbe096cb2c8191ac315a946e255bfb) · [产品策划](https://chatgpt.com/space/page_9b81682e34708191835b9962ec68a1b2)
 
