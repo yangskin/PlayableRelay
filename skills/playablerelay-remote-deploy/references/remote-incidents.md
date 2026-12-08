@@ -218,3 +218,24 @@ The prior QA checkout had project-level server entries only. Its activation was 
 A remote ephemeral Codex session could not begin edits in its initial sandbox. The standard workspace-write retry acquired context and changed the QA parameter, but the decision write required a lock below the protected Git metadata directory. File modification alone did not count as completion. The pinned upstream journal takes a writable sidecar lock even when the immutable replica ID is already present. Preserve the sandbox. Dev21 reads and validates an existing ID from the same Git common directory, leaving first creation and all journal writes under their original locks. Missing and corrupt IDs were rejected in a protected-metadata test. The pre-existing valid ID allowed a verified decision without any metadata update.
 
 The WorkBuddy desktop initially returned empty panes and a changed-window error. Restoring its existing window recovered the native UI. The private expert candidate was checked separately from marketplace approval.
+
+## Protected Git metadata and fresh-chat retest on December 9, 2026
+
+The remote Windows fixture started with the public 1.0.13 installer and dev20 in a new folder. The old project's Codex activation was backed up and removed from the active location. No global entry for either service was found. Mixed-use historical projects, uncommitted changes and prior evidence were preserved. The independent UE 5.9 verification returned ready, nextAction null and nine successful checks. The PIE test was PlayableRelay.Seed.Play, run 59a559ba128040fe91559e23dbda412a.
+
+The dev21 release ZIP matched SHA-256 `7b4fee1e34742b7d92ef2273dfe3b14dc5983fefc400d700dfe5f1e6810127bf`. The managed update changed the launcher source, installed launcher, task commands and runtime manifest. The clone identity digest did not change. Both project stdio probes passed. Native registration in the host's MCP panel was not independently verified.
+
+Use ordinary development requests without mentioning MCP, records, commands or AGENTS.md. Put only the values in each QA document. Inspect begin and finish receipts, then ask a new chat for both changes and the reasons, without supplying the answers. Verify with a separate project Memory connection.
+
+| Client | A and B verified decision IDs | Fresh chat C |
+| --- | --- | --- |
+| Remote Codex, separate ephemeral workspace-write sessions | `mem_20261208_160533_400159b89b924898bb67c681337d6657`, `mem_20261208_160804_47b03291b98542d2ba9d3a522db12c85` | Called task-resume and recovered both reasons. |
+| WorkBuddy desktop 5.12.3, balanced mode, private expert 1.0.5 | `mem_20261208_160902_ff47a4c297a04672805fbe0a8629785a`, `mem_20261208_161537_94fa31d7f1914db5adcc234698fbad54` | Called task-resume and task-memory and recovered both reasons. |
+
+Codex changed clue display time from 2 to 5 seconds for reading after turning out of darkness, and recognition distance from 120 to 210 cm for narrow corners. WorkBuddy changed warning duration from 2 to 4 seconds for glare, and interaction detection range from 100 to 190 cm for side mechanisms on a narrow platform. None of the six dev21 sessions showed a native approval card or elevation prompt. The isolated remote skill installation was upgraded to 1.0.14 using the published installer. Reinstall returned reused and the embedded dev21 ZIP matched SHA-256 `def428f049454ccee25476e5618074c2929d7d628603c67ce05259f17a765aad`.
+
+All four changes returned verified=true. A separate read first exceeded the tool's request limit, then succeeded within the limit and returned all four records and reasons. The documents remained local, without a project commit or push. The remote acceptance summary digest was `3a987953a4ddff9c1ff6f820ef95963ff6984e7372dc0a166224b39bf6559a57`.
+
+During private expert creation WorkBuddy produced malformed front matter, corrected it, and checked the prompt body against the candidate again. Expert 1.0.6 updates the install URL and digest in the prompt. Its two archives were checked locally. The desktop test used the already verified 1.0.5 QA role with the dev21 project runtime. No marketplace submission was made. The Codex run exercised the local CLI. ChatGPT desktop UI authorization remains untested.
+
+On the maintainer machine a clean dev21 project also passed provisioning, independent verification and the installed UE capability audit including matching live editor identity, C++ definitions, viewport and gameplay capture. A separate dev20 upgrade wrote and verified a decision while the old Git lock file was exclusively held, retained the replica ID and rolled back all four changes. [Windows release regression](https://github.com/yangskin/PlayableRelay/actions/runs/48101054786) passed.
