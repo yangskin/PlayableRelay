@@ -27,7 +27,7 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.12）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.12/playablerelay-workbuddy-1.0.12.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.13）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.13/playablerelay-workbuddy-1.0.13.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
 
 > 帮我搭好 UE 开发环境。
 
@@ -48,6 +48,12 @@
 
 [各客户端安装方式](clients/README.md) · [网络受限时准备离线材料](docs/offline.md) · [上架指南与候选包](clients/marketplace.md)
 
+## 打开已有工程与恢复记忆
+
+安装完成后，在 WorkBuddy 选「选择本地文件夹」，或在 ChatGPT 桌面端的 Codex 本地模式中打开包含 `.uproject` 的文件夹。Claude Code 从该目录启动。按客户端提示核对工程信任和两项 MCP 授权。在新会话说「接着这个工程，告诉我最近两次改动和原因」。[接入与故障排查](INSTALL.md#open-the-game-after-setup)
+
+开发前工程会检查 Memory 和 UEEditor 的项目连接，读取此前决定。修改完成后，Agent 应写入原因、证据和遗留事项，再通过独立连接读回。检查编辑器工具无需启动 UE。操作场景前还需确认正在运行的编辑器属于本工程。旧工程须单独评估运行时和工程技能更新。
+
 ## Quick start in English
 
 Set up Unreal Engine for AI-assisted development in one step. Describe what you want in everyday language, then work with AI to build features, edit and import models, test changes and save your progress.
@@ -58,7 +64,7 @@ On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE developm
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.12)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.13)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 

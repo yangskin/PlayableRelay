@@ -176,3 +176,37 @@ WorkBuddy read the project skill, but its first conversation reported no Blender
 Retest in a new WorkBuddy task in the same workspace displayed native get_objects_summary and execute_blender_code calls. The latter read back the original BLEND with UVs, one material and a packed image. No firewall change or global permissions change was needed.
 
 The native variant exported successfully but the system Python 3.13 could not load the project's MCP dependencies. WorkBuddy recovered with the project's managed Python 3.11 and reported a passed import. Resolve the verified ue-editor-mcp command in the project stdio configuration first. If the bundle exists, reuse its manifest after checking whether the import already ran.
+
+## WorkBuddy marketplace expert acceptance on December 8, 2026
+
+The first attempt stopped at remote desktop access. The browser window for the remote session was minimized. Desktop input returned `GetCursorPos failed` with Windows error `0x80070005` on the initial activation and on a retry. The browser route stopped before marketplace invocation.
+
+A second attempt used the existing Codex remote connection. Starting a second copy of the forwarding launcher returned `EADDRINUSE`. Inspection confirmed that the existing launcher owned both expected listeners, Windows used its DNS rule, and its HTTPS probe returned 200 with TLS verification passing. The remote device's display name did not resolve as a host ID in the chat tools. The connection's host ID returned the remote chat list and an independent read of the existing chat. This confirms access to the remote Codex host. WorkBuddy execution was still pending at this point.
+
+Local controls passed for both expert 1.0.3 archives, two independent Memory MCP client processes, and the Lisp SOP continuation test. The release candidate asks for task context before development edits and a verified decision before a meaningful commit or handoff. The expert bundle does not declare a Memory connector. Its project runtime generates a Codex configuration and a stdio manifest. WorkBuddy tool discovery and model behavior remain open.
+
+The connected remote Windows session found and summoned marketplace expert `虚幻游戏开发专家` v1.0.3. A first edit reached the test file across directories because a same-named group left the task bound to a different primary workspace. The retest used the `选择本地文件夹` entry to select the directory containing the QA `RelaySeed.uproject`. The expert and `均衡` mode were visible in each of the three fresh tasks. The client's existing `允许完全访问` mode was used for this run.
+
+| Task | Observed result |
+| --- | --- |
+| A. Set the prompt duration to five seconds for bilingual reading time. | The file changed. The agent reported that project Memory was unavailable in that session. The later MCP diagnostic found no matching shared decision. |
+| B. Set the interaction prompt distance to 180 cm so players near a platform edge could see the target earlier. | The agent obtained project task context before editing and wrote and read back a shared decision after editing. An independent project MCP process confirmed the stored reason and record ID `mem_20261208_114624_849d188c04da4129a085b983340bca10`. The operator stopped the reply when it prepared a local commit. Git HEAD verified against the baseline. |
+| C. Ask a fresh task what changed and why without repeating either reason. | WorkBuddy recovered the B reason from on-disk records and its conversation snapshot. It reported that its tool list did not expose `project-memory-mcp`. An explicit read-only diagnostic in WorkBuddy then connected to the project's stdio endpoint and retrieved B. It found no A decision. |
+
+The two development requests did not name Memory. The final QA document contained both parameter values and neither rationale. The independent read returned `MCP_OK=True`, `HAS_RECORD=True` and `HAS_REASON=True`. The remote evidence directory retains the response with SHA-256 `8ee418d3c6f6d54573250cf83356339384521b8400ae2065b67cbabd62be2b4f`. The marketplace expert worked on the correct project and could use its Memory MCP through the project entry point. Automatic writing on each task and automatic MCP recovery in a fresh task failed this retest.
+
+The WorkBuddy 5.12.3 session logs show the different paths. A edited the file and wrote a WorkBuddy local note. Its log contains no call to the configured project Memory process. B searched for `memory_read` and `memory_write`, inspected the project stdio manifest and ran the project's `task_memory.py` from Bash. That route acquired task context before the edit and wrote and retrieved the decision afterward. C read the journal and WorkBuddy history, and its explicit diagnostic later opened the Memory stdio session from the project configuration. The logs contain no project MCP call from A to attribute to a server failure.
+
+Candidate 1.0.4 selects the project runtime's `relay.cmd task-memory` entry for context, recall, writes and readback. Every development change requires successful task context before editing and a verified shared decision after the edit, including work left for review. A fresh continuation reads across prior task IDs. The isolated Memory regression verified two distinct decision IDs and retrieval from a third session. The full and lite packages rebuilt reproducibly against the published WorkBuddy 1.0.12 skill.
+
+### Candidate 1.0.4 remote retest
+
+WorkBuddy 5.12.3 registered a private QA expert through its native creation flow. The expert manager reported that the saved prompt body matched the candidate byte for byte. The transferred source SHA-256 was `78452bed7b526124739c470cea7c9b1d35d5a5f704e0456347f1cb4eef641e7d`. Each test ran in a fresh task with the private expert, the selected QA project and `均衡` visible.
+
+| Task | Verified result |
+| --- | --- |
+| A. Change the collection hint interval from two to three seconds. | The session used the project Memory entry to obtain task context before editing. It wrote and read back `mem_20261208_132115_8acdb9bf263540808f0daab9c727043e` after the edit. |
+| B. Change the target highlight distance from 120 to 200 cm. | The second session obtained task context before editing, then wrote and read back `mem_20261208_133053_b40833e4fdb849f88e6976766b4d2651`. |
+| C. Ask what changed in the last two tasks and why. | The fresh session called `relay.cmd task-memory` without a Memory hint. The tool result contained the two IDs, and the answer recovered both reasons. It also inspected the archive. The project MCP call was recorded separately in the session log. |
+
+Independent MCP readback recovered both IDs and reasons. The QA file contained only the two new values. Git HEAD matched the pretest commit `a8eab3752cd57e9a5f059a47002474f2c8bb7fac`. The sanitized remote `expert-104-acceptance-summary.json` has SHA-256 `f58843611b294d77ced11e3c7f99312aade6bb485cdc824aff9aabea442416b0`. This retest exercised the candidate prompt in a private expert on the desktop client. The marketplace update was outside this run.

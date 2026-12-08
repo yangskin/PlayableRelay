@@ -100,6 +100,10 @@ async def check(project, output):
             identity = await action('editor.get_project_identity', {})
             identity = identity.get('data', identity)
             assert identity['pid'] == opened['pid'] and identity['engine_version'].startswith('5.9.')
+            from mcp_tasks import probe_editor
+            live = await probe_editor(project, True)
+            assert live.get('ok') and live.get('pid') == opened['pid'], live
+            receipts['live-mcp-status'] = live
             actors = await action('editor.get_actors', {})
             assert actors.get('data', actors)['actors']
             await action('capture.schema', {})

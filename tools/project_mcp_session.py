@@ -15,6 +15,29 @@ def extended_path(path):
     return Path(value)
 
 
+def bound_entry(project, server_name):
+    root = project.parent
+    with extended_path(root / '.codex/config.toml').open('rb') as stream:
+        entry = tomllib.load(stream)['mcp_servers'][server_name]
+    if entry.get('enabled', True) is not True:
+        raise PermissionError(f'{server_name} is disabled. Ask the creator to review this project server.')
+    args = entry.get('args', [])
+    local = root / '.playablerelay/mcp'
+    memory = server_name == 'project-memory-mcp'
+    if (len(args) != (6 if memory else 4)
+            or not os.path.samefile(args[0], extended_path(local / 'launcher.py'))
+            or not os.path.samefile(args[2], extended_path(local / 'python-packages'))
+            or args[3] != ('servers.memory_server' if memory else 'ue_editor_mcp.server_unified')
+            or not os.path.samefile(Path(args[1]).parent if memory else Path(args[1]).parent.parent, extended_path(local))):
+        raise ValueError(f'{server_name} is not bound to this project runtime. Review the managed configuration.')
+    if memory:
+        if args[4] != '--root' or not os.path.samefile(args[5], extended_path(root)):
+            raise ValueError('Memory root belongs to another project. Reconfigure this checkout.')
+    elif not os.path.samefile(entry['env']['UE_MCP_PROJECT'], extended_path(project)):
+        raise ValueError('UEEditor descriptor belongs to another project. Reconfigure this checkout.')
+    return entry
+
+
 @asynccontextmanager
 async def open_session(project, server_name, *, environment=None, timeout_seconds=120):
     project = Path(project).resolve(strict=True)
@@ -23,8 +46,7 @@ async def open_session(project, server_name, *, environment=None, timeout_second
     deps = extended_path(project.parent / '.playablerelay/mcp/python-packages')
     if not deps.is_dir():
         raise FileNotFoundError('Project MCP dependencies are missing. Configure the project MCP runtime.')
-    with extended_path(project.parent / '.codex/config.toml').open('rb') as stream:
-        entry = tomllib.load(stream)['mcp_servers'][server_name]
+    entry = bound_entry(project, server_name)
     for folder in (deps / 'win32/lib', deps / 'win32', deps):
         if str(folder) not in sys.path:
             sys.path.insert(0, str(folder))

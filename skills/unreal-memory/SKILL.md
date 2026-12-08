@@ -5,6 +5,8 @@ description: Recover a project task, save a verified decision or checkpoint, and
 
 # Task memory
 
+Follow AGENTS.md on every development request. Use the project runtime's task-begin or task-resume to check both MCP services and read prior decisions. On a named continuation pass query. Cross-task reads use the context token without the new task ID. Pause edits if Memory fails, explain the specific setup or approval step and retry after resolution. After every completed change, including documentation and work left for review, use task-finish and require independent verification. The commands implement the protocol below. Do not write twice.
+
 Start with the current project's `project-memory-mcp`. Read its advertised tool schemas. Call `memory_read` with `operation: task_context` and the creator's goal. Keep the returned `task_id` and `context_token` together for this task. Read the relevant records before making changes.
 
 Write a durable project decision when its outcome has been verified. Pass the returned token and task ID to `memory_write` with `operation: record`, `scope: project_shared`, `record_kind: decision`, `distill: false` and `content_markdown`. Record what changed, why, the project-relative evidence, and any remaining uncertainty. Preserve the creator's words for approvals. Use `operation: checkpoint` and the phase from the live schema for interrupted work.

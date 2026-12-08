@@ -67,7 +67,7 @@ function Test-RelayPackage {
     $sources = @('relay.cmd', 'scripts/deploy.ps1', 'scripts/package.ps1', 'scripts/history.ps1', 'scripts/engine.ps1', 'seed-files.txt',
         'scripts/git-tools.ps1', 'scripts/gitea.ps1', 'scripts/gitea-backup.ps1', 'scripts/handoff.ps1',
         'scripts/project-workspace.ps1', 'scripts/dev-mcp.ps1', 'offline/dev-mcp.lock.json',
-        'tools/dev_mcp_launcher.py','tools/dev_mcp_verify.py','tools/dev_mcp_sources.py','tools/task_memory.py','tools/task_memory_identity.py',
+        'tools/dev_mcp_launcher.py','tools/dev_mcp_verify.py','tools/dev_mcp_sources.py','tools/task_memory.py','tools/mcp_tasks.py','tools/task_memory_identity.py',
         'tools/project_brief.py','scripts/project-brief.ps1',
         'scripts/remove-environment.ps1','scripts/managed-build-tools.ps1',
         'tools/run_sop.py','tools/sop_definition.py','tools/ue_actor_handoff.py','workflows/windows-playtest.lisp',

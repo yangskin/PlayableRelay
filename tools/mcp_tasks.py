@@ -1,0 +1,196 @@
+"""Project-local MCP readiness and verified task transactions for shell-capable clients."""
+import argparse
+import asyncio
+from contextlib import contextmanager
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from uuid import uuid4
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import task_memory
+import ue_mcp_client as ue
+from project_mcp_session import extended_path
+
+
+def required(data, name):
+    value = data.get(name)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f'Missing {name}')
+    return value.strip()
+
+
+async def memory(call, op, **args):
+    tool = 'memory_write' if op in ('record', 'checkpoint') else 'memory_read'
+    data = await call(tool, {'operation': op, **args})
+    if data.get('error') == 'not_found' and op in ('search_records', 'latest_memories'):
+        return {'results': [], 'latest_memories': []}
+    if not data.get('ok'):
+        raise RuntimeError(f"Memory {op} failed: {data.get('error', 'no success receipt')}")
+    return data
+
+
+async def editor(project, live):
+    descriptor = json.loads(extended_path(project).read_text('utf-8-sig'))
+    if any(p.get('Name') == 'UEEditorMCP' and not p.get('Enabled', True)
+           for p in descriptor.get('Plugins', [])):
+        raise PermissionError('UEEditorMCP plugin explicitly disabled. Ask the creator before enabling it.')
+    async with ue.connect(project) as session:
+        tools = {tool.name for tool in (await session.list_tools()).tools}
+        if not {'ue_actions_schema', 'ue_actions_search', 'ue_actions_run'} <= tools:
+            raise RuntimeError('UEEditor MCP action tools missing')
+        action = 'editor.get_project_identity'
+        schema = await ue.call(session, 'ue_actions_schema', {'action_id': action})
+        if not schema.get('success') or schema.get('id') != action:
+            raise RuntimeError('Missing editor identity schema')
+        if not live:
+            return {'ok': True, 'schema': action, 'live_editor': 'unchecked'}
+        result = await ue.call(session, 'ue_actions_run', {'action_id': action, 'params': {}})
+        identity = result.get('data', result)
+        if not result.get('success') or not identity.get('pid'):
+            raise RuntimeError('Editor listener unavailable. Check the plugin and use the discovered project.open_editor action if needed.')
+        if not os.path.samefile(required(identity, 'project_file'), extended_path(project)):
+            raise ValueError('Connected editor belongs to a different project')
+        return {'ok': True, 'live_editor': 'verified', 'pid': identity['pid']}
+
+
+def failure(exc):
+    while getattr(exc, 'exceptions', None):
+        exc = exc.exceptions[0]
+    denied = isinstance(exc, PermissionError)
+    return {'ok': False, 'error': type(exc).__name__, 'message': str(exc) or 'MCP connection timed out',
+            'next': ('Ask the creator to review the denied permission or disabled service. Respect refusal.'
+                     if denied else 'Check the selected project, local runtime and server configuration. Retry the failed operation.')}
+
+
+async def probe_editor(project, live):
+    try:
+        return await asyncio.wait_for(editor(project, live), timeout=35)
+    except Exception as exc:
+        return failure(exc)
+
+
+def state_file(project, handle):
+    if not re.fullmatch('[0-9a-f]{32}', handle):
+        raise ValueError('Invalid task handle')
+    return extended_path(project.parent / '.playablerelay/mcp' / ('session-' + handle + '.json'))
+
+
+async def start(project, args, status):
+    async with task_memory.connect(project) as call:
+        if status:
+            await memory(call, 'latest_memories', include_scopes=['project_shared'], top_k=1)
+            return {'ok': True, 'operation': 'latest_memories'}
+        handle = uuid4().hex
+        ctx = await memory(call, 'task_context', user_goal=required(args, 'user_goal'),
+                           client_session_id=handle, agent_id=args.get('agent_id', 'playablerelay'),
+                           brief_use_llm=False)
+        keys = {key: required(ctx, key) for key in ('context_token', 'task_id')}
+        token = {'context_token': keys['context_token']}
+        # A new task_id would hide earlier decisions. Never pass it to cross-task reads.
+        recent = await memory(call, 'latest_memories', include_scopes=['project_shared'], top_k=10, **token)
+        rows = recent['latest_memories']
+        if args.get('query'):
+            hits = await memory(call, 'search_records', query=required(args, 'query'),
+                                include_scopes=['project_shared'], **token)
+            rows = hits['results'] + rows
+        history = {}
+        for row in rows:
+            rid = required(row, 'id')
+            if rid in history:
+                continue
+            prior = await memory(call, 'get', path=required(row, 'path'), **token)
+            content = required(prior, 'content')
+            if rid not in content:
+                raise RuntimeError('Prior record ID did not match its content')
+            if not any(tag in content for tag in ('PlayableRelayProjectMemoryReadinessV2', 'PlayableRelayTaskMemoryReadinessV2')):
+                history[rid] = content
+            if len(history) >= 5:
+                break
+        with state_file(project, handle).open('x', encoding='utf-8') as out:
+            json.dump(dict(keys, project=str(project)), out)
+        return {'ok': True, 'handle': handle, 'task_id': keys['task_id'], 'history': history,
+                'brief': ctx.get('task_brief')}
+
+
+@contextmanager
+def transaction_lock(project, args):
+    # The OS releases the byte-range lock even on a killed client. Retries can
+    # recover a lost write response by searching for the same durable marker.
+    import msvcrt
+    path = state_file(project, required(args, 'handle'))
+    with path.open('r+b') as stream:
+        try:
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as exc:
+            raise RuntimeError('Task operation already active. Retry this handle after it returns.') from exc
+        try:
+            yield json.loads(stream.read().decode('utf-8'))
+        finally:
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+async def complete(project, args, checkpoint, state):
+    handle = required(args, 'handle')
+    if os.path.normcase(state.pop('project')) != os.path.normcase(str(project)):
+        raise ValueError('Task belongs to a different checkout')
+    async with task_memory.connect(project) as call:
+        if checkpoint:
+            return await memory(call, 'checkpoint', task_phase=required(args, 'task_phase'), **state)
+        body = '\n\n'.join(f'{k}: {required(args, k)}' for k in ('paths', 'reason', 'verified', 'remaining'))
+        marker = 'RelayDecision' + handle
+        text = marker + '\n\n' + body
+        # Also handles a lost write response, even if the original client exited.
+        existing = await memory(call, 'search_records', query=marker, **state)
+        matches = [r for r in existing['results'] if marker in (r.get('snippet', '') + r.get('title', ''))]
+        if len(matches) > 1:
+            raise RuntimeError('Duplicate task records. Review before continuing.')
+        record = matches[0] if matches else await memory(call, 'record', record_kind='decision',
+            scope='project_shared', distill=False, content_markdown=text, **state)
+        rid, saved = required(record, 'id'), required(record, 'path')
+    async with task_memory.connect(project) as independent:
+        result = await memory(independent, 'get', path=saved, **state)
+        content = required(result, 'content').replace('\r\n', '\n')
+        if rid not in content or text.replace('\r\n', '\n') not in content:
+            raise RuntimeError('Decision readback mismatch. Inspect the existing record before retrying.')
+    return {'ok': True, 'verified': True, 'id': rid, 'path': saved, 'task_id': state['task_id'],
+            'reused': bool(matches), 'decision_sha256': sha256(text.encode()).hexdigest()}
+
+
+async def run(action, project, args):
+    if not isinstance(args, dict) or project.suffix.lower() != '.uproject' or not project.is_file():
+        raise ValueError('Expected one .uproject and a JSON object')
+    if action in ('task-finish', 'task-checkpoint'):
+        with transaction_lock(project, args) as state:
+            return await asyncio.wait_for(complete(project, args, action == 'task-checkpoint', state), 120)
+    status = action == 'mcp-status'
+    live = args.get('check_editor') is True
+    # Probe separately: losing the editor must not prevent Memory recovery.
+    editor_state = await probe_editor(project, live)
+    try:
+        mem = await asyncio.wait_for(start(project, args, status), 120)
+    except Exception as exc:
+        mem = failure(exc)
+    return {'ok': mem['ok'] and (editor_state['ok'] or not (status or live)),
+            'project': project.name, 'transport': 'project-stdio', 'native_client': 'unverified',
+            'memory': mem, 'ueEditor': editor_state}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['mcp-status', 'task-begin', 'task-resume', 'task-checkpoint', 'task-finish'])
+    parser.add_argument('--project', type=Path, required=True)
+    parser.add_argument('--args-file', type=Path)
+    options = parser.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    try:
+        request = json.loads(extended_path(options.args_file).read_text('utf-8-sig')) if options.args_file else {}
+        receipt = asyncio.run(run(options.action, options.project.resolve(strict=True), request))
+    except Exception as exc:
+        receipt = failure(exc)
+    print(json.dumps(receipt, ensure_ascii=False))
+    sys.exit(0 if receipt['ok'] else 1)

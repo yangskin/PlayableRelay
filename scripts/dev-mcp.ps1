@@ -230,6 +230,7 @@ args = [$launcherArg, $memoryPath, $depsArg, "servers.memory_server", "--root", 
 [mcp_servers.project-memory-mcp.env]
 PYTHONUTF8 = "1"
 MEMORY_MCP_NO_AUTO_REPAIR = "1"
+MEMORY_MCP_NO_FALLBACK_SERVER = "1"
 [mcp_servers.ue-editor-mcp]
 command = $p
 args = [$launcherArg, $editorPath, $depsArg, "ue_editor_mcp.server_unified"]
@@ -241,9 +242,18 @@ UE_MCP_PROJECT = $descriptorArg
 [IO.File]::WriteAllText($config, $existing + $block + "`n", (New-Object Text.UTF8Encoding($false)))
 $stdio = [ordered]@{mcpServers=[ordered]@{
     'ue-editor-mcp'=[ordered]@{command=$python;args=@($launcher,$editorPython,$deps,'ue_editor_mcp.server_unified');env=[ordered]@{UE_MCP_PROJECT=$projectFile;PYTHONUTF8='1'}}
-    'project-memory-mcp'=[ordered]@{command=$python;args=@($launcher,$memory,$deps,'servers.memory_server','--root',$memoryRoot);env=[ordered]@{PYTHONUTF8='1';MEMORY_MCP_NO_AUTO_REPAIR='1'}}
+    'project-memory-mcp'=[ordered]@{command=$python;args=@($launcher,$memory,$deps,'servers.memory_server','--root',$memoryRoot);env=[ordered]@{PYTHONUTF8='1';MEMORY_MCP_NO_AUTO_REPAIR='1';MEMORY_MCP_NO_FALLBACK_SERVER='1'}}
 }}
 [IO.File]::WriteAllText((Get-McpChild 'stdio.json'),($stdio | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+# Absolute stdio bindings are machine-local. Never replace a creator's MCP file.
+$claude = Get-RelayChildPath $projectDir '.mcp.json'
+$marker = Get-McpChild 'claude-project.sha256'
+if (!(Test-Path -LiteralPath $claude) -or ((Test-Path -LiteralPath $marker -PathType Leaf) -and
+    (Get-FileHash -LiteralPath $claude).Hash -eq (Get-Content -Raw -LiteralPath $marker).Trim())) {
+    [IO.File]::WriteAllText($claude, ($stdio | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($marker, (Get-FileHash -LiteralPath $claude).Hash)
+    Write-Output "CLAUDE_MCP_CONFIGURED path=$claude"
+} else { Write-Output 'CLAUDE_MCP_EXPORT .playablerelay/mcp/stdio.json (existing configuration preserved)' }
 $openCode = [ordered]@{
     '$schema' = 'https://opencode.ai/config.json'
     mcp = [ordered]@{ servers = [ordered]@{

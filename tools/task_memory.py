@@ -11,10 +11,9 @@ import json
 import os
 from pathlib import Path
 import sys
-import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from project_mcp_session import extended_path
+from project_mcp_session import bound_entry, extended_path
 
 ALLOWED_TOOLS = {'memory_task_sync', 'memory_read', 'memory_write'}
 
@@ -37,8 +36,7 @@ async def connect(project):
     try:
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
-        with extended_path(project_root / '.codex' / 'config.toml').open('rb') as file:
-            entry = tomllib.load(file)['mcp_servers']['project-memory-mcp']
+        entry = bound_entry(project, 'project-memory-mcp')
         env = dict(os.environ)
         env.update(entry.get('env', {}))
         env.update(PYTHONUTF8='1', MEMORY_MCP_NO_AUTO_REPAIR='1', MEMORY_MCP_NO_FALLBACK_SERVER='1')

@@ -72,6 +72,32 @@ class MemoryIntegration(unittest.TestCase):
             shared = invoke('memory_write', {'operation':'record', 'record_kind':'decision', 'scope':'project_shared', 'task_id':'task-alpha', 'content_markdown':'relay-shared-marker', 'distill':False})
             self.assertIn('/journal/project_shared-', shared['path'])
             self.assertIn('/journal/personal-', first['path'])
+            decision_reasons = {}
+            for session, goal, reason in (
+                ('first', 'Change a document timing value', 'Bilingual readers need more time.'),
+                ('second', 'Change a document distance value', 'Players approaching from above need an earlier cue.'),
+            ):
+                task = invoke('memory_read', {'operation': 'task_context', 'user_goal': goal,
+                    'agent_id': 'workbuddy', 'client_session_id': session, 'brief_use_llm': False})
+                context = {'task_id': task['task_id'], 'context_token': task['context_token']}
+                decision = invoke('memory_write', {'operation': 'record', 'record_kind': 'decision',
+                    'scope': 'project_shared', 'distill': False, 'content_markdown': f'{goal}. {reason}', **context})
+                readback = invoke('memory_read', {'operation': 'get', 'path': decision['path'], **context})
+                self.assertIn(reason, readback['content'])
+                self.assertIn(decision['id'], readback['content'])
+                decision_reasons[decision['id']] = reason
+            self.assertEqual(len(decision_reasons), 2)
+            resume = invoke('memory_read', {'operation': 'task_context', 'user_goal': 'Review recent work',
+                'agent_id': 'workbuddy', 'client_session_id': 'third', 'brief_use_llm': False})
+            latest = invoke('memory_read', {'operation': 'latest_memories', 'include_scopes': ['project_shared'],
+                'top_k': 10, 'context_token': resume['context_token']})
+            recent = {record['id']: record for record in latest['latest_memories']}
+            self.assertTrue(decision_reasons.keys() <= recent.keys(), latest)
+            for record_id, reason in decision_reasons.items():
+                previous = invoke('memory_read', {'operation': 'get', 'path': recent[record_id]['path'],
+                    'context_token': resume['context_token']})
+                self.assertIn(reason, previous['content'])
+            print('MEMORY_EXPERT_ROUNDTRIP_OK two decisions, per-task readback, fresh-session recall')
             # A dead server is surfaced as parseable UTF-8 JSON, not an anyio traceback.
             dead_config = '[mcp_servers.project-memory-mcp]\ncommand = ' + toml(options.server_python) + "\nargs = ['-c', 'import sys; sys.exit(3)']\n"
             (root / '.codex/config.toml').write_text(dead_config, encoding='utf-8')

@@ -1,0 +1,53 @@
+{
+  "name": "playablerelay-expert",
+  "version": "1.0.5",
+  "description": "Help creators use Unreal Engine on Windows, from authorized skill installation and design to verified playable builds.",
+  "author": {
+    "name": "PlayableRelay",
+    "email": "31725852+yangskin@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/yangskin/PlayableRelay",
+  "license": "MIT",
+  "agents": ["./agents/playablerelay-creator.md"],
+  "skills": ["./skills/playablerelay-start"],
+  "expertType": "agent",
+  "agentName": "playablerelay-creator",
+  "displayName": {
+    "zh": "虚幻游戏开发专家",
+    "en": "Unreal Engine Game Development Expert"
+  },
+  "profession": {
+    "zh": "虚幻游戏开发专家",
+    "en": "Unreal Engine Game Development Expert"
+  },
+  "displayDescription": {
+    "zh": "没有开发经验，也能用虚幻引擎创作，并授权专家安装所需技能。",
+    "en": "Create with Unreal Engine even if you have no development experience. You can authorize the expert to install the skills you need."
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": "03-GameSpatial",
+  "defaultInitPrompt": {
+    "zh": "帮我搭好虚幻引擎（UE）开发环境，缺少的技能经我同意后再安装。",
+    "en": "Set up my Unreal Engine (UE) development environment. Ask before installing any missing skills."
+  },
+  "plugin": "playablerelay-expert",
+  "tags": [
+    {"zh": "虚幻引擎", "en": "Unreal Engine"},
+    {"zh": "游戏开发", "en": "Game Development"},
+    {"zh": "交互创作", "en": "Interactive Experiences"}
+  ],
+  "quickPrompts": [
+    {
+      "zh": "帮我搭好虚幻引擎（UE）开发环境，缺少的技能经我同意后再安装。",
+      "en": "Set up my Unreal Engine (UE) development environment. Ask before installing any missing skills."
+    },
+    {
+      "zh": "我有一个想法，帮我整理成一页策划案。",
+      "en": "Help me turn my idea into a one-page design brief."
+    },
+    {
+      "zh": "帮我接着上次的进度做。",
+      "en": "Help me pick up where I left off."
+    }
+  ]
+}
