@@ -18,7 +18,27 @@ if module == 'servers.memory_server':
     from servers.memory_server.dependency_guard import ensure_ready
     from servers.memory_server.server_descriptions import SERVER_NAME
     ensure_ready(SERVER_NAME)
-    from servers.memory_server import memory_config
+    from servers.memory_server import memory_config, memory_journal
+    # The pinned upstream publishes the immutable clone ID with atomic replace,
+    # but normally opens a writable lock inside .git even to read an existing ID.
+    # Workspace sandboxes can read Git metadata without permission to mutate it.
+    # Retain the upstream common-dir resolver, locked creation and journal locks.
+    import re
+    create_or_read_replica = memory_journal.get_replica_id
+
+    def project_replica_id(repo_root):
+        target = memory_journal.replica_home(repo_root) / 'memory-replica-id'
+        try:
+            value = target.read_text(encoding='ascii').strip()
+        except FileNotFoundError:
+            return create_or_read_replica(repo_root)
+        if not re.fullmatch(r'[0-9a-f]{32}', value):
+            raise ValueError('Invalid Memory replica ID. Restore the original identity before writing.')
+        return value
+
+    memory_journal.get_replica_id = project_replica_id
+    from servers.memory_server import memory_prepare
+    memory_prepare.get_replica_id = project_replica_id
     # The bundled Memory server has no project instructions in its handshake.
     # Preserve upstream text if a subsequent compatible pin supplies its own.
     from servers.memory_server import server as memory_server

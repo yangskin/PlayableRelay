@@ -98,6 +98,27 @@ class MemoryIntegration(unittest.TestCase):
                     'context_token': resume['context_token']})
                 self.assertIn(reason, previous['content'])
             print('MEMORY_EXPERT_ROUNDTRIP_OK two decisions, per-task readback, fresh-session recall')
+            # Simulate a protected Git metadata directory without changing ACLs.
+            # A non-directory at the lock root makes attempts to create locks fail.
+            git = root / '.git'
+            git.mkdir()
+            (git / 'HEAD').write_text('ref: refs/heads/main\n', encoding='ascii')
+            (git / '.ai-memory').write_text('protected', encoding='ascii')
+            replica = git / 'memory-replica-id'
+            attempt = {'operation': 'record', 'scope': 'project_shared', 'record_kind': 'decision',
+                       'distill': False, 'content_markdown': 'Read-only Git identity verification'}
+            self.assertEqual(invoke('memory_write', attempt, expected=1)['error'], 'replica_identity_failed')
+            self.assertFalse(replica.exists())
+            replica.write_text('invalid', encoding='ascii')
+            self.assertEqual(invoke('memory_write', attempt, expected=1)['error'], 'replica_identity_failed')
+            self.assertEqual(replica.read_text(), 'invalid')
+            replica.write_text('a'*32 + '\n', encoding='ascii')
+            protected = invoke('memory_write', attempt)
+            self.assertIn('a'*32, protected['path'])
+            self.assertIn(protected['id'], invoke('memory_read', {'operation':'get','path':protected['path']})['content'])
+            self.assertEqual((git / '.ai-memory').read_text(), 'protected')
+            self.assertEqual(replica.read_text(), 'a'*32 + '\n')
+            print('MEMORY_PROTECTED_GIT_OK existing ID read only, absent or invalid ID refused')
             # A dead server is surfaced as parseable UTF-8 JSON, not an anyio traceback.
             dead_config = '[mcp_servers.project-memory-mcp]\ncommand = ' + toml(options.server_python) + "\nargs = ['-c', 'import sys; sys.exit(3)']\n"
             (root / '.codex/config.toml').write_text(dead_config, encoding='utf-8')

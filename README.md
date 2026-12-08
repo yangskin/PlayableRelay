@@ -27,7 +27,7 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.13）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.13/playablerelay-workbuddy-1.0.13.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.14）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.14/playablerelay-workbuddy-1.0.14.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
 
 > 帮我搭好 UE 开发环境。
 
@@ -64,7 +64,7 @@ On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE developm
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.13)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.14)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 

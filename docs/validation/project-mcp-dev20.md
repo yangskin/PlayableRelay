@@ -1,0 +1,17 @@
+# Project MCP startup and memory acceptance
+
+Release [0.2.0.dev20](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev20) and [clients 1.0.13](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.13) point to `71aa53b5ae84d59b2c3ac773b51c72a036027350`. WorkBuddy expert 1.0.5 is a submission candidate. A GitHub release does not attest to marketplace review.
+
+## Windows verification on December 8, 2026
+
+- The standalone init ZIP SHA-256 was `ac0fd2b15f97c85821155335ce687a362a2c0eda40a09baf574f84f041a545b9`. Two independent builds matched. We downloaded the published init, rebuilt the four clients from it and matched the published checksums. The public installer passed download, install, upgrade including 1.0.12, reuse, restricted-PATH planning, tamper rejection and customization preservation.
+- A clean neutral UE 5.9 fixture with its own SDD space returned ready from provision and independent verification. All nine checks passed, including the C++ build, editor actor query and `PlayableRelay.Seed.Play`. Both receipts named the same readiness decision. The separate installed capability audit verified the index and refresh, project and engine definitions, clangd diagnostics, editor process identity, viewport and gameplay captures. An earlier overlapping fixture encountered an occupied editor port. It preserved the other session. Run live editor tests serially.
+- Installed command tests wrote decisions `mem_20261208_153047_254ef7bcf1e748368d01a25407f9be27` and `mem_20261208_153115_45b18b83b5f24f578b2ae7c100ecb3d5` in an isolated copy. Each survived independent readback, checkpoint and retry. A new task recovered both reasons. A changed retry, bad handle, disabled Memory and wrong Memory root failed. An editor descriptor mismatch left independent document work available with an explicit editor error.
+- Environment, Git history, package update and rollback, repeated package builds, independent Memory processes, Lisp SOP and Codex skill discovery passed. The first Hub CI fixture referenced the launcher's source checkout. The [fixture fix](https://github.com/yangskin/PlayableRelay/commit/655312e41cf944402b00bebb404314b7cf7e8e3b) now copies both server and launcher into the isolated project. The [real Hub test](https://github.com/yangskin/PlayableRelay/actions/runs/48095701781) passed without changing the published runtime.
+- The generated Claude Code configuration matched the project stdio manifest. Both files and the Codex configuration were ignored by Git. Client UI approvals and real agent behavior require separate observation. See the [remote incident ledger](../../skills/playablerelay-remote-deploy/references/remote-incidents.md).
+
+## Reproduce on a disposable fixture
+
+Run `tests/project_mcp_tasks.py --project <absolute QA .uproject>` with Python 3.11 on Windows after provisioning a neutral project. The script copies the fixture's runtime to a temporary workspace. Use only a disposable, trusted QA source. Run `tests/ue59_project_capabilities.py --project <absolute QA .uproject> --output <fresh evidence directory>` with the editor port available. Keep project paths, task handles, credentials and raw logs local.
+
+The project commands verify stdio operations. A successful transaction does not prove native client registration or force arbitrary hosts to invoke the commands. Test agents with ordinary requests that do not mention memory, and confirm tool calls independently of the text of the answer.

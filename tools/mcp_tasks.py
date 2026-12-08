@@ -29,7 +29,11 @@ async def memory(call, op, **args):
     if data.get('error') == 'not_found' and op in ('search_records', 'latest_memories'):
         return {'results': [], 'latest_memories': []}
     if not data.get('ok'):
-        raise RuntimeError(f"Memory {op} failed: {data.get('error', 'no success receipt')}")
+        error = data.get('error', 'no success receipt')
+        if error == 'replica_identity_failed':
+            raise RuntimeError('Memory replica identity unavailable. Verify this checkout and its initial '
+                               'setup permission. Preserve existing IDs and retry the same handle after repair.')
+        raise RuntimeError(f"Memory {op} failed: {error}")
     return data
 
 

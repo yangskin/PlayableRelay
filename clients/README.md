@@ -1,8 +1,8 @@
 # Install PlayableRelay in an agent client
 
-For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Download the [published client files and checksums](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.13) for a native import. Use the [publisher guide](marketplace.md) for marketplace submission. The WorkBuddy upload and download are identical.
+For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Download the [published client files and checksums](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.14) for a native import. Use the [publisher guide](marketplace.md) for marketplace submission. The WorkBuddy upload and download are identical.
 
-WorkBuddy **虚幻游戏开发 1.0.13** and the other 1.0.13 clients bundle the Windows initialization release **0.2.0.dev20**. Install one skill, open a new conversation in an empty Windows workspace and send the [README setup request](../README.md#quick-start-in-english). A plan-only request stops before installation.
+WorkBuddy **虚幻游戏开发 1.0.14** and the other 1.0.14 clients bundle the Windows initialization release **0.2.0.dev21**. Install one skill, open a new conversation in an empty Windows workspace and send the [README setup request](../README.md#quick-start-in-english). A plan-only request stops before installation.
 
 The project includes [model editing and import](../skills/unreal-model-generation/SKILL.md). Blender is optional for setup. The new import workflow handles opaque, single-material static meshes. For an older project, review upgrades for the project MCP runtime, `unreal-skills` and `asset-reimport` together. Installing the client alone does not upgrade a project.
 
@@ -10,14 +10,14 @@ After deployment, open the folder containing the game's `.uproject`. Its [Englis
 
 New projects link [asset naming and organization](../skills/unreal-asset-naming/SKILL.md) from AGENTS.md before asset changes. Preserve custom guidance and merge the link manually if needed.
 
-For a dev16, dev17 or dev18 project, use the verified dev20 runtime's `relay.cmd plan-update -Project "<game.uproject>" -Capability unreal-skills`. Review the plan before running `update` with the same arguments. This installs the naming skill and updates stock navigation. For a customized AGENTS.md, keep the team's rules and add a link to `.agents/skills/unreal-asset-naming/SKILL.md` before any asset changes. Keep the existing asset index. Review `asset-reimport` separately to update its import guidance.
+For a dev16, dev17 or dev18 project, use the verified dev21 runtime's `relay.cmd plan-update -Project "<game.uproject>" -Capability unreal-skills`. Review the plan before running `update` with the same arguments. This installs the naming skill and updates stock navigation. For a customized AGENTS.md, keep the team's rules and add a link to `.agents/skills/unreal-asset-naming/SKILL.md` before any asset changes. Keep the existing asset index. Review `asset-reimport` separately to update its import guidance.
 
 | Client | File in `dist/clients/` | Install |
 | --- | --- | --- |
-| WorkBuddy | `playablerelay-workbuddy-1.0.13.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
-| Claude | `playablerelay-claude-skill-1.0.13.zip` | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
-| Codex and Claude Code | `playablerelay-client-catalog-1.0.13.zip` | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
-| ChatGPT | `playablerelay-chatgpt-plugin-1.0.13.zip` | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
+| WorkBuddy | `playablerelay-workbuddy-1.0.14.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
+| Claude | `playablerelay-claude-skill-1.0.14.zip` | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
+| Codex and Claude Code | `playablerelay-client-catalog-1.0.14.zip` | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
+| ChatGPT | `playablerelay-chatgpt-plugin-1.0.14.zip` | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
 
 For a local Codex or Claude Code user, the agent can run the appropriate pair.
 
@@ -49,7 +49,7 @@ Use the [publisher guide](marketplace.md) to choose the correct archive, check t
 
 ## Build and verify
 
-The packaging input is the exact init ZIP from the [public dev20 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev20). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP, so users can plan without GitHub credentials, Git, Python or uv. Provisioning uses the normal dependency sources and Windows permissions.
+The packaging input is the exact init ZIP from the [public dev21 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev21). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP, so users can plan without GitHub credentials, Git, Python or uv. Provisioning uses the normal dependency sources and Windows permissions.
 
 ```powershell
 uv run --locked python tools/package_client_skills.py

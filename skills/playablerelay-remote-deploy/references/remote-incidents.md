@@ -210,3 +210,11 @@ WorkBuddy 5.12.3 registered a private QA expert through its native creation flow
 | C. Ask what changed in the last two tasks and why. | The fresh session called `relay.cmd task-memory` without a Memory hint. The tool result contained the two IDs, and the answer recovered both reasons. It also inspected the archive. The project MCP call was recorded separately in the session log. |
 
 Independent MCP readback recovered both IDs and reasons. The QA file contained only the two new values. Git HEAD matched the pretest commit `a8eab3752cd57e9a5f059a47002474f2c8bb7fac`. The sanitized remote `expert-104-acceptance-summary.json` has SHA-256 `f58843611b294d77ced11e3c7f99312aade6bb485cdc824aff9aabea442416b0`. This retest exercised the candidate prompt in a private expert on the desktop client. The marketplace update was outside this run.
+
+## Project startup acceptance, dev20 and clients 1.0.13
+
+The prior QA checkout had project-level server entries only. Its activation was removed after backup. The existing uncommitted modeling files and separate evidence were preserved. A fresh workspace used the GitHub-published installer and the pinned initialization ZIP. Both deployment and independent verification returned ready with all nine checks, including the UE 5.9 editor and PIE.
+
+A remote ephemeral Codex session could not begin edits in its initial sandbox. The standard workspace-write retry acquired context and changed the QA parameter, but the decision write required a lock below the protected Git metadata directory. File modification alone did not count as completion. The pinned upstream journal takes a writable sidecar lock even when the immutable replica ID is already present. Preserve the sandbox. Dev21 reads and validates an existing ID from the same Git common directory, leaving first creation and all journal writes under their original locks. Missing and corrupt IDs were rejected in a protected-metadata test. The pre-existing valid ID allowed a verified decision without any metadata update.
+
+The WorkBuddy desktop initially returned empty panes and a changed-window error. Restoring its existing window recovered the native UI. The private expert candidate was checked separately from marketplace approval.
