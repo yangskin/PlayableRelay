@@ -11,6 +11,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -155,7 +156,13 @@ def main():
                                         'auto_rebuild': {'llm_gate': 'off'},
                                         'auto_team_settlement': {'llm_gate': 'off'}}}
             (project_dir / '.ai-memory/config.json').write_text(json.dumps(config), encoding='utf-8')
-            args = [ROOT / 'tools/dev_mcp_launcher.py', upstream, project_dir / '.playablerelay/mcp/python-packages',
+            # Match a deployed project. The client rejects launcher and source
+            # paths inherited from a different checkout before starting stdio.
+            runtime = project_dir / '.playablerelay/mcp'
+            shutil.copyfile(ROOT / 'tools/dev_mcp_launcher.py', runtime / 'launcher.py')
+            shutil.copyfile(ROOT / 'tools/task_memory_identity.py', runtime / 'task_memory_identity.py')
+            shutil.copytree(upstream, runtime / 'memory', ignore=shutil.ignore_patterns('.git', '__pycache__'))
+            args = [runtime / 'launcher.py', runtime / 'memory', runtime / 'python-packages',
                     'servers.memory_server', '--root', project_dir]
             toml = '[mcp_servers.project-memory-mcp]\ncommand = ' + json.dumps(sys.executable) + '\nargs = [' + ', '.join(json.dumps(str(item)) for item in args) + ']\n'
             (project_dir / '.codex/config.toml').write_text(toml, encoding='utf-8')
