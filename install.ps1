@@ -143,7 +143,11 @@ try {
             $previous113['SKILL.md']='9c14f722ada6b4fbcdec0e4460f73223f4855aea095d21854155a79cf08709ee'
             $previous113['assets/playablerelay-init-0.2.0.dev20.zip']='ac0fd2b15f97c85821155335ce687a362a2c0eda40a09baf574f84f041a545b9'
             $previous113['release.json']='7e19ced1c7e66673f878a3a16b0581e4e77febdd0ad706431541f2962568cca1'
-            if (!(Test-InstallerTree $destination $previous113) -and !(Test-InstallerTree $destination $previous112) -and !(Test-InstallerTree $destination $previous109) -and !(Test-InstallerTree $destination $previous105) -and !(Test-InstallerTree $destination $previous104) -and !(Test-InstallerTree $destination $previous103) -and !(Test-InstallerTree $destination $previous)) {
+            $previous114=$previous113.Clone()
+            $previous114.Remove('assets/playablerelay-init-0.2.0.dev20.zip')
+            $previous114['assets/playablerelay-init-0.2.0.dev21.zip']='def428f049454ccee25476e5618074c2929d7d628603c67ce05259f17a765aad'
+            $previous114['release.json']='e49180135af95890831a5b072c9859cf879360f97b81ce8d611d245f8820664c'
+            if (!(Test-InstallerTree $destination $previous114) -and !(Test-InstallerTree $destination $previous113) -and !(Test-InstallerTree $destination $previous112) -and !(Test-InstallerTree $destination $previous109) -and !(Test-InstallerTree $destination $previous105) -and !(Test-InstallerTree $destination $previous104) -and !(Test-InstallerTree $destination $previous103) -and !(Test-InstallerTree $destination $previous)) {
                 throw 'Existing skill differs from the released versions.'
             }
             $backup=Join-Path $stage 'previous'
