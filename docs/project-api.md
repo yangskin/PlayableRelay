@@ -44,7 +44,8 @@ Confirmation and start requests additionally include `briefSha256` and `creatorS
 
 部署报告中，`taskMemory.recordId` 是由另一个本地 Memory 进程读回的记录。默认部署将 `taskMemory.remoteTaskSync` 标为 `not-tested`。团队已绑定 Hub 时，可以单独发起远端验收，按上游的 `status`、`authoritative` 和远端读回结果报告。
 
-已有受管 MCP 工程升级运行时时，在候选发行包先运行 `relay.cmd plan-mcp-runtime -Project "<工程.uproject>"`，核对计划后运行 `update-mcp-runtime`；用同包的 `rollback-mcp-runtime` 撤销，并可再运行更新。仅支持第三方 MCP 锁相同的迁移；本地定制或不同锁会返回冲突并保留现场。客户端配置、插件、资产和运行时额外文件不属于本动作。更新或回滚后重新连接该工程的 UEEditorMCP stdio 会话，在新的服务进程中发现并核对动作 schema；不要关闭其他工程或用户占用的 Editor。中断时按报告重试同一操作恢复，先处理冲突。
+在候选包运行 `plan-mcp-runtime -Project <描述文件> -InstallerDirectory <已校验的源码 ZIP 目录>`。跨锁迁移需要两个版本的编辑器源码 ZIP、目标 Memory 源码 ZIP 与其中固定的 SDK wheels。用相同参数执行 `update-mcp-runtime`，通过 `rollback-mcp-runtime` 撤销。升级会比对旧插件源码，并保留原依赖目录供回滚。变更插件后通过项目 MCP 的 `project.build` 重新编译，再重新连接并检查动作 schema。未完成的事务使用原动作续跑。
+
 
 UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原生 MCP 的 Agent 读取工程内的 `.playablerelay/mcp/stdio.json`，仅有命令行的 Agent 可用 `relay.cmd editor-mcp` 调用同一服务。用 `ue_actions_search`、`ue_actions_schema` 发现安装版本的动作，随后用 `ue_actions_run` 执行。视觉任务保留引擎视口图像和同一次运行的日志。[视觉证据](visual-evidence.md)
 
@@ -101,3 +102,11 @@ UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原
 The bound UEEditor MCP exposes `project.prepare_cpp_index` for IDEs. It accepts optional `EngineRoot` and `Target`, and returns a project compilation database, entry count, target and UBT log. New workspaces include a root `.clangd` pointing to `Intermediate/PlayableRelay/clangd`. Regenerate the index after changing modules, targets or build rules.
 
 For a single definition use `project.locate_cpp_definition` with a project-relative `SourceFile`, one-based integer `Line` and identifier `Symbol`. It generates the source-specific database and returns the clangd executable and version, resolved declaration paths and lines. Existing clients can still call `project.generate_cpp_database` for a single translation unit.
+
+## 多工程和既有工程
+
+新建中性工程从游戏目录名生成描述文件、模块和目标，实际路径见回执的 `projectFile`。旧的 `create -PrepareOnly` 入口可用 `-Name HarborGame` 指定 C++ 模块名。既有工程先 `inspect`，再 `attach -Project <文件> -TestName Game.Acceptance.Play`。随后用独立的 SDD 目录运行 `provision-project` 和 `verify-project`。在版本库内的 `.playablerelay/project.json` 维护相对的 `projectFile` 和完整的 `TestName`。改名后应更新登记并重新 Configure。指定测试的截图由测试本身生成，验收回执记录实际报告和可用截图。
+
+编辑器启动时由 Windows 分配环回端口。插件把端口和 PID 写入当前检出目录的 `.playablerelay/mcp/editor-endpoint.json`。使用 `project.open_editor` 并核对 `editor.get_project_identity`。工程内 `.playablerelay/mcp/stdio.json` 是通用客户端绑定。Configure 同时导出 Claude、Cursor 和 CodeBuddy 格式，保留已有定制配置。WorkBuddy 可在连接器中导入通用绑定，并通过原生技能上传入口安装候选包的 `clients/playablerelay-workbuddy-<version>.zip`。
+
+`project.install_template_assets` 接受 `Template`，例如 `TP_FirstPersonBP`、`TP_TopDownBP` 或 `TP_VehicleAdvBP`。它读取本机 UE 5.9 模板及其基础共享包，返回实际复制、复用的数量和地图列表。仍可调用 `project.install_platforming_template_assets` 获取跑酷变体。

@@ -11,6 +11,13 @@ function Start-Process($FilePath, $ArgumentList, $WindowStyle, [switch]$PassThru
     if ($FilePath -ne $engine.CmdEditor) { throw 'Unexpected binary.' }
     $script:seenArguments = $ArgumentList
     $run = (@($ArgumentList -like '-ReportExportPath=*')[0] -replace '^-ReportExportPath="|"$','')
+    if ($script:simulateCrash) {
+        $script:crashFolder=$run
+        [IO.File]::WriteAllText((Join-Path $run 'automation.log'),'Assertion failed: IsProcessing() == false [File:MassEntityManager.cpp]')
+        $process=[pscustomobject]@{ExitCode=3}
+        $process | Add-Member ScriptMethod WaitForExit { param($milliseconds) return $true }
+        return $process
+    }
     $result = @{fullTestPath=$script:reportedName;state='Success';duration=60.5}
     [IO.File]::WriteAllText((Join-Path $run 'index.json'), (@{failed=0;tests=@($result)} | ConvertTo-Json -Depth 5))
     if ($script:withImage) { [IO.File]::WriteAllBytes((Join-Path $run 'PIE.png'),[byte[]](1..10)) }
@@ -29,6 +36,12 @@ try {
         catch { if ($_.Exception.Message -notlike 'TestName must*') { throw } }
     }
     $script:reportedName = 'Different.Test'
+    $script:simulateCrash=$true
+    try { Invoke-RelayAutomation -Engine $engine -Project $descriptor -TestName 'Fixture.Crash'; throw 'Expected an interrupted automation report.' }
+    catch { if ($_.Exception.Message -notlike 'UE Automation exited 3*') { throw } }
+    $failure=Get-Content -LiteralPath (Join-Path $crashFolder 'failure.json') -Raw | ConvertFrom-Json
+    if ($failure.error -ne 'mass_entity_processing_assertion' -or $failure.test -ne 'Fixture.Crash' -or $failure.exitCode -ne 3) { throw 'Missing original engine failure evidence.' }
+    $script:simulateCrash=$false
     try { Invoke-RelayAutomation -Engine $engine -Project $descriptor -TestName 'PlayableRelay.Seed.Win'; throw 'Accepted wrong test.' }
     catch { if ($_.Exception.Message -notlike 'Expected exactly one successful*') { throw } }
     $script:reportedName = 'PlayableRelay.Seed.Play'

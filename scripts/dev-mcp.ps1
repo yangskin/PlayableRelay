@@ -63,7 +63,16 @@ if ($Action -eq 'Configure') {
 
 $local = Get-RelayChildPath $projectDir '.playablerelay/mcp'
 
+$generation = $null
+$active = Get-RelayChildPath $projectDir '.playablerelay/mcp/generation.json'
+if ([IO.File]::Exists($active)) {
+    $generation=(Read-RelayJson $active).generation
+    if ($generation -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid managed MCP generation.' }
+}
 function Get-McpChild([string]$Relative) {
+    if ($generation -and $Relative -match '^(?:editor-|memory-|python-packages(?:/|$))') {
+        $Relative = "generations/$generation/$Relative"
+    }
     $relativePath = '.playablerelay/mcp/' + $Relative
     $path = Get-RelayChildPath $projectDir $relativePath
     & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') check $projectDir $relativePath
@@ -113,7 +122,6 @@ if ($Action -eq 'VerifyMemory') {
     $editor = Get-McpChild ('editor-' + $lock.editor.revision + '/Python')
     $deps = Get-McpChild 'python-packages'
     $launcher = Get-McpChild 'launcher.py'
-    $null = Get-RelayChildPath $projectDir '.codex/config.toml'
     foreach ($path in $memory,$editor,$deps,$launcher) { if (!(Test-Path -LiteralPath $path)) { throw "Run Configure first; missing $path" } }
     & $python (Join-Path $root 'tools/dev_mcp_verify.py') $deps $launcher $memory $editor $python $projectFile 'memory'
     if ($LASTEXITCODE -ne 0) { throw 'Memory MCP functional verification failed.' }
@@ -127,7 +135,6 @@ if ($Action -eq 'Verify') {
     $editor = Get-McpChild ('editor-' + $lock.editor.revision + '/Python')
     $deps = Get-McpChild 'python-packages'
     $launcher = Get-McpChild 'launcher.py'
-    $null = Get-RelayChildPath $projectDir '.codex/config.toml'
     foreach ($path in $memory,$editor,$deps,$launcher) { if (!(Test-Path -LiteralPath $path)) { throw "Run Configure first; missing $path" } }
     & $python (Join-Path $root 'tools/dev_mcp_verify.py') $deps $launcher $memory $editor $python $projectFile 'memory'
     if ($LASTEXITCODE -ne 0) { throw 'Memory MCP functional verification failed.' }
@@ -166,11 +173,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Unsafe UEEditorMCP plugin path.' }
 $marker = Convert-RelayExtended (Get-RelayChildPath $projectDir 'Plugins/UEEditorMCP/.playablerelay-revision')
 $legacyRevision = '12f8327f3fb9efc54ab99758f80febd055ae4069'
 $legacyMarker = $legacyRevision + ':ue59-compat-1'
-$pluginRevision = $lock.editor.revision + ':ue59-support'
+$priorPluginRevision = $lock.editor.revision + ':ue59-support'
+$pluginRevision = $lock.editor.revision + ':project-port-v1'
 $installedRevision = ''
 if (Test-Path -LiteralPath $plugin) {
     if (Test-Path -LiteralPath $marker) { $installedRevision = (Get-Content -Raw -LiteralPath $marker).Trim() }
-    if ($installedRevision -notin $legacyMarker,$pluginRevision) { throw "Existing UEEditorMCP plugin belongs to the project. Preserve it and reconcile with the 5.9 support version: $plugin" }
+    if ($installedRevision -notin $legacyMarker,$priorPluginRevision,$pluginRevision) { throw "Existing UEEditorMCP plugin belongs to the project. Preserve it and reconcile with the 5.9 support version: $plugin" }
 }
 if ($installedRevision -ne $pluginRevision) {
     $pluginParent = Split-Path -Parent $plugin
@@ -188,6 +196,9 @@ if ($installedRevision -ne $pluginRevision) {
             & (Join-Path $root 'offline/fetch-release.ps1') -Uri "https://codeload.github.com/yangskin/UEEditorMCP/zip/$legacyRevision" -Sha256 'f229dede7506d98a9eb66fe35daa0344999ba42ef7e390193857e22555e18257' -Destination $previousArchive | Out-Host
         }
         & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') upgrade-legacy $previousArchive $plugin $stagePlugin $local
+    } elseif ($installedRevision -eq $priorPluginRevision) {
+        $cache = if ($InstallerDirectory) { $InstallerDirectory } else { Join-Path $env:LOCALAPPDATA 'PlayableRelay/downloads' }
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') upgrade-legacy (Join-Path $cache $lock.editor.filename) $plugin $stagePlugin $local $priorPluginRevision $lock.editor.sha256
     } else {
         & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stagePlugin $plugin
     }
@@ -245,15 +256,13 @@ $stdio = [ordered]@{mcpServers=[ordered]@{
     'project-memory-mcp'=[ordered]@{command=$python;args=@($launcher,$memory,$deps,'servers.memory_server','--root',$memoryRoot);env=[ordered]@{PYTHONUTF8='1';MEMORY_MCP_NO_AUTO_REPAIR='1';MEMORY_MCP_NO_FALLBACK_SERVER='1'}}
 }}
 [IO.File]::WriteAllText((Get-McpChild 'stdio.json'),($stdio | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-# Absolute stdio bindings are machine-local. Never replace a creator's MCP file.
-$claude = Get-RelayChildPath $projectDir '.mcp.json'
-$marker = Get-McpChild 'claude-project.sha256'
-if (!(Test-Path -LiteralPath $claude) -or ((Test-Path -LiteralPath $marker -PathType Leaf) -and
-    (Get-FileHash -LiteralPath $claude).Hash -eq (Get-Content -Raw -LiteralPath $marker).Trim())) {
-    [IO.File]::WriteAllText($claude, ($stdio | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
-    [IO.File]::WriteAllText($marker, (Get-FileHash -LiteralPath $claude).Hash)
-    Write-Output "CLAUDE_MCP_CONFIGURED path=$claude"
-} else { Write-Output 'CLAUDE_MCP_EXPORT .playablerelay/mcp/stdio.json (existing configuration preserved)' }
+foreach ($relative in '.mcp.json','.cursor/mcp.json','.codebuddy/mcp.json') {
+    $client = Get-RelayChildPath $projectDir $relative
+    $markerPath = if ($relative -eq '.mcp.json') { Get-McpChild 'claude-project.sha256' } else { Get-McpChild ($relative.Replace('/','-') + '.sha256') }
+    if ((Test-Path -LiteralPath $client) -and (!(Test-Path -LiteralPath $markerPath) -or (Get-RelayFileDigest $client) -ine [IO.File]::ReadAllText($markerPath))) { continue }
+    Set-RelayAtomicFile $client { param($temp) [IO.File]::WriteAllText($temp,($stdio | ConvertTo-Json -Depth 8)) }
+    [IO.File]::WriteAllText($markerPath,(Get-RelayFileDigest $client))
+}
 $openCode = [ordered]@{
     '$schema' = 'https://opencode.ai/config.json'
     mcp = [ordered]@{ servers = [ordered]@{

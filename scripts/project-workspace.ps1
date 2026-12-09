@@ -121,7 +121,7 @@ function Get-WorkspaceProblem([string]$Stage, [string]$Detail) {
         $recovery = 'Wait for the existing operation to release its project lock, then repeat the same call.'
     }
     if ($Detail -like '*Use inspect and attach*') { $code = 'project_directory_in_use' }
-    if ($Detail -like '*Port 55558 is already in use*') { $code = 'editor_port_in_use' }
+    if ($Detail -match 'editor_port_in_use|Port [0-9]+ is already in use') { $code = 'editor_port_in_use' }
     if ($Detail -like '*Gitea readiness timed out*') {
         $code = 'gitea_starting'
         $retry = $true
@@ -166,13 +166,26 @@ try {
     $report.sddSpace = if ($localSdd) { $sddRoot } else { $SddSpace }
     $report.sddMode = if ($localSdd) { 'directory' } else { 'linked-space' }
     $statePath = Get-RelayChildPath $projectRoot '.playablerelay/project.json'
-    $descriptor = Join-Path $projectRoot 'RelaySeed.uproject'
     $state = if ([IO.File]::Exists($statePath)) { Read-RelayJson $statePath }
     if ($state -and ($state.schema -ne 1 -or $state.id -notmatch '^[a-f0-9]{32}$')) { throw 'Unrecognized project registration.' }
     $registeredExample = if ($state.example) { $state.example } else { 'none' }
     if ($registeredExample -notin 'none','snake-3d','drawbridge') { throw 'Unknown registered project example.' }
     if ($Example -and $state -and $registeredExample -ne $Example) { throw 'This workspace already has a different example. Choose a new game directory.' }
     if (!$Example) { $Example = $registeredExample }
+    $existing = @(Get-ChildItem -LiteralPath $projectRoot -Filter '*.uproject' -File -ErrorAction SilentlyContinue)
+    if ($state.projectFile) {
+        if ($state.projectFile -ne [IO.Path]::GetFileName($state.projectFile) -or [IO.Path]::GetExtension($state.projectFile) -ine '.uproject') { throw 'Invalid registered projectFile.' }
+        $filename = $state.projectFile
+    } elseif ($existing.Count -eq 1) { $filename = $existing[0].Name }
+    elseif ($existing.Count) { throw 'Multiple descriptors. Select the intended projectFile in the project registration.' }
+    elseif ($Example -ne 'none' -or $state) { $filename = 'RelaySeed.uproject' }
+    else {
+        $module = [regex]::Replace([IO.Path]::GetFileName($projectRoot),'[^A-Za-z0-9_]','')
+        if (!$module -or $module -notmatch '^[A-Za-z]') { $module = 'Game' + $module }
+        $filename = $module + '.uproject'
+    }
+    $descriptor = Get-RelayChildPath $projectRoot $filename
+    $report.projectFile = $descriptor
     $report.example = $Example
     if (!$state -and $Example -ne 'none' -and !$ValidationFixture) {
         $report.nextAction='plan-project'
@@ -182,7 +195,7 @@ try {
         (!([IO.Directory]::Exists($projectRoot)) -or @(Get-ChildItem -LiteralPath $projectRoot -Force).Count)) {
         throw 'Choose a new or empty project directory. Use inspect and attach for existing creator projects.'
     }
-    for ($parent=[IO.Directory]::GetParent($projectRoot); $parent; $parent=$parent.Parent) {
+    for ($parent=[IO.Directory]::GetParent($projectRoot); $parent -and !$state.attached; $parent=$parent.Parent) {
         foreach ($marker in '.git','.svn','.p4config','p4config.txt') {
             if (Test-Path -LiteralPath (Join-Path $parent.FullName $marker)) { throw 'Choose a standalone game directory outside the parent version-control workspace.' }
         }
@@ -236,7 +249,8 @@ try {
         if (!$state) {
             [void][IO.Directory]::CreateDirectory($projectRoot)
             if (@(Get-ChildItem -LiteralPath $projectRoot -Force).Count) { throw 'Project directory changed after planning.' }
-            $state=[pscustomobject]@{schema=1;id=[guid]::NewGuid().ToString('N');seeded=$false;example=$Example}
+            $test=@{'none'='PlayableRelay.Seed.Play';'drawbridge'='PlayableRelay.Drawbridge.Play';'snake-3d'='PlayableRelay.Snake3D.Play'}[$Example]
+            $state=[pscustomobject]@{schema=1;id=[guid]::NewGuid().ToString('N');seeded=$false;example=$Example;projectFile=$filename;TestName=$test}
             Write-RelayJson $statePath $state
         }
         if (!$state.seeded) {
@@ -244,11 +258,12 @@ try {
             if ($Example -ne 'none') { $exampleFiles = [IO.File]::ReadAllLines((Join-Path $runtime "examples/$Example/files.txt")) }
             $names = @([IO.File]::ReadAllLines((Join-Path $runtime 'seed-files.txt'))) + 'AGENTS.md' + $exampleFiles
             foreach ($name in ($names | Select-Object -Unique)) {
-                $target=Get-RelayChildPath $projectRoot $name
+                $module = [IO.Path]::GetFileNameWithoutExtension($descriptor)
+                $target=Get-RelayChildPath $projectRoot ($name.Replace('RelaySeed',$module))
                 if (![IO.File]::Exists($target)) {
                     $source = if ($name -in $exampleFiles) { "examples/$Example/$name" } else { "seed/$name" }
                     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
-                    Set-RelayAtomicFile $target {param($temp) [IO.File]::Copy((Get-RelayChildPath $runtime $source),$temp)}
+                    Copy-RelaySeedFile (Get-RelayChildPath $runtime $source) $target $name $module
                 }
             }
             $state.seeded=$true
@@ -274,11 +289,11 @@ try {
     $spec=Join-Path $specFolder 'spec.md'
     $tasks=Join-Path $specFolder 'tasks.md'
     if ($Action -eq 'provision-project') {
-        $specContent = if ($Example -eq 'none') {
+        $specContent = if ($state.attached) { "# Project acceptance`n`nRecord the project goals and verification criteria here.`n" } elseif ($Example -eq 'none') {
             "# Environment verification`n`nBuild the neutral seed and exercise its input, UI and restart in PIE. Record creator design separately in Design/GameBrief.md.`n"
         } else { [IO.File]::ReadAllText((Join-Path $projectRoot 'Design/Gameplay.md')) }
         Write-NewWorkspaceFile $spec $specContent
-        $taskContent = if ($Example -eq 'none') {
+        $taskContent = if ($state.attached) { "# Acceptance`n`n- [ ] Run the registered project automation test.`n" } elseif ($Example -eq 'none') {
             "# Acceptance`n`n- [ ] Click the cube to win in PIE.`n- [ ] Press R to replay and verify the target returns.`n"
         } else { [IO.File]::ReadAllText((Join-Path $runtime "examples/$Example/tasks.md")) }
         Write-NewWorkspaceFile $tasks $taskContent
@@ -330,42 +345,52 @@ try {
     $report.taskMemory=[ordered]@{task=$Matches[1];recordId=$Matches[2];backend='local-memory-mcp';remoteTaskSync='not-tested'}
     $report.checks.memory='passed'
     $report.stage='git-service'
-    $gitAuth=@(Get-RelayGiteaGitArguments)
-    if ($Action -eq 'provision-project') {
-        $repoOutput=Invoke-WorkspaceStep $deploy @('git-service','-ServiceAction','repository','-Name',$repoName)
-        $remoteLine=@($repoOutput | Where-Object { $_ -match '^GITEA_REPOSITORY url=http://127\.0\.0\.1:' })
-        if ($remoteLine.Count -ne 1) { throw 'Local Git service returned no private repository.' }
-        $remote=$remoteLine[0].Substring('GITEA_REPOSITORY url='.Length)
-        $names=@(Get-WorkspaceGit @('remote'))
-        if ('relay' -in $names) {
-            if ((Get-WorkspaceGit @('remote','get-url','relay')) -ne $remote) { throw 'Existing relay remote belongs to a different repository.' }
-        } else { $null=Get-WorkspaceGit @('remote','add','relay',$remote) }
-        $helper=@($gitAuth | Where-Object {$_ -like 'credential.helper=!*'})[0].Substring('credential.helper='.Length)
-        $scope="credential.$remote"
-        # Windows PowerShell 5.1 drops a bare empty argument to a native command.
-        $null=Get-WorkspaceGit @('config','--local','--replace-all',"$scope.helper",'""')
-        $null=Get-WorkspaceGit @('config','--local','--add',"$scope.helper",$helper)
-        $null=Get-WorkspaceGit @('config','--local',"$scope.useHttpPath",'true')
-        $null=Get-WorkspaceGit @('config','--local',('http.'+([uri]$remote).GetLeftPart('Authority')+'/.proxy'),'""')
-        $files=@('.playablerelay/project.json','.playablerelay/runtime','Design/SddSpace.md','Plugins/UEEditorMCP','.gitignore')
-        if (Test-Path -LiteralPath (Join-Path $projectRoot 'memory-bank') -PathType Container) { $files+='memory-bank' }
-        if ($specFolder.StartsWith(($projectRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) { $files+=$specFolder.Substring($projectRoot.Length+1).Replace('\','/') }
-        $published=Invoke-RelayGit $projectRoot @('cat-file','-e','HEAD:Plugins/UEEditorMCP/.playablerelay-revision') -AllowFailure
-        if ($published.Code) {
-            $null=Save-RelayHistory -Project $descriptor -Files $files -Message 'Prepare development skills, specifications and editor tools'
+    if ($state.attached) {
+        $ownership = Get-RelayVcs -Project $descriptor
+        if ($ownership.Kind -eq 'Git') {
+            $null=Get-WorkspaceGit @('lfs','fsck')
+            $report.gitRevision=Get-WorkspaceGit @('rev-parse','HEAD')
         }
-        $null=Get-WorkspaceGit (@($gitAuth)+@('push','--set-upstream','relay','HEAD'))
+        $report.versionControl=$ownership.Kind
+        $report.checks.versionControl='passed'
+    } else {
+        $gitAuth=@(Get-RelayGiteaGitArguments)
+        if ($Action -eq 'provision-project') {
+            $repoOutput=Invoke-WorkspaceStep $deploy @('git-service','-ServiceAction','repository','-Name',$repoName)
+            $remoteLine=@($repoOutput | Where-Object { $_ -match '^GITEA_REPOSITORY url=http://127\.0\.0\.1:' })
+            if ($remoteLine.Count -ne 1) { throw 'Local Git service returned no private repository.' }
+            $remote=$remoteLine[0].Substring('GITEA_REPOSITORY url='.Length)
+            $names=@(Get-WorkspaceGit @('remote'))
+            if ('relay' -in $names) {
+                if ((Get-WorkspaceGit @('remote','get-url','relay')) -ne $remote) { throw 'Existing relay remote belongs to a different repository.' }
+            } else { $null=Get-WorkspaceGit @('remote','add','relay',$remote) }
+            $helper=@($gitAuth | Where-Object {$_ -like 'credential.helper=!*'})[0].Substring('credential.helper='.Length)
+            $scope="credential.$remote"
+            # Windows PowerShell 5.1 drops a bare empty argument to a native command.
+            $null=Get-WorkspaceGit @('config','--local','--replace-all',"$scope.helper",'""')
+            $null=Get-WorkspaceGit @('config','--local','--add',"$scope.helper",$helper)
+            $null=Get-WorkspaceGit @('config','--local',"$scope.useHttpPath",'true')
+            $null=Get-WorkspaceGit @('config','--local',('http.'+([uri]$remote).GetLeftPart('Authority')+'/.proxy'),'""')
+            $files=@('.playablerelay/project.json','.playablerelay/runtime','Design/SddSpace.md','Plugins/UEEditorMCP','.gitignore')
+            if (Test-Path -LiteralPath (Join-Path $projectRoot 'memory-bank') -PathType Container) { $files+='memory-bank' }
+            if ($specFolder.StartsWith(($projectRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) { $files+=$specFolder.Substring($projectRoot.Length+1).Replace('\','/') }
+            $published=Invoke-RelayGit $projectRoot @('cat-file','-e','HEAD:Plugins/UEEditorMCP/.playablerelay-revision') -AllowFailure
+            if ($published.Code) {
+                $null=Save-RelayHistory -Project $descriptor -Files $files -Message 'Prepare development skills, specifications and editor tools'
+            }
+            $null=Get-WorkspaceGit (@($gitAuth)+@('push','--set-upstream','relay','HEAD'))
+        }
+        $url=Get-WorkspaceGit @('remote','get-url','relay')
+        if ($url -notmatch '^http://127\.0\.0\.1:\d+/[a-z0-9-]+/[a-z0-9-]+\.git$') { throw 'Expected the project-specific loopback repository.' }
+        $head=Get-WorkspaceGit @('rev-parse','HEAD')
+        $branch=Get-WorkspaceGit @('symbolic-ref','HEAD')
+        $tip=Get-WorkspaceGit (@($gitAuth)+@('ls-remote','--exit-code','relay',$branch))
+        if (($tip -split '\s+')[0] -ne $head) { throw 'The private Git remote differs from the local branch.' }
+        $null=Get-WorkspaceGit @('lfs','fsck')
+        $report.gitRevision=$head
+        $report.gitRemote=$url
+        $report.checks.gitService='passed'
     }
-    $url=Get-WorkspaceGit @('remote','get-url','relay')
-    if ($url -notmatch '^http://127\.0\.0\.1:\d+/[a-z0-9-]+/[a-z0-9-]+\.git$') { throw 'Expected the project-specific loopback repository.' }
-    $head=Get-WorkspaceGit @('rev-parse','HEAD')
-    $branch=Get-WorkspaceGit @('symbolic-ref','HEAD')
-    $tip=Get-WorkspaceGit (@($gitAuth)+@('ls-remote','--exit-code','relay',$branch))
-    if (($tip -split '\s+')[0] -ne $head) { throw 'The private Git remote differs from the local branch.' }
-    $null=Get-WorkspaceGit @('lfs','fsck')
-    $report.gitRevision=$head
-    $report.gitRemote=$url
-    $report.checks.gitService='passed'
     $report.stage='build'
     $engineArgs=@{Project=$descriptor}
     if ($EngineRoot) { $engineArgs.EngineRoot=$EngineRoot }
@@ -397,12 +422,20 @@ try {
     if (!($verifiedMcp -match '^UE_MCP_ACTOR_QUERY_OK ')) { throw 'The live editor returned no verified actor query.' }
     $report.checks.editorMcp='passed'
     $report.stage='playtest'
-    $play=Invoke-WorkspaceStep $deploy (@('test')+$argsUE)
-    $marker=@($play | Where-Object { $_ -match '^PLAY_VERIFIED report=' })
-    if ($marker.Count -ne 1 -or $marker[0] -notmatch '^PLAY_VERIFIED report=(.+?) screenshot=(.+)$') { throw 'Missing PIE report and screenshot.' }
-    $report.playtest=[ordered]@{report=$Matches[1];screenshot=$Matches[2]}
-    $playSummary = Read-RelayJson $report.playtest.report
-    $report.playtest.test = @($playSummary.tests | Where-Object state -eq 'Success')[0].fullTestPath
+    if ($state.TestName) {
+        $play=Invoke-WorkspaceStep $deploy (@('test','-TestName',$state.TestName)+$argsUE)
+        $receipt = @($play)[-1] | ConvertFrom-Json
+        if ($receipt.status -ne 'passed' -or $receipt.test -cne $state.TestName -or !(Test-Path -LiteralPath $receipt.report -PathType Leaf)) { throw 'Missing named automation evidence.' }
+        $report.playtest=$receipt
+    } else {
+        if ($state.attached) { throw 'Register the project acceptance TestName in .playablerelay/project.json before verification.' }
+        $play=Invoke-WorkspaceStep $deploy (@('test')+$argsUE)
+        $marker=@($play | Where-Object { $_ -match '^PLAY_VERIFIED report=' })
+        if ($marker.Count -ne 1 -or $marker[0] -notmatch '^PLAY_VERIFIED report=(.+?) screenshot=(.+)$') { throw 'Missing PIE report and screenshot.' }
+        $report.playtest=[ordered]@{report=$Matches[1];screenshot=$Matches[2]}
+        $playSummary = Read-RelayJson $report.playtest.report
+        $report.playtest.test = @($playSummary.tests | Where-Object state -eq 'Success')[0].fullTestPath
+    }
     $report.checks.playtest='passed'
     if ($report.checks.sdd -eq 'connector-readback-required') {
         $report.stage='sdd'; $report.status='sdd-sync-required'; $report.nextAction='verify-project'; $exitCode=2; return

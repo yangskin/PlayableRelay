@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
 
@@ -210,7 +211,21 @@ def recover(project, base, request):
     return result
 
 
-def execute(project, editor, request_path):
+def wait_live_write(pid, output):
+    import _winapi
+    handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, pid)
+    try:
+        deadline = time.monotonic() + 480
+        while not output.exists():
+            if _winapi.WaitForSingleObject(handle, 200) != _winapi.WAIT_TIMEOUT:
+                raise RuntimeError('The bound editor exited before writing its asset receipt.')
+            if time.monotonic() >= deadline:
+                raise TimeoutError('The bound editor did not finish the queued import within eight minutes.')
+    finally:
+        _winapi.CloseHandle(handle)
+
+
+def execute(project, editor, request_path, live=False):
     project = project.resolve(strict=True)
     request = json.loads(request_path.read_text(encoding='utf-8-sig'))
     action = request.pop('_relay_action')
@@ -264,17 +279,28 @@ def execute(project, editor, request_path):
     command = [str(editor), str(project), '-ExecutePythonScript='+backend.as_posix(), '-abslog='+log.as_posix(),
                '-EnablePlugins=PythonScriptPlugin','-DisablePlugins=UEEditorMCP','-unattended','-nosplash','-nullrhi','-nosound',
                '-NoLiveCoding','-NoAnalytics']
-    if action in ('assetcustoms-import', 'assetcustoms-export'):
-        # UE 5.9 requires a renderer for material compilation and texture evaluation.
-        command.remove('-nullrhi')
-        command.append('-RenderOffscreen')
-    if action in ('snapshot-asset-state', 'assetcustoms-export'):
-        command.append('-nowrite')
+    if live:
+        client = Path(__file__).with_name('ue_mcp_client.py')
+        command = [sys.executable, '-I', str(client), '--project', str(project), '--action',
+                   'editor.run_asset_operation', '--arguments-json', json.dumps({'run_id': run_id})]
+    else:
+        if action in ('assetcustoms-import', 'assetcustoms-export'):
+            # UE 5.9 requires a renderer for material compilation and texture evaluation.
+            command.remove('-nullrhi')
+            command.append('-RenderOffscreen')
+        if action in ('snapshot-asset-state', 'assetcustoms-export'):
+            command.append('-nowrite')
     try:
-        child = subprocess.run(command, cwd=project.parent, env=environment, timeout=480,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if live and writes:
+            endpoint = project.parent/'.playablerelay/mcp/editor-endpoint.json'
+            pid = int(json.loads(endpoint.read_text('utf-8-sig'))['pid'])
+        with log.open('ab') if live else open(os.devnull, 'wb') as console:
+            child = subprocess.run(command, cwd=project.parent, env=environment, timeout=480,
+                                   stdin=subprocess.DEVNULL, stdout=console, stderr=subprocess.STDOUT,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         output = directory / 'editor-result.json'
+        if live and writes and not child.returncode:
+            wait_live_write(pid, output)
         result = json.loads(output.read_text(encoding='utf-8-sig')) if output.exists() else {}
         if child.returncode or result.get('status') != 'passed':
             code = result.get('error')
@@ -286,9 +312,12 @@ def execute(project, editor, request_path):
                                recovery='Call project.build for this same project and UE installation, then retry the asset action.')
         else:
             receipt.update(status='passed', result=result)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as exc:
         receipt.update(error='asset_editor_failed', message=str(exc), recovery='Inspect the saved request and editor log.')
-    if receipt['status'] != 'passed':
+    if live and writes and receipt['status'] != 'passed':
+        receipt.update(error='asset_recovery_required', backup=str(backup),
+                       recovery='Inspect the live edit and its log. Close without saving the failed mesh and review recover_asset_operation.')
+    elif receipt['status'] != 'passed':
         try:
             restore_packages(originals)
             receipt['originalPackagesRestored'] = bool(originals)
@@ -307,9 +336,10 @@ if __name__ == '__main__':
     for name in ('project', 'request'):
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--editor', type=Path)
+    parser.add_argument('--live', action='store_true')
     args = parser.parse_args()
     try:
-        result = execute(args.project, args.editor, args.request)
+        result = execute(args.project, args.editor, args.request, args.live)
     except (KeyError, OSError, ValueError) as exc:
         result = {'status':'failed','error':'invalid_asset_request','message':str(exc),
                   'recovery':'Verify the action schema, project paths and available disk space.'}

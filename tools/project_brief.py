@@ -11,6 +11,7 @@ import socket
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_mcp_session import package_directory
 from run_sop import lookup, remember
 from sop_definition import SopError
 from task_memory import connect
@@ -42,24 +43,36 @@ def require_ready(project):
         receipt = load_json(project / "Saved/PlayableRelay/environment-ready.json")
         state = load_json(project / ".playablerelay/project.json")
         checks = receipt["checks"]
+        name = state.get("projectFile")
+        if name:
+            if not isinstance(name, str) or Path(name).name != name or Path(name).suffix.lower() != ".uproject":
+                raise ValueError("Invalid registered projectFile")
+            descriptor = project / name
+        else:
+            descriptor, = project.glob("*.uproject")
         dependencies = [
-            ".playablerelay/runtime/relay.cmd", ".playablerelay/mcp/python-packages/.relay-complete",
-            ".codex/config.toml", "RelaySeed.uproject",
+            ".playablerelay/runtime/relay.cmd", package_directory(project) / ".relay-complete",
+            descriptor,
         ]
+        required_checks = CHECKS - {"sdd"}
+        if state.get("attached"):
+            required_checks = required_checks - {"gitService"} | {"versionControl"}
         valid = (
             receipt["status"] == "ready" and receipt["action"] in ("verify-project", "provision-project")
             and receipt["projectId"] == state["id"] and state["seeded"] is True
             and Path(receipt["projectDirectory"]).resolve() == project
             and receipt["hostName"].casefold() == os.environ.get("COMPUTERNAME", socket.gethostname()).casefold()
-            and all(checks.get(key) == "passed" for key in CHECKS - {"sdd"})
+            and all(checks.get(key) == "passed" for key in required_checks)
             and checks.get("sdd") in ("passed", "client-readback")
+            and ((project / ".playablerelay/mcp/stdio.json").is_file() or (project / ".codex/config.toml").is_file())
+            and (not receipt.get("projectFile") or Path(receipt["projectFile"]).resolve() == descriptor.resolve())
             and all((project / relative).is_file() for relative in dependencies)
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         valid = False
     if not valid:
         raise BriefError("environment_required", "This host and checkout need a successful environment verification.", recovery)
-    return state["id"]
+    return state["id"], descriptor
 
 
 def read_brief(project):
@@ -97,7 +110,7 @@ async def process(project, action, request):
     allowed = {"schema", "action"} if action == "review-brief" else {"schema", "action", "briefSha256", "creatorStatement"}
     if request.keys() - allowed:
         raise BriefError("invalid_request", "Unexpected request fields.", "Use only the fields listed in the project API.")
-    project_id = require_ready(project)
+    project_id, descriptor = require_ready(project)
     brief = read_brief(project)
     result = {"schema": 1, "action": action, "projectId": project_id, **brief}
     if action == "review-brief" and brief["missingSections"]:
@@ -112,7 +125,7 @@ async def process(project, action, request):
         if not isinstance(statement, str) or not statement.strip():
             raise BriefError("creator_statement_required", "The creator's decision is missing.", "Present the exact design and obtain the creator's explicit decision in their language.")
     task = "creator-design-" + project_id
-    async with connect(project / "RelaySeed.uproject") as invoke:
+    async with connect(descriptor) as invoke:
         confirmation = await lookup(invoke, task, digest + "/confirm")
         started = await lookup(invoke, task, digest + "/start")
         if action == "confirm-brief" and not confirmation:

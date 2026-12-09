@@ -1,6 +1,6 @@
 # Run the packaged B01 entry point in an isolated real UE 5.9 project.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Archive, [string]$EngineRoot)
+param([Parameter(Mandatory)][string]$Archive, [string]$EngineRoot, [string]$InstallerDirectory)
 $ErrorActionPreference = 'Stop'
 $zip = (Get-Item -LiteralPath $Archive).FullName
 $expected = (Get-Content -Raw -LiteralPath ($zip + '.sha256')).Trim().Split(' ')[0]
@@ -30,7 +30,8 @@ function Find-ObjectInSeed([string]$Name, [string]$ExpectedStatus, [int]$Count) 
 & $cmd create -PrepareOnly -Destination $project
 if ($LASTEXITCODE) { throw 'Seed creation failed.' }
 $descriptor = Join-Path $project 'RelaySeed.uproject'
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $release 'scripts/dev-mcp.ps1') -Action Configure -Project $descriptor @engine
+$offlineArgs = if ($InstallerDirectory) { @('-InstallerDirectory',$InstallerDirectory,'-Offline') } else { @() }
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $release 'scripts/dev-mcp.ps1') -Action Configure -Project $descriptor @engine @offlineArgs
 if ($LASTEXITCODE) { throw 'Project MCP setup failed.' }
 $config = [IO.File]::ReadAllText((Join-Path $project '.playablerelay/mcp/stdio.json')) | ConvertFrom-Json
 $python = $config.mcpServers.'ue-editor-mcp'.command
@@ -40,6 +41,10 @@ foreach ($action in 'project.build','project.find_object') {
     $schema = & $python -I (Join-Path $release 'tools/ue_mcp_client.py') --project $descriptor --tool ue_actions_schema --args-file $request
     if ($LASTEXITCODE -or !($schema | ConvertFrom-Json).success -or !$schema.Contains($action)) { throw "Missing $action schema: $schema" }
 }
+& git.exe -C $project add -- '.gitignore' '.playablerelay/runtime' 'Plugins/UEEditorMCP'
+if ($LASTEXITCODE) { throw 'Staging the configured fixture baseline failed.' }
+& git.exe -C $project -c user.name=LocalQA -c user.email=qa@localhost commit -qm 'Prepare isolated editor lookup fixture'
+if ($LASTEXITCODE) { throw 'Recording the configured fixture baseline failed.' }
 & $cmd build -Project $project @engine
 if ($LASTEXITCODE) { throw 'Editor target build failed.' }
 $before = @(& git.exe -C $project status --porcelain) -join "`n"

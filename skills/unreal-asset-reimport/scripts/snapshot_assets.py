@@ -27,7 +27,11 @@ def vector(v):
 
 
 try:
-    if config.get('map'):
+    if globals().get('live_editor'):
+        saving = unreal.EditorLoadingAndSavingUtils
+        report['dirty_packages'] = sorted({package.get_name() for packages in
+            (saving.get_dirty_map_packages(), saving.get_dirty_content_packages()) for package in packages})
+    if config.get('map') and not globals().get('live_editor'):
         if not unreal.EditorLoadingAndSavingUtils.load_map(config['map']):
             raise SnapshotError('map_not_found', 'Map could not be loaded: ' + config['map'])
     static_editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)

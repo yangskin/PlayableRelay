@@ -395,8 +395,14 @@ function Invoke-RelayBuild {
     $logs = [IO.Directory]::CreateDirectory((Join-Path $descriptor.DirectoryName 'Saved/Logs'))
     $log = Join-Path $logs.FullName ('RelayBuild-' + [guid]::NewGuid().ToString('N') + '.log')
     Write-Output "BUILDING project=$($descriptor.FullName) selector=$selector log=$log"
-    & $runner $ubt $selector Win64 Development "-Project=$($descriptor.FullName)" -WaitMutex -NoHotReloadFromIDE "-Log=$log" |
-        Where-Object { $_ -match 'Using Visual Studio .* toolchain|\berror\b|^Result:' } | Out-Host
+    for ($attempt=0; $attempt -lt 3; $attempt++) {
+        & $runner $ubt $selector Win64 Development "-Project=$($descriptor.FullName)" -WaitMutex -NoHotReloadFromIDE "-Log=$log" |
+            Where-Object { $_ -match 'Using Visual Studio .* toolchain|\berror\b|^Result:' } | Out-Host
+        # UE 5.9 rotates the shared Trace.uba before acquiring -WaitMutex. Concurrent
+        # starts can terminate the CLR before UBT has even created its project log.
+        if ($LASTEXITCODE -ne -532462766 -or [IO.File]::Exists($log) -or $attempt -eq 2) { break }
+        Start-Sleep -Milliseconds (300 * ($attempt + 1))
+    }
     if ($LASTEXITCODE -ne 0) { throw "UBT exited $LASTEXITCODE. Inspect $log and run doctor. For projects with multiple editor targets, pass -Target." }
     Write-Output "BUILT project=$($descriptor.FullName) selector=$selector log=$log"
 }
@@ -547,7 +553,17 @@ function Invoke-RelayAutomation {
         throw "UE Automation timed out. Inspect $log"
     }
     $report = Join-Path $run 'index.json'
-    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) { throw "UE Automation exited $($process.ExitCode). Inspect $log" }
+    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report)) {
+        $tail = if ([IO.File]::Exists($log)) { @(Get-Content -LiteralPath $log -Encoding UTF8 -Tail 300) }
+        $assertions = @($tail | Where-Object { $_ -match 'Assertion failed:|Fatal error:' } | Select-Object -First 5)
+        $reason = if (($tail -match 'MassEntityManager') -and ($assertions -match 'IsProcessing\(\)\s*==\s*false')) {
+            'mass_entity_processing_assertion'
+        } elseif ($assertions.Count) { 'engine_fatal_error' } else { 'automation_report_incomplete' }
+        $failure = Join-Path $run 'failure.json'
+        $details = [ordered]@{status='failed';error=$reason;test=$TestName;exitCode=$process.ExitCode;log=$log;assertions=$assertions}
+        [IO.File]::WriteAllText($failure,($details | ConvertTo-Json -Depth 3),[Text.UTF8Encoding]::new($false))
+        throw "UE Automation exited $($process.ExitCode). Inspect $failure"
+    }
     $summary = Get-Content -LiteralPath $report -Encoding UTF8 -Raw | ConvertFrom-Json
     $tests = @($summary.tests | Where-Object fullTestPath -eq $testName)
     if ($tests.Count -ne 1 -or ($named -and $summary.tests.Count -ne 1) -or $tests[0].state -ne 'Success' -or $summary.failed -ne 0) {

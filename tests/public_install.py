@@ -13,7 +13,6 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
-CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.17.zip"
 
 
 def check(work, candidate):
@@ -29,6 +28,15 @@ def check(work, candidate):
     assert installer.read_bytes() == (ROOT / "install.ps1").read_bytes()
     if not candidate:
         assert sha256(installer.read_bytes()).hexdigest() == digest
+    script = installer.read_text(encoding="utf-8")
+    catalog_url = re.search(r"\$url = '(https://github\.com/yangskin/PlayableRelay/releases/download/[^']+)'", script)[1]
+    catalog_digest = re.search(r"\$digest = '([0-9a-f]{64})'", script)[1]
+    catalog = ROOT / "dist/clients" / catalog_url.rsplit("/", 1)[-1]
+    if not catalog.is_file():
+        catalog = work / catalog.name
+        with urlopen(catalog_url, timeout=60) as response:
+            catalog.write_bytes(response.read())
+    assert sha256(catalog.read_bytes()).hexdigest() == catalog_digest
     profile = work / "profile"
     project = profile / "Unreal Projects/MyFirstUE"
     env = dict(os.environ, USERPROFILE=str(profile), LOCALAPPDATA=str(work / "local"), PATH=str(SYSTEM))
@@ -43,12 +51,12 @@ def check(work, candidate):
         assert result.returncode == expected, (result.returncode, result.stdout, result.stderr)
         return json.loads(result.stdout)
 
-    first = run("Install", "-Archive", CATALOG) if candidate else run("Install")
+    first = run("Install", "-Archive", catalog) if candidate else run("Install")
     skill = Path(first["skillPath"])
     expected_skill = profile / ".agents/skills/playablerelay-start/SKILL.md"
     assert skill.samefile(expected_skill), (skill, expected_skill)
     assert first["status"] == "installed" and skill.is_file()
-    assert run("Install", "-Archive", CATALOG)["status"] == "reused"
+    assert run("Install", "-Archive", catalog)["status"] == "reused"
     for version, tag, prior_digest in (
         ("1.0.16", "clients-v1.0.16", "72c5b9a1c1202758ba00d84d7812c778ed4e0a737f19295cf803a437cfefc53c"),
         ("1.0.15", "clients-v1.0.15", "31d6843d227dc655d8a5acec155816a84cb9dc9134555c9c8153118f5888883f"),
@@ -71,30 +79,30 @@ def check(work, candidate):
         old_skill = old_root / "playablerelay-start/SKILL.md"
         original = old_skill.read_bytes()
         old_skill.write_bytes(original + b"previous edit")
-        assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG, expected=1)["code"] == "SKILL_CONFLICT"
+        assert run("Install", "-SkillsRoot", old_root, "-Archive", catalog, expected=1)["code"] == "SKILL_CONFLICT"
         assert old_skill.read_bytes() == original + b"previous edit"
         old_skill.write_bytes(original)
-        assert run("Install", "-SkillsRoot", old_root, "-Archive", CATALOG)["status"] == "upgraded"
+        assert run("Install", "-SkillsRoot", old_root, "-Archive", catalog)["status"] == "upgraded"
         assert old_skill.read_bytes() == skill.read_bytes()
-    planned = run("Plan", "-Archive", CATALOG)
+    planned = run("Plan", "-Archive", catalog)
     receipt = json.loads(Path(planned["receiptPath"]).read_text(encoding="utf-8-sig"))
     assert planned["status"] == receipt["status"] == "planned" and not project.exists()
     assert Path(planned["projectDirectory"]).resolve() == project.resolve()
     assert planned["nextAction"] == "provision-project"
     damaged = work / "damaged.zip"
-    damaged.write_bytes(CATALOG.read_bytes() + b"modified")
+    damaged.write_bytes(catalog.read_bytes() + b"modified")
     assert run("Install", "-Archive", damaged, expected=1)["code"] == "HASH_MISMATCH"
     skill.write_text("previous local edits", encoding="utf-8")
-    assert run("Deploy", "-Archive", CATALOG, expected=1)["code"] == "SKILL_CONFLICT"
+    assert run("Deploy", "-Archive", catalog, expected=1)["code"] == "SKILL_CONFLICT"
     assert skill.read_text(encoding="utf-8") == "previous local edits" and not project.exists()
     assert not list(skill.parent.parent.glob(".relay-install-*"))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--candidate", action="store_true", help="Use the locally built release candidate for the new version.")
+    parser.add_argument("--candidate", action="store_true", help="Use the installer from this checkout and its pinned catalog.")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="relay-public-") as temp:
         check(Path(temp), args.candidate)
-    print(("Candidate archive" if args.candidate else "Public download") +
+    print(("Local installer" if args.candidate else "Public installer") +
           ", install, upgrade, reuse, restricted-PATH plan, digest rejection and edit preservation passed.")

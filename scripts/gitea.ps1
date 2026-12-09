@@ -325,7 +325,7 @@ function Invoke-RelayGitea {
     [CmdletBinding()]
     param([ValidateSet('setup','status','stop','repository')][string] $Action = 'status',
           [string] $InstallerDirectory, [switch] $Offline, [switch] $PlanOnly, [string] $Name,
-          [ValidateRange(0,65535)][int] $Port = 0)
+          [ValidateRange(0,65535)][int] $Port = 0, [int] $ExpectedPid)
     $ErrorActionPreference = 'Stop'
     if ($Action -eq 'repository') { $null = Get-RelayGiteaOwner $Name }
     $state = Get-RelayGiteaState
@@ -344,6 +344,7 @@ function Invoke-RelayGitea {
         $state = Get-RelayGiteaState
         if ($Port -and $state.Exists -and $Port -ne $state.Port) { throw "This user's Gitea instance is configured on port $($state.Port)." }
         if ($Action -eq 'stop') {
+            if ($ExpectedPid -and $ExpectedPid -ne $state.Pid) { throw 'stale_plan: Gitea process changed.' }
             if ($state.ProcessActive -and !$state.Running) {
                 throw 'Gitea is starting or shutting down. Retry stop when the current transition finishes.'
             }

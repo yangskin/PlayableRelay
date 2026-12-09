@@ -9,7 +9,11 @@ if ($root.Equals($repo,[StringComparison]::OrdinalIgnoreCase) -or $root.StartsWi
 $brief=Join-Path $root 'Design/GameBrief.md'
 $template=Join-Path $repo 'seed/Design/GameBrief.md'
 $ready=Join-Path $root 'Saved/PlayableRelay/environment-ready.json'
-$descriptor=Join-Path $root 'RelaySeed.uproject'
+$registration=Get-Content -LiteralPath (Join-Path $root '.playablerelay/project.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$descriptors=@(Get-ChildItem -LiteralPath $root -File -Filter '*.uproject')
+if ($registration.projectFile) { $descriptors=@($descriptors | Where-Object Name -eq $registration.projectFile) }
+if ($descriptors.Count -ne 1) { throw 'Expected one registered descriptor in the disposable project.' }
+$descriptor=$descriptors[0].FullName
 $relay=Join-Path $root '.playablerelay/runtime/relay.cmd'
 $init=if ($InitEntry) { (Get-Item -LiteralPath $InitEntry).FullName } else { Join-Path $repo 'skills/playablerelay-init/scripts/initialize.ps1' }
 foreach ($path in @($brief,$template,$ready,$descriptor,$relay,$init)) { if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing required fixture input: $path" } }

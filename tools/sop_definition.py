@@ -13,7 +13,9 @@ class SopError(Exception):
 
 OPTIONS = {
     "build": set(),
-    "test": set(),
+    "test": {"test-name"},
+    **{name: {"request"} for name in ("snapshot-asset-state", "reimport-static-mesh",
+                                     "capture-gameplay", "record-actor-properties", "compare-actor-properties")},
     "find-object": {"name", "map"},
     "package-playtest": {"controls", "map"},
     "history": set(),
@@ -82,6 +84,10 @@ def parse_sop(source):
             if not value or len(value) > 300 or any(ord(c) < 32 for c in value):
                 raise invalid(f"Invalid value for {option}.")
             values[option[1:]] = value
+        if "request" in OPTIONS[action] and "request" not in values:
+            raise invalid(action + " requires a project-relative :request JSON file.")
+        if "test-name" in values and not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", values["test-name"]):
+            raise invalid("Expected an exact dotted automation identifier.")
         if action == "find-object" and not values.get("name"):
             raise invalid("find-object requires :name.")
         steps.append({"id": key, "action": action, "options": values})

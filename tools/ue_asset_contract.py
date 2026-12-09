@@ -5,7 +5,7 @@ import sys
 
 
 TEXT = {'type': 'string', 'minLength': 1, 'maxLength': 1024}
-PACKAGE = {'type': 'string', 'pattern': r'^/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+$'}
+PACKAGE = {'type': 'string', 'pattern': r'^/Game/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+$'}
 TIME = {'type': 'number', 'minimum': 0}
 PROPERTIES = {
     'manifest': dict(TEXT, description='Absolute path to the AssetCustoms asset.json produced by prepare.py.'),
@@ -57,8 +57,8 @@ def schema(action):
     if 'actors' in fields:
         fields['actors'] = dict(fields['actors'], description='Saved actor labels or full object paths in the selected map.')
     if action == 'reimport-static-mesh':
-        fields['actors'] = dict(PROPERTIES['actors'], minItems=1, uniqueItems=True,
-            description='List every actor using this mesh in the map. Obtain full paths with snapshot_asset_state and find_mesh_instances=true.')
+        fields['actors'] = dict(PROPERTIES['actors'], uniqueItems=True,
+            description='List all loaded actors using this mesh, including an empty list when none are loaded. Obtain full paths with snapshot_asset_state and find_mesh_instances=true.')
     return {'type':'object', 'additionalProperties':False, 'required':list(required),
             'properties':fields}
 
@@ -122,7 +122,7 @@ def validate(action, params):
         raise ValueError('Include every sampled animation package in assets.')
     if action == 'reimport-static-mesh':
         actors = params['actors']
-        if not actors or len(set(actors)) != len(actors) or any(not name.startswith('/Game/') or ':' not in name for name in actors):
+        if len(set(actors)) != len(actors) or any(not name.startswith('/Game/') or ':' not in name for name in actors):
             raise ValueError('List the unique full actor paths returned by the saved-map snapshot.')
     if params.get('find_mesh_instances') and not params.get('assets'):
         raise ValueError('find_mesh_instances requires one or more mesh packages in assets.')

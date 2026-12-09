@@ -191,6 +191,7 @@ function Add-RelayMcpGitRules([string] $ProjectDirectory) {
     Add-RelayRules (Join-Path $ProjectDirectory '.gitignore') @(
         '/.playablerelay/mcp/', '/.playablerelay/runtime/**/__pycache__/', '/.codex/config.toml',
         '/.ai-memory/', '/.ai-context/current-task/', '/opencode.json', '/.mcp.json',
+        '/.cursor/mcp.json', '/.codebuddy/mcp.json',
         '/memory-bank/activeContext/', '/memory-bank/archive/record-packs/journal/personal-*/',
         '/MCP/Memory/local/', '/MCP/Memory/user_config.local.json',
         '/MCP/Memory/shared_memory.local.json', '/MCP/Memory/llm_config.local.json'

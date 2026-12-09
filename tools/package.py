@@ -34,7 +34,7 @@ def release_files(root):
         if path.is_absolute() or ".." in path.parts or ":" in name or "\\" in name or path.as_posix() != name:
             raise ValueError(f"Unexpected project file path: {name}")
     for pattern in ("scripts/*.ps1", "docs/*.md", "offline/*.py", "offline/*.json",
-                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/*mcp*.py",
+                    "offline/*.ps1", "tools/ue_*.py", "tools/ue_*.ps1", "tools/ue_live_asset.inl", "tools/*mcp*.py",
                     "tools/task_memory*.py", "tools/run_sop.py", "tools/sop_definition.py", "workflows/*.lisp",
                     "skills/unreal-*/SKILL.md", "skills/unreal-*/.gitattributes",
                     "skills/unreal-*/references/*.md", "skills/unreal-*/scripts/*.py", "skills/unreal-*/scripts/*.ps1"):

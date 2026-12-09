@@ -18,6 +18,7 @@ param(
     [string] $ReferenceDirectory,
     [string] $ReferenceManifestSha256,
     [switch] $AcceptSharedImpact,
+    [switch] $IncludeDownloads, [switch] $StopGitService,
     [ValidateSet('none','snake-3d','drawbridge')][string] $Example,
     [string] $SddSpace,
     [string] $SddReceipt,
@@ -95,6 +96,8 @@ function New-RelaySeed([string] $Path, [hashtable] $Selection) {
     if (!$Path) { throw 'Pass -Destination with a new project directory.' }
     $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
     if (Test-Path -LiteralPath $output) { throw "Destination already exists: $output. Use inspect and attach for an existing project." }
+    $module = if ($Name) { $Name } else { 'RelaySeed' }
+    if ($module -cnotmatch '^[A-Za-z][A-Za-z0-9_]*$') { throw 'Choose a C++ module identifier for -Name.' }
     $parent = [IO.Directory]::GetParent($output).FullName
     [IO.Directory]::CreateDirectory($parent) | Out-Null
     $stage = Join-Path $parent ('.playablerelay-' + [guid]::NewGuid().ToString('N'))
@@ -103,10 +106,12 @@ function New-RelaySeed([string] $Path, [hashtable] $Selection) {
         $seed = Join-Path $packageRoot 'seed'
         $names = @(Get-Content -Encoding UTF8 -LiteralPath (Join-Path $packageRoot 'seed-files.txt')) + 'AGENTS.md'
         foreach ($name in ($names | Select-Object -Unique)) {
-            $file = Join-Path $stage $name
+            $file = Join-Path $stage ($name.Replace('RelaySeed',$module))
             [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file)) | Out-Null
-            [IO.File]::Copy((Join-Path $seed $name), $file)
+            Copy-RelaySeedFile (Join-Path $seed $name) $file $name $module
         }
+        $record=@{schema=1;id=[guid]::NewGuid().ToString('N');projectFile=($module+'.uproject');seeded=$true;example='none';TestName='PlayableRelay.Seed.Play'}
+        Write-RelayJson (Join-Path $stage '.playablerelay/project.json') $record
         Install-RelayCapabilities -PackageRoot $packageRoot -ProjectRoot $stage @Selection | Out-Host
         [IO.Directory]::Move($stage, $output)
     } finally {
@@ -114,7 +119,7 @@ function New-RelaySeed([string] $Path, [hashtable] $Selection) {
             [IO.Directory]::Delete($stage, $true)
         }
     }
-    $descriptor = Join-Path $output 'RelaySeed.uproject'
+    $descriptor = Join-Path $output ($module+'.uproject')
     Write-Output "CREATED project=$descriptor"
     try {
         Initialize-RelayHistory -Project $descriptor
@@ -224,7 +229,7 @@ try {
         exit $LASTEXITCODE
     }
     if ($Action -in 'plan-remove-environment','remove-environment') {
-        $removeArgs=@{Action=$Action;Scope=$Scope}
+        $removeArgs=@{Action=$Action;Scope=$Scope;IncludeDownloads=$IncludeDownloads;StopGitService=$StopGitService}
         foreach ($key in 'ProjectDirectory','PlanSha256','ReportPath','ReferenceDirectory','ReferenceManifestSha256') {
             if ($PSBoundParameters.ContainsKey($key)) { $removeArgs[$key]=$PSBoundParameters[$key] }
         }
@@ -237,7 +242,9 @@ try {
         $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
         if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Run agent-setup to prepare tool Python, then retry.' }
         $operation = $Action.Split('-')[0]
-        & $python -I (Join-Path $packageRoot 'tools/mcp_runtime_upgrade.py') --project $descriptor --package $packageRoot --action $operation
+        $cacheArgs = @()
+        if ($InstallerDirectory) { $cacheArgs = @('--cache', $InstallerDirectory) }
+        & $python -I (Join-Path $packageRoot 'tools/mcp_runtime_upgrade.py') @cacheArgs --project $descriptor --package $packageRoot --action $operation
         exit $LASTEXITCODE
     }
     if ($Action -in 'build','play','test','find-object','package-playtest','discover-editor-tools') {
@@ -398,6 +405,10 @@ try {
             break
         }
         { $_ -in 'inspect','attach','plan-update','update' } {
+            if ($Action -eq 'attach' -and $PSBoundParameters.ContainsKey('TestName') -and
+                ($TestName.Length -gt 200 -or $TestName -cnotmatch '\A[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+\z')) {
+                throw 'TestName must be one fully qualified dotted automation identifier.'
+            }
             Write-RelayInventory $descriptor
             $changes = @(Get-RelayUpdatePlan -PackageRoot $packageRoot -ProjectRoot $root @selection)
             foreach ($change in $changes) { Write-Output "PLAN $($change.Status) $($change.Capability) $($change.Path)" }
@@ -461,6 +472,27 @@ try {
                     [IO.File]::Copy($source, $target)
                 }
             }
+            $registration=Get-RelayChildPath $root '.playablerelay/project.json'
+            $newRegistration = $Action -eq 'attach' -and !(Test-Path -LiteralPath $registration)
+            if ($newRegistration) {
+                $record=@{schema=1;id=[guid]::NewGuid().ToString('N');projectFile=[IO.Path]::GetFileName($descriptor);attached=$true;seeded=$true;TestName=$TestName}
+                Write-RelayJson $registration $record
+            } elseif ($Action -eq 'attach') {
+                $record=Read-RelayJson $registration
+                if ($record.schema -ne 1 -or $record.id -notmatch '^[a-f0-9]{32}$') { throw 'Unrecognized project registration.' }
+                $filename=[IO.Path]::GetFileName($descriptor)
+                $changed=$false
+                if ($record.projectFile -and $record.projectFile -ine $filename) {
+                    if (Test-Path -LiteralPath (Get-RelayChildPath $root $record.projectFile)) { throw 'Another descriptor is already registered in this directory.' }
+                    $record.projectFile=$filename
+                    $changed=$true
+                }
+                if ($PSBoundParameters.ContainsKey('TestName') -and $record.TestName -cne $TestName) {
+                    $record | Add-Member -MemberType NoteProperty -Name TestName -Value $TestName -Force
+                    $changed=$true
+                }
+                if ($changed) { Write-RelayJson $registration $record }
+            }
             if ($newBaseline) { $owner = Get-RelayVcs -Project $descriptor }
             if ($owner.Kind -eq 'Git') {
                 # A previous attempt may have installed all files but failed to commit.
@@ -479,6 +511,7 @@ try {
                     $knownRule = Invoke-RelayGit $root @('ls-files','--error-unmatch','--','AGENTS.md') -AllowFailure
                     if ($needRules -or $knownRule.Code) { $saveFiles += 'AGENTS.md' }
                 }
+                if ($newRegistration) { $saveFiles += '.playablerelay/project.json' }
                 $status = Invoke-RelayGit $root (@('status','--porcelain','--') + $saveFiles)
                 if ($status.Lines.Count) {
                     Save-RelayHistory -Project $descriptor -Files $saveFiles -Message 'Prepare PlayableRelay capabilities' -EditorSaved:$EditorSaved

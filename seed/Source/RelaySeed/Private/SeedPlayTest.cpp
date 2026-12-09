@@ -12,6 +12,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "ImageUtils.h"
 #include "Misc/AutomationTest.h"
+#include "InputKeyEventArgs.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Tests/AutomationCommon.h"
@@ -90,14 +91,14 @@ bool FCheckRelayInput::Update()
         FVector2D Screen;
         if (!Test->TestTrue(TEXT("Cube projects to screen"), Player->ProjectWorldLocationToScreen(Cube->GetActorLocation(), Screen))) return true;
         Player->SetMouseLocation(FMath::RoundToInt(Screen.X), FMath::RoundToInt(Screen.Y));
-        Player->InputKey(FInputKeyParams(EKeys::LeftMouseButton, IE_Pressed, 1.0, false));
+        Player->InputKey(FInputKeyEventArgs(nullptr, INPUTDEVICEID_NONE, EKeys::LeftMouseButton, IE_Pressed, FPlatformTime::Cycles64()));
         Stage = 1;
         return false;
     }
     if (Stage == 1)
     {
         Test->TestTrue(TEXT("Click wins"), Player->HasWon() && Cube->IsHidden());
-        Player->InputKey(FInputKeyParams(EKeys::R, IE_Pressed, 1.0, false));
+        Player->InputKey(FInputKeyEventArgs(nullptr, INPUTDEVICEID_NONE, EKeys::R, IE_Pressed, FPlatformTime::Cycles64()));
         Stage = 2;
         return false;
     }

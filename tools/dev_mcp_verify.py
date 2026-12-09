@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import json
 import os
 import sys
-import tomllib
+
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -20,9 +20,9 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
-config_path = Path(project).parent / ".codex" / "config.toml"
-with config_path.open("rb") as file:
-    config = tomllib.load(file)["mcp_servers"]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_mcp_session import project_servers
+config = project_servers(Path(project).parent)
 
 
 @asynccontextmanager
@@ -61,6 +61,10 @@ async def main():
         async with open_session("ue-editor-mcp") as call:
             opened = None
             try:
+                for action in ('project.open_editor', 'editor.get_project_identity', 'editor.get_actors'):
+                    schema = await call("ue_actions_schema", {"action_id": action})
+                    if not schema.get("success"):
+                        raise RuntimeError("Required editor action unavailable: " + action)
                 result = await call("ue_actions_run", {"action_id": "project.open_editor", "params": {
                     "EngineRoot": os.environ["RELAY_VERIFY_ENGINE_ROOT"], "Mode": "offscreen"}})
                 if not result.get("success") or result.get("exitCode") != 0:

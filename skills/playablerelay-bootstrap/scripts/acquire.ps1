@@ -20,10 +20,17 @@ try {
     $stage = Join-Path $parent ('.pr-' + [guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($stage) | Out-Null
     $zip = Join-Path $stage 'init.zip'
+    if (!$Archive -and !$Uri) {
+        if ($release.archive -cne ("playablerelay-init-" + $release.version + ".zip") -or $release.version -notmatch '^[A-Za-z0-9.]+$') { throw 'Invalid release archive name.' }
+        $sibling=Join-Path (Split-Path -Parent $Manifest) $release.archive
+        if (Test-Path -LiteralPath $sibling -PathType Leaf) { $Archive=$sibling }
+        elseif ($env:PLAYABLERELAY_INIT_URI) { $Uri=$env:PLAYABLERELAY_INIT_URI }
+    }
     if ($Archive) { Copy-Item -LiteralPath $Archive -Destination $zip }
     else {
-        $usePrivateApi=(!$Uri -and $env:PLAYABLERELAY_GITHUB_TOKEN)
+        $usePrivateApi=(!$Uri -and $env:PLAYABLERELAY_GITHUB_TOKEN -and $release.uri -like 'https://github.com/yangskin/PlayableRelay/releases/download/*')
         if (-not $Uri) { $Uri = $release.uri }
+        if (!$Uri) { $code='SOURCE_REQUIRED'; throw ('Supply '+$release.archive+' next to release.json, or select the distribution HTTPS mirror with -Uri.') }
         $parsed = $null
         if (-not [System.Uri]::TryCreate($Uri, [UriKind]::Absolute, [ref]$parsed) -or $parsed.Scheme -ne 'https' -or $parsed.UserInfo) { $code = 'INVALID_ARGUMENT'; throw 'The download URI must be HTTPS without embedded credentials.' }
         $code = 'DOWNLOAD_FAILED'
@@ -41,31 +48,10 @@ try {
                 $privateAsset=$api+'/assets/'+$releaseAssets[0].id+'?download='+[guid]::NewGuid().ToString('N')
                 $parsed=[uri]$privateAsset
             }
-            for ($redirect = 0; $redirect -lt 6; $redirect++) {
-                if ($parsed.Scheme -ne 'https' -or $parsed.UserInfo) { throw 'Unsafe redirect.' }
-                $request = [Net.HttpWebRequest]::Create($parsed)
-                $request.AllowAutoRedirect = $false
-                $request.UserAgent = 'PlayableRelay-bootstrap'
-                if ($usePrivateApi -and $parsed.AbsoluteUri -ceq $privateAsset) {
-                    $request.Headers['Authorization']='Bearer '+$env:PLAYABLERELAY_GITHUB_TOKEN
-                    $request.Accept='application/octet-stream'
-                }
-                $response = $request.GetResponse()
-                try {
-                    $statusCode = [int]$response.StatusCode
-                    if ($statusCode -ge 300 -and $statusCode -lt 400) {
-                        $location = $response.Headers['Location']
-                        if (-not $location) { throw 'Redirect has no location.' }
-                        $parsed = New-Object System.Uri($parsed, $location)
-                        continue
-                    }
-                    $inputStream = $response.GetResponseStream()
-                    $outputStream = [IO.File]::Create($zip)
-                    try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose(); $inputStream.Dispose() }
-                    break
-                } finally { $response.Dispose() }
-            }
-            if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Too many redirects.' }
+            $fetch = Join-Path $PSScriptRoot 'fetch-release.ps1'
+            if (!(Test-Path -LiteralPath $fetch)) { $fetch = Join-Path $PSScriptRoot '../../../offline/fetch-release.ps1' }
+            $zip = Join-Path $env:LOCALAPPDATA ('PlayableRelay/downloads/' + $release.sha256 + '.zip')
+            & $fetch -Uri $parsed -Destination $zip -Sha256 $release.sha256 -PrivateGitHubAsset:$usePrivateApi | Out-Null
         } catch {
             if ($_.Exception.Response) { $httpStatus=[int]$_.Exception.Response.StatusCode }
             throw 'Download failed. Check access to the pinned release or provide an authorized HTTPS mirror or local archive.'

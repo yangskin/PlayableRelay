@@ -6,7 +6,7 @@
 
 在这个目录发起开发任务时，专家会通过工程自带的 Memory MCP 读取任务上下文，改动验证后写入并读回项目记忆。换会话时，在同一个工程目录里说「帮我接着上次的进度做」，专家会主动查询先前的项目决定。
 
-首次配置面向 Windows 和 UE 5.9。专家先检查现有技能。如果缺少初始化技能，可授权安装 [「虚幻游戏开发」技能 1.0.17](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.17/playablerelay-workbuddy-1.0.17.zip)，按客户端提示完成扫描和确认。只授权安装技能时，检查完成后即停止。
+首次配置面向 Windows 和 UE 5.9。专家先检查现有技能。如果缺少初始化技能，可授权安装 [「虚幻游戏开发」技能 1.0.18](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.18/playablerelay-workbuddy-1.0.18.zip)，如使用同版本的本地交付 ZIP，请核对 SHA-256 后扫描安装，并检查实际启用的版本。只授权安装技能时，检查完成后即停止。
 
 工程通过独立验证后，专家会提供工程路径。首次实现玩法前，请确认策划案版本，再单独说明可以开始开发。
 

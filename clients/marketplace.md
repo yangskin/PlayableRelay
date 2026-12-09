@@ -2,6 +2,10 @@
 
 [各客户端 1.0.17](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.17) 内置 [0.2.0.dev24 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev24)。WorkBuddy 个人导入和市场提交使用同一份 ZIP。公开下载与平台审核分开记录。
 
+## 待发布候选
+
+WorkBuddy Skill playablerelay-workbuddy-1.0.18.zip 内置 0.2.0.dev25。上传文件位于 dist/marketplace，SHA-256 为 0366a8a956b17ab1f273bc495894c8a939cd0a6d145bc3c1f98efb398e5d10f2。dist/experts 提供 1.0.10 标准包和轻量包，标准包内嵌同一份技能，轻量包在获得许可后按需使用技能。候选包以各目录的 SHA256SUMS 为准。
+
 ## 用户怎么安装
 
 在准备开发的 Windows 电脑上选一种入口即可。首次使用时，允许客户端在本机运行 PowerShell。脚手架会检查 Git、Git LFS、Gitea、uv、Python 和编译工具，按需下载和安装。系统组件可能需要 Windows 授权。若缺少 UE 5.9，按提示通过 Epic Games Launcher 安装引擎，然后在原对话继续。
@@ -36,11 +40,11 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 ## WorkBuddy 开放平台
 
-**虚幻游戏开发专家**的项目记忆修复候选包是 `dist/experts/playablerelay-workbuddy-expert-1.0.9.zip`。包内包含 [专家配置](workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.17。轻量版 `-lite.zip` 按需安装技能。1.0.9 优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
+**虚幻游戏开发专家**上一轮项目记忆修复候选包是 `dist/experts/playablerelay-workbuddy-expert-1.0.9.zip`。包内包含 [专家配置](workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.17。轻量版 `-lite.zip` 按需安装技能。1.0.9 优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
 
 从已验证的客户端包运行 `uv run --locked python tools/package_workbuddy_expert.py`，再运行 `uv run --locked --with pyyaml python tests/workbuddy_expert.py`。[提示词审阅稿与对话用例](workbuddy-expert-review.md)供原生客户端验收使用。
 
-**重新提交请上传 `playablerelay-workbuddy-1.0.17.zip` 原文件。** 在「配置技能」选择「重新上传」，确认预览名称为「虚幻游戏开发」、版本为 1.0.17，核对头像和分类后提交审核。
+重新提交时上传本页候选原文件，在「配置技能」选择「重新上传」，核对预览名称「虚幻游戏开发」、版本、头像和分类，再提交审核。
 
 1.0.9 于 2026-12-07 因缺少 `scripts/initialize.ps1` 被驳回。旧版只在内层初始化包提供该脚本，外层技能却直接引用了它。1.0.10 把可执行入口放在技能目录的 `scripts/` 下。仅检查开发工具时运行 `scripts/initialize.ps1 -Action agent-setup -PlanOnly`。创建或验证项目继续使用 `scripts/start-project.ps1`。构建时检查外层资源引用和 3,000,000 字节上限。
 

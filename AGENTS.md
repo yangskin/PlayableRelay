@@ -4,6 +4,8 @@ Before creating, importing, duplicating, renaming, moving, deleting or auditing 
 
 For the staged creator workflow, read the [development plan](docs/development-plan.md) and [dev14 acceptance record](docs/validation/dev14-onboarding.md). Use inexpensive models for conversation and deterministic scripts for installation, removal and verification.
 
+Before release maintenance, fetch origin and compare the selected worktree with origin/main. Integrate outstanding changes on the latest main, give new artifacts their own versions, and rerun local acceptance on those exact bytes. Read back the remote main SHA after an authorized push.
+
 For WorkBuddy, Claude, Codex and ChatGPT, build the [client imports](clients/README.md) from the exact released init ZIP. Run `tests/client_skills.py` against the resulting archives. Record native skill discovery, Windows execution and hosted UI acceptance separately.
 
 For changes to creator skills or UE 5.9 tooling, consult the [P111 migration and capability audit](docs/validation/p111-skill-migration.md). Keep the creator rules, Memory handshake and installed skills in English. Verify the published index, engine and project definitions, and editor evidence on a neutral fixture with `tests/ue59_project_capabilities.py`.

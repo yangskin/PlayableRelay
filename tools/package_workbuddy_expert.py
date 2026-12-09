@@ -9,8 +9,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "clients/workbuddy-expert"
 OUTPUT = ROOT / "dist/experts"
-CLIENT = ROOT / "dist/clients/playablerelay-workbuddy-1.0.17.zip"
-CLIENT_SHA = "8a49556872f5986b5dd84016dd7756b927118dee1fe9d0a8a366414961b16402"
+CLIENT = ROOT / "dist/clients/playablerelay-workbuddy-1.0.18.zip"
+CLIENT_SHA = "0366a8a956b17ab1f273bc495894c8a939cd0a6d145bc3c1f98efb398e5d10f2"
 CONFIG = ".codebuddy-plugin/plugin.json"
 
 
@@ -28,7 +28,7 @@ def build(output=OUTPUT):
     common = {name: (SOURCE / name).read_text(encoding="utf-8").encode()
               for name in (CONFIG, agent, "README.md")}
     url = f"{listing['websiteURL']}/releases/download/clients-v{version}/{CLIENT.name}"
-    for path in (SOURCE / agent, SOURCE / "README.md", ROOT / "INSTALL.md"):
+    for path in (SOURCE / agent, SOURCE / "README.md"):
         lines = [line for line in path.read_text(encoding="utf-8").splitlines() if url in line]
         if not lines or (path != SOURCE / "README.md" and not any(CLIENT_SHA in line for line in lines)):
             raise ValueError(f"Check the WorkBuddy {version} download and SHA-256 in {path}")

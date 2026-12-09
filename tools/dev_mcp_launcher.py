@@ -1,9 +1,28 @@
 """Launch an MCP server with the embedded Python's isolated path configuration."""
+import json
 import os
+from pathlib import Path
+import re
 import runpy
 import sys
 
 source, packages, module, *arguments = sys.argv[1:]
+
+local = Path(__file__).resolve().parent
+if (local.parent / 'state/mcp-runtime-pending.json').exists():
+    raise RuntimeError('Complete the pending MCP runtime transaction and reconnect.')
+active = local / 'generation.json'
+if active.is_file():
+    key = json.loads(active.read_text('utf-8'))['generation']
+    if not re.fullmatch(r'[0-9a-f]{64}', key):
+        raise ValueError('Invalid managed MCP generation.')
+    generation = local / 'generations' / key
+    lock = json.loads((local.parent / 'runtime/offline/dev-mcp.lock.json').read_text('utf-8-sig'))
+    if module == 'servers.memory_server':
+        source = str(generation / ('memory-' + lock['memory']['revision']))
+    elif module == 'ue_editor_mcp.server_unified':
+        source = str(generation / ('editor-' + lock['editor']['revision']) / 'Python')
+    packages = str(generation / 'python-packages')
 sys.argv = [module, *arguments]
 sys.path[:0] = [source, packages]
 sys.path[:0] = [os.path.join(packages, 'win32'), os.path.join(packages, 'win32', 'lib')]
@@ -103,7 +122,28 @@ if os.name == 'nt' and module == 'servers.memory_server' and any(a.startswith('\
 if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT'):
     import logging
     logging.basicConfig(level=logging.WARNING)
-    from ue_editor_mcp import server_unified
+    from pathlib import Path
+    import json
+    from ue_editor_mcp import server_unified, connection
+
+    project = Path(os.environ['UE_MCP_PROJECT'])
+    marker = project.parent / 'Plugins/UEEditorMCP/.playablerelay-revision'
+    if marker.is_file() and marker.read_text('utf-8-sig').strip().endswith(':project-port-v1'):
+        class ProjectConnection(connection.PersistentUnrealConnection):
+            def connect(self):
+                with self._lock:
+                    if not self.is_connected:
+                        try:
+                            endpoint = json.loads((project.parent / '.playablerelay/mcp/editor-endpoint.json').read_text('utf-8-sig'))
+                            port = endpoint['port']
+                            if type(port) is not int or not 1 <= port <= 65535:
+                                return False
+                            self.config.port = port
+                        except (OSError, KeyError, ValueError, TypeError):
+                            return False
+                    return super().connect()
+
+        connection._global_connection = ProjectConnection()
     # The pinned 5.9 plugin already implements these reflected-property options.
     # Advertise them to bound clients while keeping their installed plugin and project binding.
     actor_schema = server_unified.get_registry().get('editor.get_actor_properties').input_schema['properties']

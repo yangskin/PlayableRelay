@@ -146,7 +146,7 @@ def run(args):
             subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
             raise
     content = log.read_text("utf-8-sig", errors="replace")
-    if exit_code or "Game class is 'DrawbridgeGameMode'" not in content or "Bringing World /Game/Maps/RelayStart" not in content:
+    if exit_code or f"Game class is '{args.game_mode}'" not in content or f"Bringing World {args.map}." not in content:
         raise RuntimeError(f"Standalone did not load the expected game, exit={exit_code}. Inspect {log}")
     result = {"status": "passed", "revision": args.revision, "sha256": digest, "launcher": executable.name,
               "renderer": args.renderer, "exit": exit_code, "elapsedSeconds": round(time.monotonic() - start, 1)}
@@ -196,6 +196,8 @@ if __name__ == "__main__":
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--renderer", choices=("default", "null", "warp", "warp-d3d11"), default="default")
+    parser.add_argument("--game-mode", default="DrawbridgeGameMode", help="Expected GameMode class in the startup log.")
+    parser.add_argument("--map", default="/Game/Maps/RelayStart", help="Expected startup world package.")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--timeout", type=int, default=600)
     args = parser.parse_args()

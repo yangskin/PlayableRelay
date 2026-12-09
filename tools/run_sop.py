@@ -83,7 +83,7 @@ def run_lock(folder):
             msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-def revision(project, recorded=None):
+def revision(project, recorded=None, outputs=None):
     def git(*args):
         return subprocess.check_output(["git", "-C", str(project.parent), *args], text=True, encoding="utf-8").strip()
 
@@ -96,6 +96,9 @@ def revision(project, recorded=None):
         changes = set(git("diff", "--name-only", "HEAD", "--", *inputs).splitlines())
         changes.update(git("diff", "--cached", "--name-only", "HEAD", "--", *inputs).splitlines())
         changes.update(git("ls-files", "--others", "--exclude-standard", "--", *inputs).splitlines())
+        for name, expected in (outputs or {}).items():
+            if name in changes and evidence_hash(project, name) == expected:
+                changes.remove(name)
         if changes:
             raise SopError("project_changes_unsaved", "Pending game files:\n" + "\n".join(sorted(changes)[:20]),
                            "Inspect the changes, save the intended revision, then start its SOP.")
@@ -184,9 +187,16 @@ def run_step(project, folder, commit, step):
     deploy = Path(__file__).resolve().parents[1] / "scripts/deploy.ps1"
     args = [str(powershell), "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(deploy),
             action, "-Project", str(project)]
-    names = {"name": "-Name", "map": "-Map", "controls": "-ControlsFile"}
-    for option, value in options.items():
-        args.extend([names[option], value])
+    names = {"test-name": "-TestName", "name": "-Name", "map": "-Map", "controls": "-ControlsFile"}
+    if "request" in options:
+        request = (project.parent / options["request"]).resolve()
+        if not request.is_relative_to(project.parent) or not request.is_file():
+            raise SopError("request_missing", str(request), "Supply a JSON request file in the project.")
+        args = [sys.executable, "-I", str(deploy.parents[1] / "tools/ue_mcp_client.py"),
+                "--project", str(project), "--action", "project." + action.replace("-", "_"), "--args-file", str(request)]
+    else:
+        for option, value in options.items():
+            args.extend([names[option], value])
     archive = folder / (step["id"] + "-" + commit[:12] + ".zip")
     if action == "package-playtest":
         args.extend(["-Revision", commit, "-Destination", str(archive)])
@@ -200,13 +210,40 @@ def run_step(project, folder, commit, step):
         raise SopError(action.replace("-", "_") + "_failed", relative, "Read this attempt log, correct the reported cause, then repeat sop-run.")
     text = log.read_text("utf-8-sig", errors="replace")
     evidence = {"log": relative}
+    if action == "reimport-static-mesh":
+        try:
+            result = json.loads(text)
+            receipt = result["receipt"]
+            if not result["success"] or receipt["status"] != "passed":
+                raise ValueError("Missing successful reimport receipt")
+            inputs = json.loads(request.read_text("utf-8-sig"))
+            # Only the exact project packages owned by this step may be dirty on resume.
+            paths = [project.parent / "Content" / (inputs[key].removeprefix("/Game/") + ext)
+                     for key, kind in (("destination", ".uasset"), ("map", ".umap"))
+                     for ext in (kind, ".uexp", ".ubulk", ".uptnl")]
+            evidence["outputs"] = {p.relative_to(project.parent).as_posix(): evidence_hash(project, p.relative_to(project.parent))
+                                   for p in paths if p.is_file()}
+        except (KeyError, ValueError, TypeError, OSError) as exc:
+            raise SopError("asset_receipt_invalid", relative, "Check the reimport receipt before continuing.") from exc
     if action == "find-object" and "OBJECT_LOOKUP status=found " not in text:
         raise SopError("object_not_unique", relative, "Inspect the saved candidates and provide an unambiguous object name in a new SOP version.")
     if action == "test":
         marker = re.search(r"^PLAY_VERIFIED report=(.+?) screenshot=(.+)$", text, re.MULTILINE)
-        if not marker:
+        if marker:
+            paths = marker.groups()
+        else:
+            try:
+                receipt = json.loads(text.strip().splitlines()[-1])
+                if receipt["status"] != "passed" or receipt["test"] != options["test-name"]:
+                    raise ValueError("Unexpected named test result")
+                paths = (receipt["report"], receipt.get("screenshot"))
+            except (IndexError, KeyError, ValueError, TypeError):
+                paths = ()
+        if not paths:
             raise SopError("play_evidence_missing", relative, "Inspect the editor Automation report before retrying.")
-        for name, item in zip(("automation", "screenshot"), marker.groups()):
+        for name, item in zip(("automation", "screenshot"), paths):
+            if not item:
+                continue
             path = Path(item.strip()).resolve(strict=True)
             evidence[name] = path.relative_to(project.parent).as_posix()
     if action == "package-playtest":
@@ -242,10 +279,12 @@ async def execute(args):
                 source, commit = header["source"], header["revision"]
                 definition = parse_sop(source)
             completed = []
+            outputs = {}
             for step in definition["steps"]:
                 receipt = await lookup(invoke, args.task, "passed/" + step["id"])
                 if receipt:
                     verify_receipt(project, commit, receipt["evidence"])
+                    outputs.update(receipt["evidence"].get("outputs", {}))
                     completed.append({"step": step["id"], "evidence": receipt["evidence"]})
                     continue
                 if args.action == "status":
@@ -255,8 +294,11 @@ async def execute(args):
                         pending["lastFailure"] = {field: value for field, value in previous.items() if field != "key"}
                     return pending
                 try:
-                    revision(project, commit)
+                    revision(project, commit, outputs)
+                    if step["action"] == "package-playtest" and outputs:
+                        revision(project, commit)  # Delivery packages are built from committed game content.
                     evidence = run_step(project, folder, commit, step)
+                    outputs.update(evidence.get("outputs", {}))
                 except SopError as exc:
                     index, _ = await last_attempt(invoke, args.task, step["id"])
                     number = index + 1

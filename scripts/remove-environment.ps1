@@ -6,6 +6,7 @@ param(
     [string]$PlanSha256,
     [string]$ReportPath,
     [string]$OwnedPath,
+    [switch]$IncludeDownloads, [switch]$StopGitService,
     [string]$ReferenceDirectory,
     [string]$ReferenceManifestSha256
 )
@@ -144,16 +145,34 @@ function Add-RecordedCandidate([string]$Path) {
 }
 function Add-CompilerCache([string]$ProjectRoot) {
     $registration=Join-Path $ProjectRoot '.playablerelay/project.json'
-    $source=Join-Path $ProjectRoot 'Source/RelaySeed'
-    $manifest=Join-Path $ProjectRoot 'Intermediate/Build/Win64/RelaySeedEditor/RelaySeedEditor.uhtmanifest'
-    foreach ($file in @($registration,$manifest,(Join-Path $ProjectRoot 'RelaySeed.uproject'))) {
-        if (![IO.File]::Exists((Get-RemovalIOPath $file))) { return }
-        Assert-NoLinks $file
+    if (!(Test-Path -LiteralPath $registration -PathType Leaf)) { return }
+    Assert-NoLinks $registration
+    $state=Get-Content -Raw -Encoding UTF8 -LiteralPath $registration | ConvertFrom-Json
+    if ($state.id -notmatch '^[0-9a-f]{32}$' -or $state.schema -ne 1) { return }
+    $descriptors=@(Get-ChildItem -LiteralPath $ProjectRoot -Filter '*.uproject' -File | Where-Object { !$state.projectFile -or $_.Name -eq $state.projectFile })
+    if ($descriptors.Count -ne 1) { return }
+    Assert-NoLinks $descriptors[0].FullName
+    $moduleNames=@()
+    $targets=@()
+    $buildDir=Join-Path $ProjectRoot 'Intermediate/Build/Win64'
+    foreach ($targetDir in @(Get-ChildItem -LiteralPath $buildDir -Directory -ErrorAction SilentlyContinue)) {
+        if ($targetDir.Name -notmatch '^[A-Za-z_][A-Za-z0-9_]*Editor$') { continue }
+        $manifest=Join-Path $targetDir.FullName ($targetDir.Name + '.uhtmanifest')
+        if (!(Test-Path -LiteralPath $manifest -PathType Leaf)) { continue }
+        Assert-NoLinks $manifest
+        $build=Get-Content -Raw -LiteralPath $manifest -Encoding UTF8 | ConvertFrom-Json
+        if ($build.TargetName -ne $targetDir.Name) { continue }
+        foreach ($module in $build.Modules) {
+            if ($module.Name -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { continue }
+            $source=Join-Path $ProjectRoot ('Source/' + $module.Name)
+            if ($module.BaseDirectory -ine $source -or !(Test-Path -LiteralPath $source -PathType Container)) { continue }
+            $targets+=$targetDir.Name
+            $moduleNames+=$module.Name
+        }
     }
-    $state=[IO.File]::ReadAllText((Get-RemovalIOPath $registration)) | ConvertFrom-Json
-    $build=[IO.File]::ReadAllText((Get-RemovalIOPath $manifest)) | ConvertFrom-Json
-    if ($state.id -notmatch '^[0-9a-f]{32}$' -or $state.schema -ne 1 -or $build.TargetName -ne 'RelaySeedEditor' -or
-        !@($build.Modules | Where-Object { $_.Name -eq 'RelaySeed' -and $_.BaseDirectory -ieq $source }).Count) { return }
+    if (!$targets.Count) { return }
+    $targetPattern='^(?:x64/)?(?:' + (($targets + 'UnrealEditor') -join '|') + ')/(?:Development|DebugGame|Debug|Shipping)/.+\.(?:pch|obj|pdb|lib|exp|ilk)$'
+    $symbols=@($moduleNames + 'UEEditorMCP' | ForEach-Object { "UnrealEditor-$_.pdb" })
     $git=Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (!$git) {
         $script:retained.Add([ordered]@{path=(Join-Path $ProjectRoot 'Intermediate/Build');reason='git_required_to_identify_ignored_build_outputs'})
@@ -171,8 +190,8 @@ function Add-CompilerCache([string]$ProjectRoot) {
             if (!$name.StartsWith($relative+'/')) { continue }
             $leaf=$name.Substring($relative.Length+1)
             if ($relative -like '*Intermediate/*') {
-                if ($leaf -notmatch '(?i)^(?:x64/)?(?:RelaySeedEditor|UnrealEditor)/(?:Development|DebugGame|Debug|Shipping)/.+\.(?:pch|obj|pdb|lib|exp|ilk)$') { continue }
-            } elseif ($leaf -notin 'UnrealEditor-RelaySeed.pdb','UnrealEditor-UEEditorMCP.pdb') { continue }
+                if ($leaf -notmatch $targetPattern) { continue }
+            } elseif ($leaf -notin $symbols) { continue }
             $approved[$leaf]=$true
         }
         if (!$approved.Count) { continue }
@@ -236,11 +255,32 @@ function Get-Plan {
         Add-Candidate (Join-Path $base ("runtimes\uv-" + $uv.version)) 'shared_uv' @{ 'uv.exe'=[string]$uv.executable_sha256 }
         $media = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'offline\media-tools.lock.json') | ConvertFrom-Json
         Add-Candidate (Join-Path $base ("media\" + $media.sha256)) 'shared_media' @{ 'ffmpeg.exe'=[string]$media.executables.'ffmpeg.exe'; 'ffprobe.exe'=[string]$media.executables.'ffprobe.exe' }
-        $script:retained.Add([ordered]@{path=$base;reason='other_tools_downloads_python_gitea_and_data_retained'})
+        if ($IncludeDownloads) {
+            $mcpLock=Get-Content -Raw -LiteralPath (Join-Path $root 'offline/dev-mcp.lock.json') | ConvertFrom-Json
+            $toolLock=(Get-Content -Raw -LiteralPath (Join-Path $root 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive
+            $serviceLock=Get-Content -Raw -LiteralPath (Join-Path $root 'offline/gitea.lock.json') | ConvertFrom-Json
+            $gitLock=Get-Content -Raw -LiteralPath (Join-Path $root 'offline/toolchain-git.lock.json') | ConvertFrom-Json
+            $expected=@{}
+            foreach ($entry in @($uv,$media,$mcpLock.editor,$mcpLock.memory,$toolLock,$serviceLock,$gitLock.git,$gitLock.lfs)) {
+                $name=if ($entry.filename) { $entry.filename } else { $entry.file }
+                if ($name) { $expected[$name]=$entry.sha256 }
+            }
+            Add-Candidate (Join-Path $base 'downloads') 'verified_downloads' $expected $true
+            $mediaDownloads=@{}
+            $mediaDownloads[$media.file]=$media.sha256
+            Add-Candidate (Join-Path $base 'media/downloads') 'verified_downloads' $mediaDownloads $true
+        }
+        if ($StopGitService) {
+            . (Join-Path $PSScriptRoot 'gitea.ps1')
+            $service=Get-RelayGiteaState
+            if ($service.ProcessActive -and !$service.Running) { throw 'Managed Gitea is transitioning. Retry when it is ready.' }
+            $servicePid=[int]$service.Pid
+        }
+        $script:retained.Add([ordered]@{path=(Join-Path $base 'gitea');reason='private_repositories_and_service_data_retained'})
     }
     foreach ($cache in @(Get-RecordPaths)) { Add-RecordedCandidate $cache }
     $script:retained.Add([ordered]@{path='system';reason='shared_git_compilers_visual_studio_and_unreal_retained'})
-    return [ordered]@{scope=$Scope;projectDirectory=$project;sharedImpact=($Scope -eq 'UserTools');candidates=@($script:candidates.ToArray());retained=@($script:retained.ToArray())}
+    return [ordered]@{scope=$Scope;projectDirectory=$project;stopGitService=[bool]$StopGitService;servicePid=[int]$servicePid;includeDownloads=[bool]$IncludeDownloads;sharedImpact=($Scope -eq 'UserTools');candidates=@($script:candidates.ToArray());retained=@($script:retained.ToArray())}
 }
 function Assert-ReportSafe([string]$Report) {
     Assert-NoLinks $Report
@@ -281,15 +321,20 @@ try {
         Write-Output ([ordered]@{status='recorded';path=$path;files=$files.Count} | ConvertTo-Json)
         exit 0
     }
+    if (($IncludeDownloads -or $StopGitService) -and $Scope -ne 'UserTools') { throw 'Shared tool options require UserTools scope.' }
     $plan = Get-Plan
     if ($ReportPath) { Assert-ReportSafe ([IO.Path]::GetFullPath($ReportPath)) }
     $digest = Get-HashText ($plan | ConvertTo-Json -Depth 20 -Compress)
     $plannedBytes=[long]0; foreach ($candidate in $plan.candidates) { $plannedBytes += $candidate.bytes }
     $targets=@(foreach ($item in $plan.candidates) { [ordered]@{path=$item.path;kind=$item.kind;bytes=$item.bytes;fileCount=$item.files.Count} })
-    $result = [ordered]@{schema=1;status='planned';planSha256=$digest;scope=$plan.scope;projectDirectory=$plan.projectDirectory;sharedImpact=$plan.sharedImpact;plannedBytes=$plannedBytes;candidates=$targets;retained=$plan.retained;deletedBytes=[long]0;deletedFiles=0;errors=@()}
+    $result = [ordered]@{schema=1;status='planned';planSha256=$digest;scope=$plan.scope;projectDirectory=$plan.projectDirectory;sharedImpact=$plan.sharedImpact;stopGitService=$plan.stopGitService;servicePid=$plan.servicePid;includeDownloads=$plan.includeDownloads;plannedBytes=$plannedBytes;candidates=$targets;retained=$plan.retained;deletedBytes=[long]0;deletedFiles=0;errors=@()}
     if ($Action -eq 'remove-environment') {
         if (!$PlanSha256 -or $PlanSha256 -notmatch '^[a-fA-F0-9]{64}$' -or $PlanSha256 -ine $digest) { throw 'stale_plan: plan digest missing or changed; request a new plan.' }
         $result.status = 'completed'
+        if ($plan.servicePid) {
+            . (Join-Path $PSScriptRoot 'gitea.ps1')
+            Invoke-RelayGitea -Action stop -ExpectedPid $plan.servicePid | Out-Null
+        }
         if ($Scope -eq 'Project' -and $plan.candidates.Count) {
             $registration=Join-Path $plan.projectDirectory '.playablerelay/project.json'
             $receipt=Join-Path $plan.projectDirectory 'Saved/PlayableRelay/environment-ready.json'

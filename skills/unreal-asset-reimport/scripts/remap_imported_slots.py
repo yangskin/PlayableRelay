@@ -14,8 +14,8 @@ def restore_static_mesh_materials_by_imported_slot(mesh, component, mapping):
         raise ValueError('Component does not reference the selected mesh; restore and choose the intended component.')
     for name in names:
         value = mapping[name]
-        if len(value) != 2 or value[0] is None:
-            raise ValueError('Each slot requires (mesh material, component override or None); no changes were made.')
+        if len(value) != 2:
+            raise ValueError('Each slot requires (mesh material or None, component override or None); no changes were made.')
     for index, name in enumerate(names):
         material, override = mapping[name]
         mesh.set_material(index, material)

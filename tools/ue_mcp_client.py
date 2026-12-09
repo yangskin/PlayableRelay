@@ -32,6 +32,10 @@ def connect(project):
 
 async def invoke(project, tool, arguments):
     async with connect(project) as session:
+        if tool == 'ue_actions_run':
+            schema = await call(session, 'ue_actions_schema', {'action_id': arguments['action_id']})
+            if not schema.get('success'):
+                return schema
         return await call(session, tool, arguments)
 
 

@@ -14,7 +14,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from project_mcp_session import bound_entry, extended_path
+from project_mcp_session import bound_entry, extended_path, package_directory
 
 ALLOWED_TOOLS = {'memory_task_sync', 'memory_read', 'memory_write'}
 
@@ -79,7 +79,7 @@ async def connect(project, *, require_record_read=False):
     if project.suffix.lower() != '.uproject':
         raise ValueError('project must be an existing .uproject')
     project_root = project.parent
-    packages = extended_path(project_root / '.playablerelay' / 'mcp' / 'python-packages')
+    packages = package_directory(project_root)
     if not packages.is_dir():
         raise ValueError('Memory MCP dependencies are missing; configure this project first')
     for entry in reversed([str(packages), str(packages / 'win32'), str(packages / 'win32' / 'lib')]):

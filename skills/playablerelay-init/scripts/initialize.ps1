@@ -6,7 +6,7 @@ param([switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$ReportPath, [string]$EngineRoot, [string]$SddReceipt,
     [switch]$ValidationFixture, [string]$BriefSha256, [string]$CreatorStatement, [string]$ArgsFile,
     [ValidateSet('Project','UserTools')][string]$Scope, [string]$PlanSha256,
-    [string]$ReferenceDirectory,[string]$ReferenceManifestSha256,[switch]$AcceptSharedImpact)
+    [string]$ReferenceDirectory,[string]$ReferenceManifestSha256,[switch]$AcceptSharedImpact,[switch]$IncludeDownloads,[switch]$StopGitService)
 $ErrorActionPreference = 'Stop'
 $skill = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path $skill 'assets/runtime'
@@ -29,6 +29,8 @@ foreach ($key in 'ProjectDirectory','SddSpace','ReportPath','EngineRoot','SddRec
 if ($PlanOnly -and $Action -eq 'agent-setup') { $arguments += '-PlanOnly' }
 if ($Offline) { $arguments += '-Offline' }
 if ($ValidationFixture) { $arguments += '-ValidationFixture' }
+if ($IncludeDownloads) { $arguments += '-IncludeDownloads' }
+if ($StopGitService) { $arguments += '-StopGitService' }
 if ($AcceptSharedImpact) { $arguments += '-AcceptSharedImpact' }
 if ($InstallerDirectory) { $arguments += @('-InstallerDirectory',$InstallerDirectory) }
 & $windowsPS @arguments

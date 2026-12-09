@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import stat
@@ -50,28 +51,45 @@ def collect(source, mount, packages):
                 packages[dest] = item
 
 
-def sources(engine):
+def sources(engine, template=None):
     version = json.loads((engine / 'Engine/Build/Build.version').read_text('utf-8-sig'))
     if (version['MajorVersion'], version['MinorVersion']) != (5, 9):
         raise ValueError('Expected the UE 5.9 templates.')
     templates = engine / 'Templates'
     packages = {}
-    collect(templates / 'TP_ThirdPersonBP/Content', Path(), packages)
-    for level, name in PACKS:
+    if template is not None and not re.fullmatch(r'TP_[A-Za-z0-9_]+BP', template):
+        raise ValueError('Expected the directory name of an installed Blueprint template.')
+    selected = checked(templates / (template or 'TP_ThirdPersonBP'))
+    collect(selected / 'Content', Path(), packages)
+    packs = PACKS
+    if template:
+        definitions = (selected / 'Config/TemplateDefs.ini').read_text('utf-8-sig')
+        packs = []
+        for line in definitions.splitlines():
+            if line.strip().startswith('SharedContentPacks='):
+                match = re.fullmatch(r'SharedContentPacks=\(MountName="(\w+)",DetailLevels=\("([A-Za-z]+)"\)\)', line.strip())
+                if not match:
+                    raise ValueError('Unrecognized shared content pack declaration: ' + line)
+                packs.append((match[2], match[1]))
+    for level, name in packs:
         pack = templates / 'TemplateResources' / level / name
         manifest = json.loads((pack / 'FeaturePack/manifest.json').read_text('utf-8-sig'))
         extra = manifest['AdditionalFiles']
         if manifest['Ident'] != name + level or extra['DestinationFilesFolder'] != name:
             raise ValueError('Unexpected installed feature pack: ' + name)
-        subdirs = ['Content']
-        if name == 'Variant_Platforming':
-            subdirs.extend(['__ExternalActors__', '__ExternalObjects__'])
+        subdirs = [Path(pattern).parent.name for pattern in extra['AdditionalFilesList']]
+        if 'Content' not in subdirs or set(subdirs) - {'Content', '__ExternalActors__', '__ExternalObjects__'}:
+            raise ValueError('Unexpected shared content directory: ' + name)
         expected = sorted(f'Templates/TemplateResources/{level}/{name}/{d}/*.*' for d in subdirs)
         if sorted(extra['AdditionalFilesList']) != expected:
             raise ValueError('Unexpected feature pack layout: ' + name)
         for directory in subdirs:
             mount = Path(name) if directory == 'Content' else Path(directory, name)
             collect(pack / directory, mount, packages)
+    if template:
+        if not packages:
+            raise ValueError('Installed template contains no asset packages.')
+        return packages, version['Changelist']
     for key in (MAP + '.umap', PAWN + '.uasset', MODE + '.uasset',
                 'Characters/Mannequins/Meshes/SKM_Manny_Simple.uasset',
                 'Input/Actions/IA_Jump.uasset', 'Input/IMC_Default.uasset',
@@ -102,10 +120,10 @@ def destination(content, relative):
     return path
 
 
-def install(project, engine):
+def install(project, engine, template=None):
     if project.suffix.lower() != '.uproject' or not project.is_file():
         raise ValueError('Expected the bound .uproject descriptor.')
-    packages, changelist = sources(engine)
+    packages, changelist = sources(engine, template)
     content = project.parent / 'Content'
     pending = []
     for relative, source in packages.items():
@@ -129,20 +147,24 @@ def install(project, engine):
                 os.link(temporary, target)
         finally:
             temporary.unlink(missing_ok=True)
-    return {'status': 'installed' if pending else 'reused', 'template': 'TP_ThirdPersonBP',
-            'variant': 'Platforming', 'changelist': changelist, 'added': len(pending),
-            'reused': len(packages) - len(pending), 'map': '/Game/' + MAP,
-            'pawn': '/Game/' + PAWN + '.BP_PlatformingCharacter_C',
-            'gameMode': '/Game/' + MODE + '.BP_PlatformingGameMode_C'}
+    receipt = {'status': 'installed' if pending else 'reused', 'template': template or 'TP_ThirdPersonBP',
+               'changelist': changelist, 'added': len(pending), 'reused': len(packages) - len(pending)}
+    if template:
+        receipt['maps'] = sorted('/Game/' + key.with_suffix('').as_posix() for key in packages if key.suffix == '.umap')
+    else:
+        receipt.update(variant='Platforming', map='/Game/' + MAP, pawn='/Game/' + PAWN + '.BP_PlatformingCharacter_C',
+                       gameMode='/Game/' + MODE + '.BP_PlatformingGameMode_C')
+    return receipt
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--engine', type=Path, required=True)
+    parser.add_argument('--template')
     args = parser.parse_args()
     try:
-        result = install(args.project.resolve(), args.engine.resolve())
+        result = install(args.project.resolve(), args.engine.resolve(), args.template)
     except TemplateError as exc:
         result = dict(status='failed', error=exc.code, message=str(exc), recovery=exc.recovery)
     except (FileNotFoundError, ValueError, KeyError) as exc:

@@ -20,6 +20,10 @@ class ActionDef:
 class Server:
     def __init__(self):
         self.actions = {}
+    def get_registry(self):
+        return self
+    def register(self, definition):
+        self.actions[definition.id] = definition
     def register_host_action(self, definition, handler):
         self.actions[definition.id] = definition
         setattr(definition, 'handler', handler)

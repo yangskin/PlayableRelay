@@ -19,7 +19,7 @@ def fail(code, message, recovery):
 
 
 def asset_path(value, field):
-    if not isinstance(value, str) or not re.fullmatch(r'/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+', value):
+    if not isinstance(value, str) or not re.fullmatch(r'/Game/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+', value):
         fail('invalid_asset_path', field + ' must be a /Game package path.', 'Use a valid project asset path.')
     return value
 

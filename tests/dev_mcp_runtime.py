@@ -6,8 +6,32 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 helper = Path(__file__).resolve().parents[1] / 'tools/dev_mcp_sources.py'
+sys.path.insert(0, str(helper.parent))
+import dev_mcp_sources
+
+
+def check_windows_publish_retry():
+    sharing_error = PermissionError("simulated Windows file lock")
+    sharing_error.winerror = 5
+    with patch.object(dev_mcp_sources.os, 'rename', side_effect=[sharing_error, sharing_error, None]) as move:
+        with patch.object(dev_mcp_sources.time, 'sleep') as pause:
+            dev_mcp_sources.rename_retry('stage', 'installed')
+            assert move.call_count == 3
+            assert [call.args[0] for call in pause.call_args_list] == [0.1, 0.2]
+    with patch.object(dev_mcp_sources.os, 'rename', side_effect=sharing_error):
+        with patch.object(dev_mcp_sources.time, 'sleep') as pause:
+            try:
+                dev_mcp_sources.rename_retry('stage', 'installed')
+            except PermissionError as exc:
+                assert exc is sharing_error and pause.call_count == 5
+            else:
+                raise AssertionError("Permanent Windows file lock did not fail")
+
+
+check_windows_publish_retry()
 
 
 def run(*arguments, success=True):

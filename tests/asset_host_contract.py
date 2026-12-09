@@ -22,6 +22,7 @@ with TemporaryDirectory() as tmp:
     request = dict(source_fbx=str(source), destination='/Game/Art/Deck', map='/Game/Maps/Level',
                    actors=['/Game/Maps/Level.Level:PersistentLevel.Deck'])
     validate('reimport-static-mesh', request)
+    validate('reimport-static-mesh', dict(request, actors=[], destination='/Game/Art-Set/Deck-A'))
     assert schema('import-animation')['additionalProperties'] is False
     sample = {'asset':'/Game/Art/Idle', 'bone':'Hinge', 'time':0.5}
     validate('snapshot-asset-state', {'assets':[sample['asset']], 'animation_samples':[sample]})

@@ -26,3 +26,6 @@ SOP 中的 UE 步骤通过工程 UEEditor MCP stdio 通道执行命名工作流�
 SOP 定义保存为原生 `procedure` 记录，其中包含完整 Lisp 文本和工程提交。每一步的证据为 `validation_result`，失败为 `incident`，完成后有 `handoff` 记录和检查点。它们共用同一 `task_id`。记录检索也兼容先前版本留下的决定记录。
 
 任务板、任务创建、分派和同步需要单独部署的 Memory Hub。设备须先在服务端注册，工程须启用 `project_shared` 同步。默认工程执行 `memory_task_sync` 的 `sync` 操作会收到 `task_hub_required`，Agent 可以继续本地 SOP。`outbox` 和 `outbox_dismiss` 只操作本机待发队列。对于此前已确认支持任务命令的同一 Hub，`report` 和 `submit` 遇到可重试的连接故障时可能进入队列。收到 `status=queued`、`authoritative=false` 时向调用者报告「等待远端确认」。[任务记忆与错误处理](task-memory.md)
+
+
+具名测试可写为 `(test :test-name "HarborGame.Acceptance.Play")`。运行器保存引擎报告并校验实际测试名，若该测试产生截图也会记录其摘要。`capture-gameplay`、`snapshot-asset-state`、`reimport-static-mesh`、`record-actor-properties` 和 `compare-actor-properties` 接受 `:request "Design/请求.json"`。JSON 对象使用相应项目 MCP 动作的字段。重导后可以继续比较或截图。打包前请先保存新的工程提交并开启对应版本的交付 SOP。

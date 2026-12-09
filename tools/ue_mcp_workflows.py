@@ -59,6 +59,7 @@ def powershell_runtime(project):
 
 
 WORKFLOWS = {
+    'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
     'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
@@ -249,13 +250,13 @@ def run_workflow(project, action, params):
         rel = script.relative_to(root).as_posix()
         if manifest.get('files', {}).get(rel) != sha256(extended_path(script).read_bytes()).hexdigest():
             raise ValueError('Workflow script differs from the installed release manifest.')
-        if action == 'install-platforming-template-assets':
+        if action in ('install-platforming-template-assets', 'install-template-assets'):
             for name in ('tools/ue_platforming_template.py', 'scripts/engine.ps1'):
                 if sha256(extended_path(root / name).read_bytes()).hexdigest() != manifest['files'].get(name):
                     raise ValueError('Template workflow differs from the installed manifest: ' + name)
         if asset:
             skill_dir = 'skills/unreal-asset-reimport/scripts/'
-            files = ['scripts/engine.ps1', 'tools/ue_asset_process.py', 'tools/ue_asset_contract.py']
+            files = ['tools/ue_live_asset.py', 'scripts/engine.ps1', 'tools/ue_asset_process.py', 'tools/ue_asset_contract.py']
             backend = ue_asset_contract.OPERATIONS[action][3]
             if backend:
                 files.append(skill_dir + backend)
@@ -279,7 +280,7 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
-        wants_receipt = (asset or action in ('open-editor', 'generate-cpp-database', 'prepare-cpp-index', 'install-platforming-template-assets')
+        wants_receipt = (asset or action in ('open-editor', 'generate-cpp-database', 'prepare-cpp-index', 'install-platforming-template-assets','install-template-assets')
                          or (action == 'test' and 'TestName' in params))
         if wants_receipt and proc.stdout.strip():
             try:
@@ -305,6 +306,17 @@ def register(server, project):
     project = Path(project).resolve(strict=True)
     if project.suffix.lower() != '.uproject':
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
+    def open_editor(params):
+        result = run_workflow(project, 'open-editor', params)
+        if result.get('success'):
+            receipt = result.get('receipt') or {}
+            identity = server._execute_action('editor.get_project_identity', {})
+            if (not identity.get('success') or identity.get('pid') != receipt.get('pid')
+                    or Path(identity.get('project_file') or '').resolve() != project):
+                return {'success': False, 'exitCode': 1, 'error': 'editor_identity_mismatch',
+                        'message': 'The listener did not identify the bound project and process.'}
+        return result
+
     task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
     cpp_fields = {k: {'type': 'string'} for k in ('SourceFile', 'EngineRoot', 'Target')}
     cpp_fields.update(Line={'type': 'integer', 'minimum': 1}, Symbol={'type': 'string', 'pattern': '^[A-Za-z_][A-Za-z0-9_]*$'})
@@ -313,6 +325,11 @@ def register(server, project):
                            input_schema={'type':'object','properties':cpp_fields,'required':['SourceFile','Line','Symbol'],
                                          'additionalProperties':False}, risk='low')
     server.register_host_action(definition, partial(locate_cpp_definition, project))
+
+    server.get_registry().register(ActionDef(id='editor.run_asset_operation', command='relay_asset_run',
+        tags=('editor','asset'), description='Execute the prepared project asset operation on the editor thread.',
+        input_schema={'type':'object','properties':{'run_id':{'type':'string','pattern':'^[a-f0-9]{32}$'}},
+                      'required':['run_id'],'additionalProperties':False}, risk='moderate'))
     for mode, fields, description in (
         ('record', {'task': task, 'map': {'type':'string', 'pattern':'^/Game/'},
                     'actor': {'type':'string', 'minLength':1, 'description':'Exact instance name in the open map.'},
@@ -336,6 +353,8 @@ def register(server, project):
         schema = {'type':'object', 'properties':{f:{'type':'string'} for f in fields}, 'additionalProperties':False}
         if action == 'open-editor':
             schema['properties']['Mode']['enum'] = ['window','offscreen']
+        if action == 'install-template-assets':
+            schema['required'] = ['Template']
         if action == 'find-object':
             schema['required'] = ['Name']
         if action == 'generate-cpp-database':
@@ -347,7 +366,7 @@ def register(server, project):
             schema['required'] = ['Revision','Destination']
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),
                                description=summary, input_schema=schema, risk='moderate')
-        server.register_host_action(definition, partial(run_workflow, project, action))
+        server.register_host_action(definition, open_editor if action == 'open-editor' else partial(run_workflow, project, action))
     for action in ('capture-gameplay', 'capture-editor-viewport'):
         name = action.replace('-', '_')
         fields = CAPTURE_PROPERTIES if action == 'capture-gameplay' else {k: CAPTURE_PROPERTIES[k] for k in ('map', 'reportDir')}

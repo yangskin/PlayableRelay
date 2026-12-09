@@ -1,7 +1,7 @@
 # Supply the SHA-256 from the publisher alongside the ZIP.
 [CmdletBinding()]
 param([Parameter(Mandatory)] [Uri]$Uri, [Parameter(Mandatory)] [string]$Destination,
-    [Parameter(Mandatory)] [ValidatePattern('^[a-fA-F0-9]{64}$')] [string]$Sha256)
+    [Parameter(Mandatory)] [ValidatePattern('^[a-fA-F0-9]{64}$')] [string]$Sha256, [switch]$PrivateGitHubAsset)
 $ErrorActionPreference = 'Stop'
 function Get-ReleaseHash($Path) {
     $stream = [IO.File]::OpenRead($Path)
@@ -32,9 +32,27 @@ try {
         }
         $offset = (Get-Item -LiteralPath $partial).Length
     }
-    $request = [Net.HttpWebRequest]::Create($Uri)
-    if ($offset) { $request.AddRange([long]$offset) }
-    try { $response = $request.GetResponse() }
+    $current = $Uri
+    try {
+        for ($redirect=0; $redirect -le 6; $redirect++) {
+            if ($current.UserInfo -or ($current.Scheme -ne 'https' -and !($Uri.IsLoopback -and $current.IsLoopback -and $current.Scheme -eq 'http'))) { throw 'Unsafe download redirect.' }
+            $request = [Net.HttpWebRequest]::Create($current)
+            $request.AllowAutoRedirect = $false
+            if ($offset) { $request.AddRange([long]$offset) }
+            if ($PrivateGitHubAsset -and $redirect -eq 0) {
+                if ($current.Host -ne 'api.github.com' -or $current.AbsolutePath -notmatch '^/repos/yangskin/PlayableRelay/releases/assets/[0-9]+$' -or !$current.IsDefaultPort) { throw 'Invalid private asset endpoint.' }
+                $request.Headers['Authorization']='Bearer '+$env:PLAYABLERELAY_GITHUB_TOKEN
+                $request.UserAgent='PlayableRelay-bootstrap'
+                $request.Accept='application/octet-stream'
+            }
+            $response = $request.GetResponse()
+            if ([int]$response.StatusCode -lt 300) { break }
+            try {
+                if ($redirect -eq 6 -or !$response.Headers['Location']) { throw 'Invalid download redirect.' }
+                $current = [Uri]::new($current, $response.Headers['Location'])
+            } finally { $response.Dispose() }
+        }
+    }
     catch [Net.WebException] {
         $errorResponse = $_.Exception.Response
         if ($errorResponse -and [int]$errorResponse.StatusCode -eq 416 -and $offset) {

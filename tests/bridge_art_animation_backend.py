@@ -43,6 +43,10 @@ class ContractTests(unittest.TestCase):
                 backend.asset_path(value, 'destination')
             self.assertEqual(error.exception.code, 'invalid_asset_path')
 
+    def test_hyphenated_asset_path(self):
+        package = '/Game/Relay-QA/SK_Deck-Test'
+        self.assertEqual(backend.asset_path(package, 'destination'), package)
+
     def test_package_snapshot_streams_hashes_and_detects_changes(self):
         with tempfile.TemporaryDirectory() as root:
             original = Path(root) / 'old.uasset'

@@ -53,16 +53,14 @@ class WorkerContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             worker.resolve_slot_order(old, ['Deck_Brass', 'Deck_Brass'], mapping)
 
-    def test_external_actor_and_object_packages_are_refused(self):
+    def test_external_actor_and_object_packages_select_stable_slots(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            worker.reject_external_packages(root, '/Game/Maps/RelayStart')
+            self.assertFalse(worker.has_external_packages(root, '/Game/Maps/RelayStart'))
             for kind in ('__ExternalActors__', '__ExternalObjects__'):
                 target = root / kind / 'Maps/RelayStart'
                 target.mkdir(parents=True)
-                with self.assertRaises(worker.ReimportError) as error:
-                    worker.reject_external_packages(root, '/Game/Maps/RelayStart')
-                self.assertEqual(error.exception.code, 'external_actor_packages_unsupported')
+                self.assertTrue(worker.has_external_packages(root, '/Game/Maps/RelayStart'))
                 target.rmdir()
 
 

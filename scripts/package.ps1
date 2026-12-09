@@ -314,3 +314,17 @@ function Undo-RelayUpdate {
         return "ROLLED_BACK files=$($entries.Count)"
     } finally { $lock.Dispose() }
 }
+
+
+function Copy-RelaySeedFile([string]$From, [string]$Target, [string]$Name, [string]$Module) {
+    Set-RelayAtomicFile $target {
+        param($temp)
+        if ($module -ne 'RelaySeed' -and [IO.Path]::GetExtension($name) -in '.ini','.cs','.cpp','.h','.uproject') {
+            $content=[IO.File]::ReadAllText($from).Replace('RelaySeed',$module)
+            if ($name -eq 'Config/DefaultEngine.ini') {
+                $content += "`n[CoreRedirects]`n+PackageRedirects=(OldName=`"/Script/RelaySeed`",NewName=`"/Script/$module`")`n"
+            }
+            [IO.File]::WriteAllText($temp,$content)
+        } else { [IO.File]::Copy($from,$temp) }
+    }
+}

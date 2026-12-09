@@ -2,16 +2,17 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+import re
+import subprocess
 import stat
 import sys
 import tempfile
 import tomllib
-import uuid
 
 def extended(path):
     value = os.path.abspath(path)
@@ -130,8 +131,11 @@ def same_bound_file(configured, expected):
 
 
 def check_binding(root, project, lock):
-    config = tomllib.loads(read(root, ['.codex', 'config.toml']).decode('utf-8-sig'))
-    servers = config.get('mcp_servers', {})
+    binding = maybe(root, ['.playablerelay', 'mcp', 'stdio.json'])
+    if binding is None:
+        servers = tomllib.loads(read(root, ['.codex', 'config.toml']).decode('utf-8-sig'))['mcp_servers']
+    else:
+        servers = json.loads(binding.decode('utf-8-sig'))['mcpServers']
     editor = servers.get('ue-editor-mcp', {})
     memory = servers.get('project-memory-mcp', {})
     if not same_bound_file(editor.get('env', {}).get('UE_MCP_PROJECT'), project):
@@ -143,25 +147,109 @@ def check_binding(root, project, lock):
             raise ValueError('project MCP client configuration is not managed; preserve it and reconcile manually')
     rev = lock['editor']['revision']
     marker = read(root, ['Plugins', 'UEEditorMCP', '.playablerelay-revision']).decode('utf-8-sig').strip()
-    if marker != rev + ':ue59-support':
+    if marker not in (rev + ':ue59-support', rev + ':project-port-v1'):
         raise ValueError('editor plugin is not the compatible managed version; preserve it and reconcile manually')
     for kind in ('editor', 'memory'):
         name = kind + '-' + lock[kind]['revision']
-        marker = read(root, ['.playablerelay', 'mcp', name, '.relay-complete']).decode('utf-8-sig').strip()
+        active = maybe(root, ['.playablerelay', 'mcp', 'generation.json'])
+        prefix = ['.playablerelay','mcp']
+        if active:
+            key = json.loads(active)['generation']
+            if not re.fullmatch(r'[0-9a-f]{64}', key):
+                raise ValueError('Invalid active MCP generation')
+            prefix += ['generations', key]
+        marker = read(root, [*prefix, name, '.relay-complete']).decode('utf-8-sig').strip()
         if marker != lock[kind]['revision']:
             raise ValueError('managed MCP source marker does not match the installed lock')
 
 
-def plan(root, project, package):
+def prepare_migration(root, package, old_lock, new_lock, cache, publish):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import dev_mcp_sources as sources
+
+    def archive(entry):
+        name, = valid_name(entry['filename'])
+        path = cache / name
+        if not path.is_file() or digest(path.read_bytes()) != entry['sha256']:
+            raise ValueError('Supply the verified source ZIP in -InstallerDirectory: ' + str(path))
+        return path
+
+    key = digest(new_lock)
+    old, new = (json.loads(lock.decode('utf-8-sig')) for lock in (old_lock, new_lock))
+    base = Path(checked(root, ['.playablerelay','mcp']))
+    final = Path(checked(base, ['generations', key]))
+    changes = []
+    with tempfile.TemporaryDirectory(prefix='.upgrade-', dir=base) as scratch:
+        temp = Path(scratch)
+        stage = temp / 'generation'
+        for kind in ('memory','editor'):
+            entry = new[kind]
+            if not re.fullmatch(r'[a-f0-9]{40}', entry['revision']):
+                raise ValueError('Expected a pinned source revision.')
+            folder = stage / (kind + '-' + entry['revision'])
+            folder.mkdir(parents=True)
+            sources.extract(archive(entry), folder, kind)
+            (folder / '.relay-complete').write_text(entry['revision'], 'ascii')
+        plugin = Path(checked(root, ['Plugins','UEEditorMCP']))
+        before_marker = read(plugin, ['.playablerelay-revision']).decode().strip()
+        expected, candidate = temp / 'previous', temp / 'candidate'
+        expected.mkdir()
+        candidate.mkdir()
+        sources.extract(archive(old['editor']), temp / 'old-editor', 'editor')
+        sources.plugin(temp / 'old-editor', expected, before_marker)
+        sources.plugin(folder, candidate, new['editor']['revision'] + ':project-port-v1')
+        before = sources.managed_files(expected)
+        if sources.managed_files(plugin) != before:
+            raise ValueError('Managed plugin was customized. Reconcile the reported project before migrating.')
+        after = sources.managed_files(candidate)
+        for relative in sorted(before.keys() | after.keys()):
+            if before.get(relative) != after.get(relative):
+                parts = list(Path(relative).parts)
+                changes.append((['Plugins','UEEditorMCP', *parts], maybe(plugin, parts), maybe(candidate, parts)))
+        if old_lock == new_lock:
+            return changes
+        packages = stage / 'python-packages'
+        if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', new['mcp_version']):
+            raise ValueError('Expected a pinned MCP SDK version.')
+        if publish:
+            inventory = '.relay-inventory.json'
+            if final.exists():
+                expected = json.loads(read(final, [inventory]))
+                existing = sources.managed_files(final)
+                existing.pop(inventory)
+                # Python generates these on import. The launcher uses the pinned sources.
+                existing = {k:v for k,v in existing.items() if '__pycache__' not in Path(k).parts}
+                if existing != expected:
+                    raise ValueError('Previously staged MCP generation differs from its inventory.')
+            else:
+                uv_lock = json.loads(read(package, ['offline','uv.lock.json']))
+                uv = Path(os.environ['LOCALAPPDATA'], 'PlayableRelay/runtimes', 'uv-' + uv_lock['version'], 'uv.exe')
+                subprocess.run([str(uv), 'pip','install','--no-index','--no-config','--python',sys.executable,
+                                '--target',str(packages),'--find-links', str(stage / ('memory-' + new['memory']['revision']) / 'vendor'),
+                                'mcp==' + new['mcp_version']], check=True)
+                (packages / '.relay-complete').write_text(new['memory']['revision'], 'ascii')
+                entries = {k:v for k,v in sources.managed_files(stage).items() if '__pycache__' not in Path(k).parts}
+                (stage / inventory).write_text(json.dumps(entries), 'utf-8')
+                final.parent.mkdir(exist_ok=True)
+                sources.rename_retry(stage, final)
+        selector = ['.playablerelay','mcp','generation.json']
+        changes.append((selector, maybe(root, selector), json.dumps({'generation':key}).encode()))
+    return changes
+
+
+def plan(root, project, package, cache=None, publish=False):
     runtime = checked(root, ['.playablerelay', 'runtime'])
     old, old_manifest = manifest(runtime)
     new, new_manifest = manifest(package)
     old_lock = read(runtime, ['offline', 'dev-mcp.lock.json'])
     new_lock = read(package, ['offline', 'dev-mcp.lock.json'])
-    if old_lock != new_lock:
-        raise ValueError('third-party MCP lock differs; use a dedicated source and plugin migration')
     check_binding(root, project, json.loads(old_lock.decode('utf-8-sig')))
     changes = []
+    marker = read(root, ['Plugins','UEEditorMCP','.playablerelay-revision']).decode().strip()
+    if old_lock != new_lock or ('tools/ue_live_asset.inl' in new['files'] and marker.endswith(':ue59-support')):
+        cache = Path(cache or Path(os.environ['LOCALAPPDATA'], 'PlayableRelay/downloads'))
+        with redirect_stdout(sys.stderr):
+            changes = prepare_migration(root, package, old_lock, new_lock, cache, publish)
     names = sorted(set(old['files']) | set(new['files']))
     for name in names:
         parts = valid_name(name)
@@ -211,9 +299,12 @@ def complete(root, journal):
             raise ValueError('invalid update journal path')
         relative = '/'.join(parts[2:])
         valid_name(relative)
-        if (parts[:2] == ['.playablerelay', 'runtime'] and relative not in allowed) or (
-            parts[:2] == ['.playablerelay', 'mcp'] and relative not in SIDECARS) or parts[:2] not in (
-                ['.playablerelay', 'runtime'], ['.playablerelay', 'mcp']):
+        allowed_path = (
+            parts[:2] == ['.playablerelay','runtime'] and relative in allowed
+            or parts[:2] == ['.playablerelay','mcp'] and relative in {*SIDECARS, 'generation.json'}
+            or parts[:2] == ['Plugins','UEEditorMCP'] and (
+                relative.startswith('Source/') or relative in ('UEEditorMCP.uplugin','LICENSE','.playablerelay-revision')))
+        if not allowed_path:
             raise ValueError('invalid update journal path')
         if '/'.join(parts).casefold() in seen:
             raise ValueError('duplicate update journal path')
@@ -249,7 +340,7 @@ def complete(root, journal):
     os.unlink(checked(root, ['.playablerelay', 'state', 'mcp-runtime-pending.json']))
 
 
-def execute(project, package, action):
+def execute(project, package, action, cache=None):
     root = str(Path(project).resolve(strict=True).parent)
     pending = checked(root, ['.playablerelay', 'state', 'mcp-runtime-pending.json'])
     undo = checked(root, ['.playablerelay', 'state', 'mcp-runtime-undo.json'])
@@ -269,7 +360,7 @@ def execute(project, package, action):
             entries = [{'path': e['path'], 'before': e['after'], 'after': e['before']} for e in prior['entries']]
             journal = {'schema': 1, 'operation': 'rollback', 'entries': entries}
         else:
-            old, new, changes = plan(root, project, package)
+            old, new, changes = plan(root, project, package, cache, publish=action == "update")
             if action == 'plan':
                 return {'status': 'planned', 'fromVersion': old.get('version'), 'toVersion': new.get('version'),
                         'changes': ['/'.join(item[0]) for item in changes]}
@@ -296,11 +387,12 @@ if __name__ == '__main__':
     parser.add_argument('--project', required=True)
     parser.add_argument('--package', required=True)
     parser.add_argument('--action', required=True, choices=('plan', 'update', 'rollback'))
+    parser.add_argument('--cache', type=Path)
     args = parser.parse_args()
     try:
-        result = execute(args.project, args.package, args.action)
+        result = execute(args.project, args.package, args.action, args.cache)
         print(json.dumps(result, ensure_ascii=True))
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(json.dumps({'status': 'failed', 'error': 'mcp_runtime_upgrade_failed', 'message': str(exc),
                           'recovery': 'Preserve local changes, inspect the named conflict or lock, then retry.'}, ensure_ascii=True))
         sys.exit(1)
