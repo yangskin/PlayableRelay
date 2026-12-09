@@ -27,8 +27,8 @@ Use the installed `scripts/start-project.ps1` for `plan-project`, `provision-pro
 ```powershell
 $client = 'WindowsAgent'
 $project = Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'
-$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/672f624d009da46e8e74b2a2ff77630e2d0073e7/install.ps1'
-$expected = '93c96e291ccf8f1ba3975aad7263d47a9648b5ada01f2c3b4b9b7de5a2ed80ca'
+$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/2b23f674011e43da743acbb627bedfa1cdb2b76a/install.ps1'
+$expected = '00142ad7cf904d6ca0e6464a649711c4d42e476261b83b2683929d157ba479c1'
 $file = Join-Path ([IO.Path]::GetTempPath()) ('playablerelay-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $web = New-Object Net.WebClient
