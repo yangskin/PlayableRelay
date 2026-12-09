@@ -1,4 +1,5 @@
 RelaySeed.uproject
+AGENTS.md
 CODEBUDDY.md
 CLAUDE.md
 .github/copilot-instructions.md

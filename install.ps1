@@ -15,8 +15,8 @@ $nativeModules = Join-Path $PSHOME 'Modules'
 if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
-$digest = '72c5b9a1c1202758ba00d84d7812c778ed4e0a737f19295cf803a437cfefc53c'
-$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.16/playablerelay-client-catalog-1.0.16.zip'
+$digest = '7d8a697b56ec17de63ec5212ed7b3fd40ce25c6d81f561a5702dd8558dc4e96f'
+$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.17/playablerelay-client-catalog-1.0.17.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
@@ -45,7 +45,7 @@ try {
             Codex { Join-Path $env:USERPROFILE '.agents/skills' }
             ClaudeCode { Join-Path $env:USERPROFILE '.claude/skills' }
             Copilot { Join-Path $env:USERPROFILE '.copilot/skills' }
-            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.16' }
+            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.17' }
         }
     }
     $root = [IO.Directory]::CreateDirectory($SkillsRoot).FullName
@@ -152,7 +152,11 @@ try {
             $previous115['SKILL.md']='9c14f722ada6b4fbcdec0e4460f73223f4855aea095d21854155a79cf08709ee'
             $previous115['assets/playablerelay-init-0.2.0.dev22.zip']='578fdb65722af7f51e004c2c933084787e9d5df3457168d643bb45057f84a3d6'
             $previous115['release.json']='cc3063f6dba2155de46540401dd88511ae8c3f89c62675e556c5493229d8b14c'
-            if (!(Test-InstallerTree $destination $previous115) -and !(Test-InstallerTree $destination $previous114) -and !(Test-InstallerTree $destination $previous113) -and !(Test-InstallerTree $destination $previous112) -and !(Test-InstallerTree $destination $previous109) -and !(Test-InstallerTree $destination $previous105) -and !(Test-InstallerTree $destination $previous104) -and !(Test-InstallerTree $destination $previous103) -and !(Test-InstallerTree $destination $previous)) {
+            $previous116=$previous115.Clone()
+            $previous116.Remove('assets/playablerelay-init-0.2.0.dev22.zip')
+            $previous116['assets/playablerelay-init-0.2.0.dev23.zip']='2052dba7c2c5ded56cac4fd2bfc9394b73852525ba4ddbd49c6ac5fd5c8ee258'
+            $previous116['release.json']='9b2207feeae553da8dbdd292683460769bac1efb01ea1896bfa048d73275563a'
+            if (!(Test-InstallerTree $destination $previous116) -and !(Test-InstallerTree $destination $previous115) -and !(Test-InstallerTree $destination $previous114) -and !(Test-InstallerTree $destination $previous113) -and !(Test-InstallerTree $destination $previous112) -and !(Test-InstallerTree $destination $previous109) -and !(Test-InstallerTree $destination $previous105) -and !(Test-InstallerTree $destination $previous104) -and !(Test-InstallerTree $destination $previous103) -and !(Test-InstallerTree $destination $previous)) {
                 throw 'Existing skill differs from the released versions.'
             }
             $backup=Join-Path $stage 'previous'
@@ -170,7 +174,7 @@ try {
     $owned=$false
     $skill = Join-Path $destination 'SKILL.md'
     if ($Mode -eq 'Install') {
-        [ordered]@{status=$installStatus;version='1.0.16';skillPath=$skill;sha256=$digest} | ConvertTo-Json
+        [ordered]@{status=$installStatus;version='1.0.17';skillPath=$skill;sha256=$digest} | ConvertTo-Json
         exit 0
     }
     $code = 'DEPLOYMENT_FAILED'

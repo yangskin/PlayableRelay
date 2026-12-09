@@ -39,13 +39,14 @@ def check(source):
         assert status['ueEditor']['live_editor'] == 'unchecked' and status['native_client'] == 'unverified'
         expected = {}
         for reason in ('Bilingual prompt needs time', 'Approach from above needs visibility'):
-            begin = invoke('task-begin', {'user_goal': reason})
+            begin = invoke('task-begin', {'user_goal': 'Change the parameter. ' + reason, 'creator_reason': reason})
             assert begin['ueEditor']['ok']
+            assert begin['memory']['creator_reason'] == reason
             handle = begin['memory']['handle']
             invoke('task-checkpoint', {'handle': handle, 'task_phase': 'implementation'})
-            request = dict(handle=handle, paths='Design/Test.md', reason=reason, verified='checked', remaining='none')
+            request = dict(handle=handle, paths='Design/Test.md', reason='Applied the requested value', verified='checked', remaining='none')
             finish = invoke('task-finish', request)
-            assert finish['verified'] and not finish['reused']
+            assert finish['verified'] and finish['creator_reason_verified'] and not finish['reused']
             retry = invoke('task-finish', request)
             assert retry['reused'] and retry['id'] == finish['id']
             invoke('task-finish', dict(request, reason='different'), False)
@@ -63,7 +64,7 @@ def check(source):
         config.write_text(settings.replace(json.dumps(args0[-1]), json.dumps(temp)), 'utf-8')
         assert 'another project' in invoke('task-begin', {'user_goal': 'Wrong root'}, False)['memory']['message']
         config.write_text(settings.replace(json.dumps(str(project)), json.dumps(str(source))), 'utf-8')
-        result = invoke('task-begin', {'user_goal': 'Document only'})
+        result = invoke('task-begin', {'user_goal': 'Document only', 'creator_reason': None})
         assert not result['ueEditor']['ok'] and result['memory']['ok']
         print('PROJECT_MCP_TASKS_OK')
 

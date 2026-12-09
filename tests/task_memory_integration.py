@@ -139,21 +139,35 @@ class MemoryIntegration(unittest.TestCase):
                 self.assertEqual(child.returncode, expected, child.stdout + child.stderr)
                 return json.loads(child.stdout)
             remembered = {}
+            creator_reason = '夜间试玩时，闪烁的提示让玩家看不清台阶。'
+            absent = transaction('task-begin', {'user_goal': 'Change A'}, expected=1)
+            self.assertIn('creator_reason', absent['memory']['message'])
+            invalid = transaction('task-begin', {'user_goal': 'Change B', 'creator_reason': creator_reason}, expected=1)
+            self.assertIn('quote', invalid['memory']['message'])
             for label, reason in [('A', 'Preserve a reference to PlayableRelayTaskMemoryReadinessV2.'),
                                   ('B', '延长提示以便阅读。' * 410)]:
-                begin = transaction('task-begin', {'user_goal': f'Change {label}'})['memory']
+                start = {'user_goal': f'Change {label}', 'creator_reason': None}
+                if label == 'B':
+                    start.update(user_goal=f'Change B. {creator_reason}', creator_reason=creator_reason)
+                begin = transaction('task-begin', start)['memory']
+                self.assertEqual(begin['creator_reason'], start.get('creator_reason'))
                 self.assertNotIn(setup_id, begin['history'])
                 if label == 'A':
                     self.assertEqual(begin['history'][quotation['id']], setup_body)
                 if label == 'B':
                     self.assertTrue(remembered.items() <= begin['history'].items())
                 handle = begin['handle']
+                if label == 'B':
+                    transaction('task-checkpoint', {'handle': handle, 'task_phase': 'implementation'})
                 request = dict(handle=handle, paths=f'Design/{label}.md', reason=reason,
                                verified=f'{label} checked', remaining='none')
                 saved = transaction('task-finish', request)
                 self.assertTrue(saved['verified'] and not saved['reused'])
-                body = 'RelayDecision' + handle + '\n\n' + '\n\n'.join(
-                    f'{key}: {request[key]}' for key in ('paths', 'reason', 'verified', 'remaining'))
+                self.assertEqual(saved['creator_reason_verified'], label == 'B')
+                fields = [f'{key}: {request[key]}' for key in ('paths', 'reason', 'verified', 'remaining')]
+                if label == 'B':
+                    fields.insert(0, f'creator_reason: {creator_reason}')
+                body = 'RelayDecision' + handle + '\n\n' + '\n\n'.join(fields)
                 remembered[saved['id']] = body
                 retry = transaction('task-finish', request)
                 self.assertEqual((retry['id'], retry['reused']), (saved['id'], True))
@@ -170,7 +184,11 @@ class MemoryIntegration(unittest.TestCase):
             self.assertNotIn(saved['id'], raw['content'])
             setup = invoke('memory_read', {'operation': 'get', 'path': saved['path'], 'record_id': setup_id})
             self.assertTrue(setup['content'].startswith('PlayableRelayTaskMemoryReadinessV2\n'))
-            resumed = transaction('task-resume', {'user_goal': 'Continue the project'})['memory']['history']
+            recall = transaction('task-resume', {'user_goal': 'Continue the project'})['memory']
+            self.assertTrue(recall['read_only'])
+            denied = transaction('task-finish', dict(request, handle=recall['handle']), expected=1)
+            self.assertIn('read-only recall', denied['message'])
+            resumed = recall['history']
             self.assertNotIn(setup_id, resumed)
             self.assertTrue(remembered.items() <= resumed.items())
             print('MEMORY_WEEKLY_RECALL_OK actual setup, two isolated decisions, paged Unicode, idempotent retry')

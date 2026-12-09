@@ -83,13 +83,22 @@ def state_file(project, handle):
     return extended_path(project.parent / '.playablerelay/mcp' / ('session-' + handle + '.json'))
 
 
-async def start(project, args, status):
+async def start(project, args, action):
     async with task_memory.connect(project, require_record_read=True) as call:
-        if status:
+        if action == 'mcp-status':
             await memory(call, 'latest_memories', include_scopes=['project_shared'], top_k=1)
             return {'ok': True, 'operation': 'latest_memories'}
         handle = uuid4().hex
-        ctx = await memory(call, 'task_context', user_goal=required(args, 'user_goal'),
+        goal = required(args, 'user_goal').replace('\r\n', '\n').replace('\r', '\n')
+        if action == 'task-begin' and 'creator_reason' not in args:
+            raise ValueError("Set creator_reason to the creator's project-safe reason quoted from user_goal, "
+                             "or JSON null when the creator supplied no reason. Retry task-begin before editing.")
+        creator_reason = None
+        if args.get('creator_reason') is not None:
+            creator_reason = required(args, 'creator_reason').replace('\r\n', '\n').replace('\r', '\n')
+            if creator_reason not in goal:
+                raise ValueError("creator_reason must quote the creator's words from user_goal")
+        ctx = await memory(call, 'task_context', user_goal=goal,
                            client_session_id=handle, agent_id=args.get('agent_id', 'playablerelay'),
                            brief_use_llm=False)
         keys = {key: required(ctx, key) for key in ('context_token', 'task_id')}
@@ -113,10 +122,11 @@ async def start(project, args, status):
                 history[rid] = content
             if len(history) >= 5:
                 break
+        read_only = 'creator_reason' not in args
         with state_file(project, handle).open('x', encoding='utf-8') as out:
-            json.dump(dict(keys, project=str(project)), out)
+            json.dump(dict(keys, project=str(project), creator_reason=creator_reason, read_only=read_only), out)
         return {'ok': True, 'handle': handle, 'task_id': keys['task_id'], 'history': history,
-                'brief': ctx.get('task_brief')}
+                'brief': ctx.get('task_brief'), 'creator_reason': creator_reason, 'read_only': read_only}
 
 
 @contextmanager
@@ -141,10 +151,16 @@ async def complete(project, args, checkpoint, state):
     handle = required(args, 'handle')
     if os.path.normcase(state.pop('project')) != os.path.normcase(str(project)):
         raise ValueError('Task belongs to a different checkout')
+    creator_reason = state.pop('creator_reason', None)
+    if state.pop('read_only', False):
+        raise ValueError('This handle is for read-only recall. For development, run task-begin or task-resume '
+                         'with creator_reason before editing.')
     async with task_memory.connect(project, require_record_read=True) as call:
         if checkpoint:
             return await memory(call, 'checkpoint', task_phase=required(args, 'task_phase'), **state)
         body = '\n\n'.join(f'{k}: {required(args, k)}' for k in ('paths', 'reason', 'verified', 'remaining'))
+        if creator_reason is not None:
+            body = f"creator_reason: {creator_reason}\n\n{body}"
         marker = 'RelayDecision' + handle
         text = marker + '\n\n' + body
         # Also handles a lost write response, even if the original client exited.
@@ -160,7 +176,8 @@ async def complete(project, args, checkpoint, state):
         if text.replace('\r\n', '\n').replace('\r', '\n') != content:
             raise RuntimeError('Decision readback mismatch. Inspect the existing record before retrying.')
     return {'ok': True, 'verified': True, 'id': rid, 'path': saved, 'task_id': state['task_id'],
-            'reused': bool(matches), 'decision_sha256': sha256(text.encode()).hexdigest()}
+            'reused': bool(matches), 'creator_reason_verified': creator_reason is not None,
+            'decision_sha256': sha256(text.encode()).hexdigest()}
 
 
 async def run(action, project, args):
@@ -174,7 +191,7 @@ async def run(action, project, args):
     # Probe separately: losing the editor must not prevent Memory recovery.
     editor_state = await probe_editor(project, live)
     try:
-        mem = await asyncio.wait_for(start(project, args, status), 120)
+        mem = await asyncio.wait_for(start(project, args, action), 120)
     except Exception as exc:
         mem = failure(exc)
     return {'ok': mem['ok'] and (editor_state['ok'] or not (status or live)),

@@ -4,6 +4,8 @@ PlayableRelay 使用工程配置的 Memory MCP 保存本地记录；未连接远
 
 `tools/task_memory.py` 提供原生 MCP 透传：
 
+从项目运行时 dev24 起，开发用的 task-begin 要明确提供 creator_reason。有项目相关理由时，在 user_goal 和 creator_reason 中保留用户给出的原话；没有给出理由时传 JSON null。完成时，工程将开工时保存的理由一同写入决定，独立读回成功后才返回 creator_reason_verified=true。只读 task-resume 可以省略该字段；继续开发时要显式声明。历史决定仍按原文恢复。
+
 从 Memory MCP 0.5.13 起，按写入或检索回执的路径和 ID 调用 `memory_read(operation="get", path=..., record_id=...)`。按 `next_line` 和 `next_column` 续读，最后一页的 `next_line` 为 null。任务工具校验每页 ID、完整正文的 UTF-8 SHA-256 和原始决定。新会话只忽略已由工程初始化独立验证过的自检 ID 和正文，普通任务中引用或复制自检文字的记录仍可恢复。
 
 ```powershell
