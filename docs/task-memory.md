@@ -55,7 +55,7 @@ SOP 正式入口回归使用相同源码和依赖路径：
 
 ## 真实 Hub 协议的隔离验证
 
-固定上游 [Memory 版本归档](https://github.com/yangskin/Memory/tree/a1ab68a32cff28aa8179e6c1137e359181794377)的 `memory_hub/` 包含独立服务端；PlayableRelay 装入工程的精简 MCP 来源只包含客户端，不会自动部署该服务。上游 [Hub 说明](https://github.com/yangskin/Memory/blob/a1ab68a32cff28aa8179e6c1137e359181794377/memory_hub/README.md)给出 PostgreSQL、设备注册和 Token 要求。任务状态由 Hub 的 Task Graph 权威维护，设备凭据必须具有 `events:write` 和 `context:read`，设备绑定及版本、assignment epoch 和 command ID 按服务端协议检查。实际团队部署需用户自行指定和授权远端服务及凭据；本地 SOP 无需 Hub。
+固定上游 [Memory 版本归档](https://github.com/yangskin/Memory/tree/b9866d10f86ced76ae38785e7ecfbe7c58f738a2)的 `memory_hub/` 包含独立服务端；PlayableRelay 装入工程的精简 MCP 来源只包含客户端，不会自动部署该服务。上游 [Hub 说明](https://github.com/yangskin/Memory/blob/b9866d10f86ced76ae38785e7ecfbe7c58f738a2/memory_hub/README.md)给出 PostgreSQL、设备注册和 Token 要求。任务状态由 Hub 的 Task Graph 权威维护，设备凭据必须具有 `events:write` 和 `context:read`，设备绑定及版本、assignment epoch 和 command ID 按服务端协议检查。实际团队部署需用户自行指定和授权远端服务及凭据；本地 SOP 无需 Hub。
 
 维护者可手动触发 `.github/workflows/memory-hub-integration.yml`。该专用作业在临时容器中使用独立 PostgreSQL 16 服务，不映射数据库端口；校验固定源归档 SHA-256 后启动原版 Hub API，仅监听作业容器的回环 HTTPS，使用临时证书和一次性测试凭据。测试不启动 Hub worker、不调用 LLM；原生 MCP 分别在两个进程中执行 create、幂等重试、assign、claim、task、sync 和 history，并检查服务端权威响应。测试证书只对临时子进程生效，不修改宿主信任。该作业不接入团队 Hub，不发布任何服务，也不证明实际团队远端部署或跨设备网络已配置。
 

@@ -4,6 +4,8 @@ Run with CPython 3.11: task_memory_integration.py --source <memory-source> --pac
 Creates isolated temporary projects and two separate client processes. Never touches the source project.
 """
 import argparse
+import asyncio
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -14,8 +16,27 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from task_memory import record_body
 
 class MemoryIntegration(unittest.TestCase):
+    def test_refuses_invalid_record_pages(self):
+        digest = sha256(b'first\nsecond').hexdigest()
+        first = dict(ok=True, record_id='target', start_line=1, start_column=0, next_line=2,
+                     next_column=0, truncated=False, content='first\n', body_sha256=digest)
+        last = dict(first, start_line=2, next_line=None, content='second')
+        for change in (dict(record_id='neighbor'), dict(truncated=True), dict(response_truncated=True),
+                       dict(start_line=1), dict(next_line=2), dict(content='missing'),
+                       dict(body_sha256=sha256(b'another version').hexdigest())):
+            with self.subTest(change=change):
+                pages = [first, dict(last, **change)]
+                async def invoke(tool, args):
+                    self.assertEqual((tool, args['record_id']), ('memory_read', 'target'))
+                    self.assertTrue(pages, 'client followed an invalid page')
+                    return pages.pop(0)
+                with self.assertRaises(RuntimeError):
+                    asyncio.run(record_body(invoke, 'weekly.md', 'target'))
+
     def test_two_processes_and_missing_hub(self):
         options = self.options
         with tempfile.TemporaryDirectory(prefix='relay-memory-isolated-') as directory:
