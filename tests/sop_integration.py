@@ -129,6 +129,16 @@ class SopIntegration(unittest.TestCase):
             with self.assertRaisesRegex(SopError, 'Design/NewPreference.md'):
                 revision(project)
             untracked.unlink()
+            # A receipt near the end of this weekly journal is outside a whole-file MCP response.
+            for index in range(3):
+                task_query.write_text(json.dumps({'operation': 'record', 'record_kind': 'decision',
+                    'scope': 'project_shared', 'distill': False,
+                    'content_markdown': f'Independent history {index}\n\n' + 'Evidence. ' * 550}), encoding='utf-8')
+                padding = relay('task-memory', '-Project', project, '-MemoryTool', 'memory_write', '-ArgsFile', task_query)
+                self.assertTrue(padding['ok'])
+            task_query.write_text(json.dumps({'operation': 'get', 'path': padding['path']}), encoding='utf-8')
+            limited = relay('task-memory', '-Project', project, '-MemoryTool', 'memory_read', '-ArgsFile', task_query)
+            self.assertTrue(limited['response_truncated'])
             completed = relay('sop-run', '-Project', project, '-Name', 'successful-fixture', '-SopFile', sop)
             self.assertEqual(completed['status'], 'complete')
             logs = sorted((root / 'Saved/PlayableRelay/SopRuns/successful-fixture').glob('first-*.log'))

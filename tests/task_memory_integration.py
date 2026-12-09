@@ -98,6 +98,61 @@ class MemoryIntegration(unittest.TestCase):
                     'context_token': resume['context_token']})
                 self.assertIn(reason, previous['content'])
             print('MEMORY_EXPERT_ROUNDTRIP_OK two decisions, per-task readback, fresh-session recall')
+            # Exercise the same bootstrap and transaction entry points as a shell-capable agent.
+            verify = subprocess.run([sys.executable, str(ROOT / 'tools/dev_mcp_verify.py'),
+                str(runtime / 'python-packages'), str(runtime / 'launcher.py'), str(runtime / 'memory'),
+                'unused-editor', str(options.server_python), str(project), 'memory'],
+                env=env, capture_output=True, text=True, encoding='utf-8', timeout=120)
+            self.assertEqual(verify.returncode, 0, verify.stderr + verify.stdout)
+            self.assertIn('MEMORY_MCP_TASK_READY', verify.stdout)
+            setup_id = verify.stdout.split('MEMORY_MCP_TASK_READY ')[1].split('id=')[1].split()[0]
+            setup_body = 'PlayableRelayTaskMemoryReadinessV2\n\nTask-scoped memory is available. Read the current project rules before continuing development.'
+            quotation = invoke('memory_write', {'operation': 'record', 'record_kind': 'decision',
+                'scope': 'project_shared', 'task_id': 'documentation-example', 'content_markdown': setup_body, 'distill': False})
+            self.assertNotEqual(quotation['id'], setup_id)
+            def transaction(action, arguments, expected=0):
+                args_file.write_text(json.dumps(arguments), encoding='utf-8')
+                child = subprocess.run([sys.executable, str(ROOT / 'tools/mcp_tasks.py'), action,
+                    '--project', str(project), '--args-file', str(args_file)], env=env, capture_output=True,
+                    text=True, encoding='utf-8', timeout=150)
+                self.assertEqual(child.returncode, expected, child.stdout + child.stderr)
+                return json.loads(child.stdout)
+            remembered = {}
+            for label, reason in [('A', 'Preserve a reference to PlayableRelayTaskMemoryReadinessV2.'),
+                                  ('B', '延长提示以便阅读。' * 410)]:
+                begin = transaction('task-begin', {'user_goal': f'Change {label}'})['memory']
+                self.assertNotIn(setup_id, begin['history'])
+                if label == 'A':
+                    self.assertEqual(begin['history'][quotation['id']], setup_body)
+                if label == 'B':
+                    self.assertTrue(remembered.items() <= begin['history'].items())
+                handle = begin['handle']
+                request = dict(handle=handle, paths=f'Design/{label}.md', reason=reason,
+                               verified=f'{label} checked', remaining='none')
+                saved = transaction('task-finish', request)
+                self.assertTrue(saved['verified'] and not saved['reused'])
+                body = 'RelayDecision' + handle + '\n\n' + '\n\n'.join(
+                    f'{key}: {request[key]}' for key in ('paths', 'reason', 'verified', 'remaining'))
+                remembered[saved['id']] = body
+                retry = transaction('task-finish', request)
+                self.assertEqual((retry['id'], retry['reused']), (saved['id'], True))
+                conflict = transaction('task-finish', dict(request, reason=reason[:-2]), expected=1)
+                self.assertIn('readback mismatch', conflict['message'])
+                if label == 'A':
+                    for i in range(3):
+                        pad = invoke('memory_write', {'operation': 'record', 'record_kind': 'decision',
+                            'scope': 'project_shared', 'content_markdown': f'Padding {i}\n\n' + 'Evidence. ' * 550,
+                            'distill': False})
+                        self.assertEqual(pad['path'], saved['path'])
+            raw = invoke('memory_read', {'operation': 'get', 'path': saved['path']})
+            self.assertTrue(raw['response_truncated'])
+            self.assertNotIn(saved['id'], raw['content'])
+            setup = invoke('memory_read', {'operation': 'get', 'path': saved['path'], 'record_id': setup_id})
+            self.assertTrue(setup['content'].startswith('PlayableRelayTaskMemoryReadinessV2\n'))
+            resumed = transaction('task-resume', {'user_goal': 'Continue the project'})['memory']['history']
+            self.assertNotIn(setup_id, resumed)
+            self.assertTrue(remembered.items() <= resumed.items())
+            print('MEMORY_WEEKLY_RECALL_OK actual setup, two isolated decisions, paged Unicode, idempotent retry')
             # Simulate a protected Git metadata directory without changing ACLs.
             # A non-directory at the lock root makes attempts to create locks fail.
             git = root / '.git'

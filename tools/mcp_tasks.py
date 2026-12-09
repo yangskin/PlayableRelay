@@ -84,7 +84,7 @@ def state_file(project, handle):
 
 
 async def start(project, args, status):
-    async with task_memory.connect(project) as call:
+    async with task_memory.connect(project, require_record_read=True) as call:
         if status:
             await memory(call, 'latest_memories', include_scopes=['project_shared'], top_k=1)
             return {'ok': True, 'operation': 'latest_memories'}
@@ -102,15 +102,14 @@ async def start(project, args, status):
                                 include_scopes=['project_shared'], **token)
             rows = hits['results'] + rows
         history = {}
+        seen = set()
         for row in rows:
             rid = required(row, 'id')
-            if rid in history:
+            if rid in seen:
                 continue
-            prior = await memory(call, 'get', path=required(row, 'path'), **token)
-            content = required(prior, 'content')
-            if rid not in content:
-                raise RuntimeError('Prior record ID did not match its content')
-            if not any(tag in content for tag in ('PlayableRelayProjectMemoryReadinessV2', 'PlayableRelayTaskMemoryReadinessV2')):
+            seen.add(rid)
+            content = await task_memory.record_body(call, required(row, 'path'), rid, **token)
+            if not task_memory.is_readiness_record(project, rid, content):
                 history[rid] = content
             if len(history) >= 5:
                 break
@@ -142,7 +141,7 @@ async def complete(project, args, checkpoint, state):
     handle = required(args, 'handle')
     if os.path.normcase(state.pop('project')) != os.path.normcase(str(project)):
         raise ValueError('Task belongs to a different checkout')
-    async with task_memory.connect(project) as call:
+    async with task_memory.connect(project, require_record_read=True) as call:
         if checkpoint:
             return await memory(call, 'checkpoint', task_phase=required(args, 'task_phase'), **state)
         body = '\n\n'.join(f'{k}: {required(args, k)}' for k in ('paths', 'reason', 'verified', 'remaining'))
@@ -157,9 +156,8 @@ async def complete(project, args, checkpoint, state):
             scope='project_shared', distill=False, content_markdown=text, **state)
         rid, saved = required(record, 'id'), required(record, 'path')
     async with task_memory.connect(project) as independent:
-        result = await memory(independent, 'get', path=saved, **state)
-        content = required(result, 'content').replace('\r\n', '\n')
-        if rid not in content or text.replace('\r\n', '\n') not in content:
+        content = await task_memory.record_body(independent, saved, rid, **state)
+        if text.replace('\r\n', '\n').replace('\r', '\n') != content:
             raise RuntimeError('Decision readback mismatch. Inspect the existing record before retrying.')
     return {'ok': True, 'verified': True, 'id': rid, 'path': saved, 'task_id': state['task_id'],
             'reused': bool(matches), 'decision_sha256': sha256(text.encode()).hexdigest()}

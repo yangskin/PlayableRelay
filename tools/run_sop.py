@@ -16,7 +16,7 @@ from zipfile import BadZipFile, ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sop_definition import IDENTIFIER, SopError, parse_sop
-from task_memory import connect
+from task_memory import connect, record_body
 
 
 def record_key(task, slot):
@@ -29,13 +29,14 @@ async def lookup(invoke, task, slot):
     if not result.get("ok") and result.get("error") != "not_found":
         raise SopError("memory_read_failed", str(result.get("error")), "Restore project Memory MCP, then resume the same run.")
     found = None
-    paths = dict.fromkeys(hit["path"] for hit in result.get("results", []))
-    for path in paths:
-        body = await invoke("memory_read", {"operation": "get", "path": path})
-        if not body.get("ok") or body.get("truncated"):
-            raise SopError("memory_record_unreadable", key, "Read the complete matching memory record and repair its index.")
-        for line in body.get("content", "").splitlines():
-            # Packed journals may also contain arbitrary JSON samples from other tasks.
+    for hit in result.get("results", []):
+        try:
+            body = await record_body(invoke, hit["path"], hit["id"])
+        except (KeyError, RuntimeError) as exc:
+            raise SopError("memory_record_unreadable", key, "Read the complete matching memory record and repair its index.") from exc
+        if body.split("\n", 1)[0] != key:
+            continue
+        for line in body.splitlines():
             if not line.startswith('{"key": "' + key + '"'):
                 continue
             try:

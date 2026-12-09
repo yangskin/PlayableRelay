@@ -50,7 +50,8 @@ if module == 'servers.memory_server':
             'Start each development task with memory_read(operation="task_context", user_goal=the current request). '
             'Retain context_token and task_id. After every development change, even without a commit, use memory_write(operation="record") '
             'to save a verified project decision, changed paths, evidence and remaining work. Use scope="project_shared" '
-            'and distill=false for shared decisions. Check ok and read the record back with memory_read(get) from a fresh connection. On resume use latest_memories without the new task_id, then get. '
+            'and distill=false for shared decisions. Check ok and read the record back with memory_read(get) using its path and record_id from a fresh connection. '
+            'Follow next_line and next_column to the end, verify the record ID and body SHA-256. On resume use latest_memories without the new task_id, then get by ID. '
             'Use memory_write(operation="checkpoint") for resumable work. Remote memory_task_sync requires a connected Memory Hub.'
         )
         server.instructions = '\n\n'.join(filter(None, (server.instructions, guidance)))

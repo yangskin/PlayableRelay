@@ -4,6 +4,7 @@ Usage: python task_memory.py --project <uproject> --tool <tool> --args-file <jso
 The installed project MCP runtime's python-packages must exist. No task state is
 emulated locally; the upstream task hub is the only task authority.
 """
+from hashlib import sha256
 import argparse
 from contextlib import asynccontextmanager
 import asyncio
@@ -17,8 +18,62 @@ from project_mcp_session import bound_entry, extended_path
 
 ALLOWED_TOOLS = {'memory_task_sync', 'memory_read', 'memory_write'}
 
+PROJECT_READINESS_BODY = ('PlayableRelayProjectMemoryReadinessV2\n\nThe project uses local Memory MCP for shared '
+                          'decisions. Verify a decision by reading it from a fresh connection.')
+TASK_READINESS_BODY = ('PlayableRelayTaskMemoryReadinessV2\n\nTask-scoped memory is available. '
+                       'Read the current project rules before continuing development.')
+
+
+def is_readiness_record(project, rid, body):
+    if body not in (PROJECT_READINESS_BODY, TASK_READINESS_BODY):
+        return False
+    if not rid.isascii() or not rid.replace('_', '').isalnum():
+        return False
+    proof = project.parent / '.playablerelay/mcp/readiness' / rid
+    if extended_path(proof).is_file():
+        return True
+    # Existing installations saved both verified IDs in their environment receipt.
+    try:
+        receipt = json.loads(extended_path(project.parent / 'Saved/PlayableRelay/environment-ready.json').read_text('utf-8-sig'))
+    except FileNotFoundError:
+        return False
+    return rid in (receipt.get('memoryRecordId'), (receipt.get('taskMemory') or {}).get('recordId'))
+
+async def record_body(call, path, rid, **context):
+    """Read one complete, ID-verified body through the bound Memory MCP."""
+    cursor = (1, 0)
+    parts = []
+    digest = None
+    while True:
+        page = await call('memory_read', dict(operation='get', path=path, record_id=rid,
+                                              start_line=cursor[0], start_column=cursor[1], **context))
+        if not page.get('ok'):
+            raise RuntimeError('Memory record read failed: ' + str(page.get('error')))
+        if (page.get('record_id') != rid or page.get('truncated') is not False
+                or page.get('response_truncated') or (page.get('start_line'), page.get('start_column')) != cursor
+                or not isinstance(page.get('content'), str)):
+            raise RuntimeError('Incomplete or mismatched Memory record page')
+        page_digest = page.get('body_sha256')
+        if not isinstance(page_digest, str) or len(page_digest) != 64:
+            raise RuntimeError('Missing Memory record digest')
+        if digest is not None and page_digest != digest:
+            raise RuntimeError('Memory record changed during readback. Retry the read.')
+        digest = page_digest
+        parts.append(page['content'])
+        if page['next_line'] is None:
+            break
+        following = (page['next_line'], page['next_column'])
+        if any(type(n) is not int for n in following) or following[1] < 0 or following <= cursor or not parts[-1]:
+            raise RuntimeError('Invalid Memory record page cursor')
+        cursor = following
+    body = ''.join(parts)
+    if sha256(body.encode('utf-8')).hexdigest() != digest:
+        raise RuntimeError('Memory record digest did not match its content')
+    return body
+
+
 @asynccontextmanager
-async def connect(project):
+async def connect(project, *, require_record_read=False):
     """Open one native Memory MCP session; yield an async invoke(tool, arguments)."""
     project = Path(project).resolve(strict=True)
     if project.suffix.lower() != '.uproject':
@@ -44,6 +99,12 @@ async def connect(project):
         async with stdio_client(server) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
+                if require_record_read:
+                    schemas = (await session.list_tools()).tools
+                    reader = next((tool for tool in schemas if tool.name == 'memory_read'), None)
+                    if reader is None or 'record_id' not in reader.inputSchema.get('properties', {}):
+                        raise RuntimeError('This project needs Memory MCP 0.5.13 or newer for verified reads. '
+                                           'Update its bound Memory server and reopen the project session.')
 
                 async def invoke(tool, arguments):
                     if tool not in ALLOWED_TOOLS or not isinstance(arguments, dict):

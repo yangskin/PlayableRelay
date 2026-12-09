@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
-CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.14.zip"
+CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.15.zip"
 
 
 def check(work, candidate):
