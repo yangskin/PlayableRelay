@@ -281,3 +281,22 @@ Whole-file reads cause two distinct failures. A truncated response can omit late
 The independently tested public Memory baseline is `67dc1b5`. Memory `b9866d1` adds the record ID selector to that baseline. The project now follows line and column cursors, checks the ID and body digest on each page, and checks the assembled decision against the original request. The initialization check independently identifies its own records and keeps their verified IDs. A separate decision can quote the entire setup text and still appear in history.
 
 The published-source fixture exercised setup, a journal over the transport limit, two verified transactions, unchanged retries, conflicting retries, fresh recall and SOP recovery across processes and clones. A clean Windows installation of the dev22 runtime also passed `tests/project_mcp_tasks.py`, including disabled services and a deliberately incorrect project binding. The server's historical-pack tests cover duplicate target IDs, quoted entry markers, unrelated duplicates and migrated aliases. [Memory code and regression tests](https://github.com/yangskin/Memory/commit/b9866d10f86ced76ae38785e7ecfbe7c58f738a2)
+
+### Marketplace retest with the aligned dev22 runtime
+
+The remote Windows host ran the marketplace expert in balanced mode on an isolated project. The project had its real initialization record and 14 bilingual QA decisions in the same weekly journal, approximately 30,420 characters before the changes. A and B each read project history before editing. Both returned `verified=true` on their first finish. C ran in a fresh WorkBuddy conversation and recovered both reasons from a natural continuation request. The parameter file contained values only. B had paraphrased the user's reason when writing its decision, and C recovered its meaning.
+
+| Development task | Record ID | Independently verified UTF-8 body SHA-256 |
+| --- | --- | --- |
+| A | `mem_20261209_071346_5f633df7bcb74d7c8549ec4fa905cf69` | `bf7403d1e13d461e7153db1b9d700c61fcfdc6000dc6d0fdaf43e932f2424085` |
+| B | `mem_20261209_072653_84a7565eb33d40c6afd622adc74f44e2` | `ea014bbb8cac3cbd807497347052c51988a048a542a53af9ee5d207d100b4c71` |
+
+The compatibility whole-file read still returned 4,110 characters with `response_truncated=true` and omitted both IDs. Independent ID-scoped reads returned the 401-character A body and the 608-character B body. Each contained only its own decision.
+
+### Marketplace retest on the published dev23 initialization
+
+The remote host verified the published init SHA-256 `2052dba7c2c5ded56cac4fd2bfc9394b73852525ba4ddbd49c6ac5fd5c8ee258`, deployed an independent UE project and received all nine readiness checks. The project used Memory `3ad75fc` and a weekly journal of about 30,000 characters with a real initialization record. WorkBuddy 5.12.3 used marketplace expert v1.0.6 and balanced mode in three separate conversations.
+
+Both development conversations ran `task-begin` before editing. A produced `mem_20261209_075714_073e7b85a4a14ab7a09f288526c2dcc0` and B produced `mem_20261209_080510_933e92b3a34d4c9bb388bdfb7e1bba97`. Each first finish returned `verified=true`. Their independently read bodies contained 310 and 494 characters, respectively, with matching digests and no cross-record content. The default weekly read omitted both IDs. B's terminal rendered some Chinese characters incorrectly; the independent UTF-8 body check succeeded.
+
+The fresh conversation proactively ran `task-resume`, recovered both values and reported that the records contained no specific design motivation. The two original requests had supplied distinct reasons. Inspection of each saved record showed that both reasons were already absent when written. The extra workspace log consulted by the expert contained neither set of scenario details. The parameter file, weekly journal and workspace log kept the same digests during recall. Transport integrity passed, while this run failed the acceptance criterion for recovering the creator's reasons.
