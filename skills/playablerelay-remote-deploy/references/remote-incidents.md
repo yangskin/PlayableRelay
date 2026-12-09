@@ -239,3 +239,45 @@ All four changes returned verified=true. A separate read first exceeded the tool
 During private expert creation WorkBuddy produced malformed front matter, corrected it, and checked the prompt body against the candidate again. Expert 1.0.6 updates the install URL and digest in the prompt. Its two archives were checked locally. The desktop test used the already verified 1.0.5 QA role with the dev21 project runtime. No marketplace submission was made. The Codex run exercised the local CLI. ChatGPT desktop UI authorization remains untested.
 
 On the maintainer machine a clean dev21 project also passed provisioning, independent verification and the installed UE capability audit including matching live editor identity, C++ definitions, viewport and gameplay capture. A separate dev20 upgrade wrote and verified a decision while the old Git lock file was exclusively held, retained the replica ID and rolled back all four changes. [Windows release regression](https://github.com/yangskin/PlayableRelay/actions/runs/48101054786) passed.
+
+## Marketplace expert retest interrupted on December 9, 2026
+
+The creator reported that the updated marketplace expert was live. The authorized Windows host initially did not appear in Codex Remote. The existing forwarder still returned HTTP 200 with successful TLS verification. The host reconnected and accepted the marketplace update and validation request in the existing remote chat. The run remained active with no WorkBuddy action or first response, and the host subsequently disappeared again. A backup cloud desktop launch returned Windows `GetCursorPos failed: Access is denied (0x80070005)`.
+
+Marketplace installation, active expert version and Memory behavior remained unverified in this attempt. After reconnecting, check the existing chat before starting anything again. Verify the published expert in the WorkBuddy marketplace and use balanced mode for two ordinary changes and one fresh recall in the isolated dev21 project. Preserve the results of the earlier private-expert test separately.
+
+## Marketplace expert v1.0.6 retest on December 9, 2026
+
+After reconnecting, the remote chat reported that the previous turn was interrupted before any WorkBuddy action. The new run verified the official market detail for 虚幻游戏开发专家 in WorkBuddy 5.12.3. It showed v1.0.6 and developer 正义之伙伴. Each of the three new tasks summoned the expert from that entry and used balanced mode in the existing isolated dev21 project. The QA document contained parameter values only.
+
+| Task | Observed result |
+| --- | --- |
+| A | `task-begin` succeeded before changing the hint duration from 2 to 5 seconds. `task-finish` returned `verified=true` for `mem_20261209_053846_7588497f02484047a3bee22dfd8d3a28`. |
+| B | `task-begin` succeeded before changing interaction recognition distance from 100 to 180 cm. `task-finish` wrote `mem_20261209_054641_eab03ac47331481ebe45aaf109c487ce` and then returned `Decision readback mismatch`. The expert independently recovered the written record and avoided a duplicate write. |
+| C | A fresh task proactively called `task-resume` and received `Prior record ID did not match its content`. It independently found both records and correctly answered both change reasons. The QA document and Git HEAD remained unchanged during recall. |
+
+Independent MCP reads confirmed both IDs and exact reasons. Both records were in the same weekly journal. The default `memory_read get` and a request with `max_chars=32000` each returned 4,110 characters and `response_truncated=true`. Both omitted the target records. The read of lines 140–180 returned both records in full. The second request's reason, verification and remaining-work fields matched the stored entry. The final QA document digest was `af5fd006f3aed017dc336b471d60948aba433aa0cac00f50b4b0a0ab8af9f7fd`. No commit or push was made.
+
+A disposable maintainer fixture reproduced both errors with a 14,927-character pack. Bounded line reads recovered the intended record and reason. The runtime's finish and resume commands use a single whole-path `get` and cannot verify entries outside the returned prefix. The marketplace run exercised this failure on an existing journal. The runtime was kept at the released version for this acceptance.
+
+### Follow-up testing of the dev21 weekly journal
+
+Tests used isolated copies of the published Windows runtime with the pinned project Memory server. The installed `tools/mcp_tasks.py` matched the release manifest SHA-256 `3053c9dd501786e67f573c95e6c7ff93c44dd37f053df3bb9ffd41bfeb7c2633`. Synthetic decisions were written through MCP, with separate connections for readback. The sizes below are observed samples. The serialized response budget depends on both character count and estimated token count.
+
+| Test | Observed result |
+| --- | --- |
+| English journal growth | The short control passed finish and resume. A 10,220-character pack returned in full. At 12,105 characters the response was compressed to a 4,110-character prefix and omitted the latest ID. |
+| Chinese journal growth | The short control passed. A 2,681-character pack returned in full. At 4,567 characters the response was already reduced to 4,110 characters. The response estimated 3,339 tokens against a 3,000-token limit. The newest ID was still visible in that sample; later entries fell outside the prefix. |
+| Write and retry | At 15,875 English or 15,883 Chinese characters before the new write, finish saved one decision and reported a readback mismatch. In each case two identical retries and one changed-reason retry returned the mismatch and left one record with the same ID and pack digest. |
+| New task and resume | With each crowded pack, `mcp-status` still reported Memory available. Both `task-begin` and `task-resume` failed when a selected record was outside the returned prefix. |
+| Bounded readback | Even `max_chars=32000` returned only 4,110 characters with `response_truncated=true` and `truncated=false`. Reading bounded line ranges and checking both flags reconstructed both files exactly. The selected entries had matching IDs and full original fields. |
+| Pack rollover | A long record moved to a second pack and verified successfully. A shorter record still fit in the first pack and failed verification. The first pack reached 63,522 characters. A new session querying an old record still failed after rollover. |
+| Initialization records in a short pack | Before adding a setup marker in the synthetic control, resume returned the same entire pack under both decision IDs. After adding the setup marker it reported success with zero decisions. An independent test using the actual dev21 Memory initialization check reproduced empty history with a verified decision in the same 1,467-character pack. The MCP response for that pack was complete. |
+
+Whole-file reads cause two distinct failures. A truncated response can omit later records. A complete response can contain unrelated records, including the setup marker that causes the whole pack to be filtered out. The follow-up reproduced both behaviors with the published runtime and made no runtime or marketplace update.
+
+### Aligned Memory server and dev22 regression
+
+The independently tested public Memory baseline is `67dc1b5`. Memory `b9866d1` adds the record ID selector to that baseline. The project now follows line and column cursors, checks the ID and body digest on each page, and checks the assembled decision against the original request. The initialization check independently identifies its own records and keeps their verified IDs. A separate decision can quote the entire setup text and still appear in history.
+
+The published-source fixture exercised setup, a journal over the transport limit, two verified transactions, unchanged retries, conflicting retries, fresh recall and SOP recovery across processes and clones. A clean Windows installation of the dev22 runtime also passed `tests/project_mcp_tasks.py`, including disabled services and a deliberately incorrect project binding. The server's historical-pack tests cover duplicate target IDs, quoted entry markers, unrelated duplicates and migrated aliases. [Memory code and regression tests](https://github.com/yangskin/Memory/commit/b9866d10f86ced76ae38785e7ecfbe7c58f738a2)
