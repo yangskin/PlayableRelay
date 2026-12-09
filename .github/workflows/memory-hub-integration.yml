@@ -44,16 +44,16 @@ jobs:
           apt-get install -y -qq curl unzip openssl ca-certificates
           archive="$RUNNER_TEMP/memory-source.zip"
           curl --fail --silent --show-error --location \
-            https://codeload.github.com/yangskin/Memory/zip/b9866d10f86ced76ae38785e7ecfbe7c58f738a2 \
+            https://codeload.github.com/yangskin/Memory/zip/3ad75fc540f6237fc1d4bb37096eb6848555c807 \
             --output "$archive"
-          echo "6e36dc454ebd3c739a73df81a31df037fd4290913951716b6e33e07f7777a479  $archive" | sha256sum --check
+          echo "786b08607fbf5b4565d221f425ef6d1ca7d45c877b004fe153c5ad296a630b8e  $archive" | sha256sum --check
           unzip -q "$archive" -d "$RUNNER_TEMP/memory-source"
           python -m venv "$RUNNER_TEMP/hub-venv"
           "$RUNNER_TEMP/hub-venv/bin/python" -m pip install --quiet \
-            'mcp==1.29.0' "$RUNNER_TEMP/memory-source/Memory-b9866d10f86ced76ae38785e7ecfbe7c58f738a2/memory_hub"
+            'mcp==1.29.0' "$RUNNER_TEMP/memory-source/Memory-3ad75fc540f6237fc1d4bb37096eb6848555c807/memory_hub"
       - name: Run actual MCP to isolated upstream Hub
         shell: bash
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/hub-venv/bin/python" tests/task_memory_hub_integration.py \
-            --upstream-root "$RUNNER_TEMP/memory-source/Memory-b9866d10f86ced76ae38785e7ecfbe7c58f738a2"
+            --upstream-root "$RUNNER_TEMP/memory-source/Memory-3ad75fc540f6237fc1d4bb37096eb6848555c807"

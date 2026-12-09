@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
-CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.15.zip"
+CATALOG = ROOT / "dist/clients/playablerelay-client-catalog-1.0.16.zip"
 
 
 def check(work, candidate):
@@ -50,6 +50,7 @@ def check(work, candidate):
     assert first["status"] == "installed" and skill.is_file()
     assert run("Install", "-Archive", CATALOG)["status"] == "reused"
     for version, tag, prior_digest in (
+        ("1.0.15", "clients-v1.0.15", "31d6843d227dc655d8a5acec155816a84cb9dc9134555c9c8153118f5888883f"),
         ("1.0.14", "clients-v1.0.14", "6a5dd6ae0b843ac0df69bc88d0fc1fd6947920e4ea6c32289640ac3a0074bac7"),
         ("1.0.13", "clients-v1.0.13", "917969352a53b4944147b9112b0d82084aaa201cfba199e5b2f6e18a9d9ea700"),
         ("1.0.12", "clients-v1.0.12", "03ea25ebb4b91d74622d3652fea4fa2ce94c5b60e9230e575f94ef79e83506ec"),
