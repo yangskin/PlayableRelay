@@ -57,12 +57,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      # WorkBuddy's compressed text must match the published ZIP byte for byte.
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.13.10'
+          enable-cache: false
       - name: Build the pinned client and prepare isolated mounts
         shell: pwsh
         run: |
           python tools/package.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tools/package_client_skills.py
+          uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory cold-input, cold-evidence | Out-Null
           $settings = Get-Content -Raw clients/marketplace.json | ConvertFrom-Json
@@ -249,6 +254,11 @@ jobs:
         run: python tests/playtest_delivery.py
       - name: Build the standalone remote deployment skill and SOP
         run: python tools/package_remote_skill.py
+      # WorkBuddy's compressed text must match the published ZIP byte for byte.
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.13.10'
+          enable-cache: false
       - name: Build and test native client imports against the pinned runtime
         env:
           GH_TOKEN: ${{ github.token }}
@@ -269,9 +279,9 @@ jobs:
             gh release download $env:GITHUB_REF_NAME --pattern 'playablerelay-workbuddy-*.zip' --pattern 'playablerelay-client-catalog-*.zip' --pattern 'playablerelay-claude-skill-*.zip' --pattern 'playablerelay-chatgpt-plugin-*.zip' --pattern SHA256SUMS --dir $clientDir
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-          python tools/package_client_skills.py --init-archive $archive
+          uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py --init-archive $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/client_skills.py --archives $clientDir --init-archive $archive
+          uv run --locked --managed-python --python 3.15.2 python tests/client_skills.py --archives $clientDir --init-archive $archive
       - name: Test the public installer with Windows PowerShell 5.1
         run: |
           if ('${{ github.ref }}' -eq 'refs/heads/main' -or '${{ github.ref_type }}' -eq 'tag') {

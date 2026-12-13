@@ -42,7 +42,7 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 **虚幻游戏开发专家**可选[标准包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.19/playablerelay-workbuddy-expert-1.0.11.zip)或[轻量包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.19/playablerelay-workbuddy-expert-1.0.11-lite.zip)。包内包含 [专家配置](workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.19。轻量版 `-lite.zip` 按需安装技能。专家优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
 
-从已验证的客户端包运行 `uv run --locked python tools/package_workbuddy_expert.py`，再运行 `uv run --locked --with pyyaml python tests/workbuddy_expert.py`。[提示词审阅稿与对话用例](workbuddy-expert-review.md)供原生客户端验收使用。
+Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩库差异改变 ZIP 摘要。用户安装时无需准备这个环境。从已验证的客户端包运行 `uv run --locked --managed-python --python 3.15.2 python tools/package_workbuddy_expert.py`，再运行 `uv run --locked --managed-python --python 3.15.2 --with pyyaml python tests/workbuddy_expert.py`。[提示词审阅稿与对话用例](workbuddy-expert-review.md)供原生客户端验收使用。
 
 重新提交时上传本页对应的原文件，在「配置技能」选择「重新上传」，核对预览名称「虚幻游戏开发」、版本、头像和分类，再提交审核。
 
@@ -93,8 +93,8 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 将已发布的 `playablerelay-init-0.2.0.dev27.zip` 放在 `dist/skills/`，或为构建和测试命令传入相同的 `--init-archive`。维护者从仓库根目录执行以下命令。仅用户安装时无需预装这些开发工具。
 
 ```powershell
-uv run --locked python tools/package_client_skills.py --marketplace
-uv run --locked --with pyyaml python tests/client_skills.py --marketplace --codex codex --claude claude
+uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py --marketplace
+uv run --locked --managed-python --python 3.15.2 --with pyyaml python tests/client_skills.py --marketplace --codex codex --claude claude
 Get-Content dist/marketplace/SHA256SUMS
 ```
 

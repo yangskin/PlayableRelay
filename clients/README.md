@@ -50,11 +50,13 @@ Use the [publisher guide](marketplace.md) to choose the correct archive, check t
 
 ## Build and verify
 
+On Windows use uv 0.13.10 and its managed Python 3.15.2 for client and expert ZIPs. Different DEFLATE implementations change the archive checksum even when all extracted files match. This build pin is independent of the installed tool and editor interpreters.
+
 The packaging input is the exact init ZIP from the [public dev27 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev27). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP, so users can plan without GitHub credentials, Git, Python or uv. Provisioning uses the normal dependency sources and Windows permissions.
 
 ```powershell
-uv run --locked python tools/package_client_skills.py
-uv run --locked python tests/client_skills.py --codex codex --claude claude
+uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py
+uv run --locked --managed-python --python 3.15.2 python tests/client_skills.py --codex codex --claude claude
 ```
 
 The CLI flags are optional. Supply actual executable paths when the tools are installed outside PATH. The test uses temporary client profiles and a fresh independent workspace.
