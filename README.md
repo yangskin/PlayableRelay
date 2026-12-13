@@ -27,24 +27,26 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.17）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.17/playablerelay-workbuddy-1.0.17.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+[下载轻量专家 1.0.11](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.19/playablerelay-workbuddy-expert-1.0.11-lite.zip) 和下方独立技能，分别按专家和技能导入。也可选择[内置技能的标准专家包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.19/playablerelay-workbuddy-expert-1.0.11.zip)，无需重复安装同名技能。仅需技能时直接使用下面的 ZIP。
 
-> 帮我搭好 UE 开发环境。
+[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.19）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.19/playablerelay-workbuddy-1.0.19.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+
+> 帮我搭好 UE 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。
 
 - 刚装好引擎时，可以说「我刚装好 Unreal，帮我建个能跑起来的项目。」
 - 已有项目时，在项目目录里问「帮我看看这个虚幻项目能不能正常运行。」
 
 ### Codex 等支持本机执行的助手
 
-首次使用时，发送带安装指南的这句话。
+首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md 帮我搭好虚幻引擎开发环境。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.19/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.19 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
 当前支持 **Windows 和 UE 5.9**。你可以直接说 UE、Unreal 或虚幻引擎，助手会检查本机版本。如果缺少引擎，按提示通过 Epic Games Launcher 安装，再回到原对话说「已装好，请继续」。部分工具安装需要 Windows 授权。
 
-看到 `ready` 和 `.uproject` 路径，就可以打开项目所在目录。默认目录为 `%USERPROFILE%\Unreal Projects\MyFirstUE`。以后可以直接说「帮我保存并同步」。准备好至少一页策划案并确认开始后，再让助手实现具体玩法。
+等独立验证 `verify-project` 返回 `ready`、`nextAction=null` 和 `.uproject` 路径，就可以打开项目所在目录。默认目录为 `%USERPROFILE%\Unreal Projects\MyFirstUE`。以后可以直接说「帮我保存并同步」。准备好至少一页策划案并确认开始后，再让助手实现具体玩法。
 
 [各客户端安装方式](clients/README.md) · [网络受限时准备离线材料](docs/offline.md) · [上架指南与候选包](clients/marketplace.md)
 
@@ -54,17 +56,19 @@
 
 开发前工程会检查 Memory 和 UEEditor 的项目连接，读取此前决定。修改完成后，Agent 应写入原因、证据和遗留事项，再通过独立连接读回。检查编辑器工具无需启动 UE。操作场景前还需确认正在运行的编辑器属于本工程。旧工程须单独评估运行时和工程技能更新。
 
+[UE 5.9 正式版与 Fab 验收记录](docs/validation/ue59-release.md)涵盖两台机器上的工程部署和原生 MCP 实测。部署无需登录 Fab。
+
 ## Quick start in English
 
 Set up Unreal Engine for AI-assisted development in one step. Describe what you want in everyday language, then work with AI to build features, edit and import models, test changes and save your progress.
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://github.com/yangskin/PlayableRelay/blob/main/INSTALL.md to set up my Unreal development environment.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.19/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.19 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.17)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.19)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 
