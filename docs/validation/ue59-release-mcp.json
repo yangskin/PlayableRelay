@@ -1,0 +1,804 @@
+{
+  "date": "2026-12-14",
+  "engine": "5.9.0",
+  "changelist": 61469031,
+  "release": "0.2.0.dev27",
+  "initSha256": "c0b80d7a190283d00d3275a726a59123b5a0617041c5b2bdbf8c4aedecf338d2",
+  "localEditor": {
+    "protocol": "2025-11-25",
+    "topLevel": [
+      "call_tool",
+      "describe_tools",
+      "describe_toolsets",
+      "list_toolsets"
+    ],
+    "toolsetSamples": [
+      120,
+      120
+    ],
+    "toolsetCount": 120,
+    "nativeToolCount": 2357,
+    "access": {
+      "read": 970,
+      "write": 1297,
+      "execute": 90
+    },
+    "probeReportSha256": "560dfd6bbe74f23bcbb091a571f0d8d94a1da0a75a009e74ab4ca8bf210e5b39",
+    "probes": {
+      "PluginToolset.PluginToolset.ListEnabledPlugins": {
+        "status": "passed",
+        "arguments": {},
+        "items": 317
+      },
+      "ConfigSettingsToolset.ConfigSettingsToolset.ListContainers": {
+        "status": "passed",
+        "arguments": {},
+        "items": 3
+      },
+      "DataflowEditor.DataflowScriptingSubsystem.ListDataflowAssetClasses": {
+        "status": "passed",
+        "arguments": {},
+        "items": 4
+      },
+      "UMGEditor.WidgetBlueprintEditorSubsystem.ListWidgetClasses": {
+        "status": "passed",
+        "arguments": {},
+        "items": 133
+      },
+      "SceneCaptureToolset.SceneCaptureToolset.ListWorlds": {
+        "status": "passed",
+        "arguments": {},
+        "items": 1
+      },
+      "PCGToolset.PCGToolset.ListNativeNodes": {
+        "status": "passed",
+        "arguments": {},
+        "items": 212
+      },
+      "PerfToolset.StatsToolset.ListStatGroups": {
+        "status": "passed",
+        "arguments": {},
+        "items": 199
+      },
+      "PerfToolset.MemoryToolset.GetProcessMemory": {
+        "status": "passed",
+        "arguments": {},
+        "fields": [
+          "availablePhysicalBytes",
+          "peakUsedPhysicalBytes",
+          "peakUsedPrivatePhysicalBytes",
+          "peakUsedVirtualBytes",
+          "totalPhysicalBytes",
+          "usedPhysicalBytes",
+          "usedPrivatePhysicalBytes",
+          "usedVirtualBytes"
+        ]
+      },
+      "FabToolset.FabToolset.SearchFabListings": {
+        "status": "passed",
+        "arguments": {
+          "keywords": "trees",
+          "bFreeOnly": true,
+          "count": 3
+        },
+        "matches": 3,
+        "idField": "listingId"
+      },
+      "FabToolset.FabToolset.SearchFabSellers": {
+        "status": "passed",
+        "arguments": {
+          "sellerName": "Quixel",
+          "count": 3
+        },
+        "matches": 3,
+        "idField": "sellerId"
+      }
+    },
+    "fabTools": {
+      "FabToolset.FabToolset.SearchFabSellers": "read",
+      "FabToolset.FabToolset.SearchFabMyLibrary": "read",
+      "FabToolset.FabToolset.SearchFabListings": "read",
+      "FabToolset.FabToolset.InstallFabListing": "write",
+      "FabToolset.FabToolset.GetFabListingDetails": "read",
+      "FabToolset.FabToolset.FabSignIn": "write"
+    },
+    "toolsets": {
+      "AIAssistantEditor.AIAssistantToolset": {
+        "total": 2,
+        "read": 2
+      },
+      "AIModuleToolset.BehaviorTreeToolset": {
+        "total": 25,
+        "write": 16,
+        "read": 9
+      },
+      "AIModuleToolset.EnvironmentQueryToolset": {
+        "total": 14,
+        "write": 8,
+        "read": 6
+      },
+      "AgentPluginToolset.AgentPluginToolset": {
+        "total": 2,
+        "read": 2
+      },
+      "AnimBlueprintToolset.AnimBlueprintDslToolset": {
+        "total": 5,
+        "write": 2,
+        "read": 3
+      },
+      "AnimationAssistantToolset.SequencerDirectorToolset": {
+        "total": 4,
+        "write": 4
+      },
+      "AutomationTestToolset.AutomationTestToolset": {
+        "total": 7,
+        "write": 2,
+        "execute": 2,
+        "read": 3
+      },
+      "BlueprintToolsets.BlueprintDslToolset": {
+        "total": 7,
+        "write": 2,
+        "read": 5
+      },
+      "BlueprintToolsets.BlueprintToolset": {
+        "total": 97,
+        "write": 63,
+        "read": 34
+      },
+      "ChaosClothAssetToolset.ChaosClothAssetToolset": {
+        "total": 7,
+        "write": 4,
+        "read": 3
+      },
+      "CheatsToolset.CheatsToolset": {
+        "total": 2,
+        "read": 1,
+        "write": 1
+      },
+      "CommonUIToolset.CommonUIToolset": {
+        "total": 15,
+        "write": 8,
+        "read": 7
+      },
+      "ConfigSettingsToolset.ConfigSettingsToolset": {
+        "total": 12,
+        "write": 4,
+        "read": 8
+      },
+      "ControlRigEditor.ControlRigSequencerEditorLibrary": {
+        "total": 238,
+        "write": 169,
+        "read": 69
+      },
+      "CustomizableObjectEditor.CustomizableObjectScriptingSubsystem": {
+        "total": 78,
+        "write": 55,
+        "read": 23
+      },
+      "DataRegistryToolset.DataRegistryTools": {
+        "total": 7,
+        "read": 7
+      },
+      "DataflowAgent.DataflowAgentToolset": {
+        "total": 23,
+        "write": 16,
+        "read": 7
+      },
+      "DataflowEditor.DataflowScriptingSubsystem": {
+        "total": 47,
+        "write": 38,
+        "read": 9
+      },
+      "EaseCurveTool.EaseCurveToolSubsystem": {
+        "total": 4,
+        "read": 2,
+        "write": 2
+      },
+      "EditorToolset.ActorToolset": {
+        "total": 22,
+        "write": 9,
+        "read": 13
+      },
+      "EditorToolset.AssetToolset": {
+        "total": 24,
+        "read": 14,
+        "write": 10
+      },
+      "EditorToolset.CurveAtlasToolset": {
+        "total": 13,
+        "write": 8,
+        "read": 5
+      },
+      "EditorToolset.CurveTableToolset": {
+        "total": 10,
+        "write": 7,
+        "read": 3
+      },
+      "EditorToolset.DataAssetToolset": {
+        "total": 2,
+        "read": 1,
+        "write": 1
+      },
+      "EditorToolset.DataTableToolset": {
+        "total": 11,
+        "write": 6,
+        "read": 5
+      },
+      "EditorToolset.EditorAppToolset": {
+        "total": 43,
+        "read": 21,
+        "write": 21,
+        "execute": 1
+      },
+      "EditorToolset.LevelToolset": {
+        "total": 37,
+        "write": 22,
+        "read": 15
+      },
+      "EditorToolset.MaterialInstanceToolset": {
+        "total": 14,
+        "write": 8,
+        "read": 6
+      },
+      "EditorToolset.MaterialToolset": {
+        "total": 25,
+        "write": 14,
+        "read": 11
+      },
+      "EditorToolset.ObjectToolset": {
+        "total": 7,
+        "write": 2,
+        "read": 5
+      },
+      "EditorToolset.PrimitiveToolset": {
+        "total": 4,
+        "write": 4
+      },
+      "EditorToolset.SkeletalMeshToolset": {
+        "total": 22,
+        "write": 7,
+        "read": 15
+      },
+      "EditorToolset.SoundWaveToolset": {
+        "total": 2,
+        "write": 2
+      },
+      "EditorToolset.StaticMeshToolset": {
+        "total": 22,
+        "write": 11,
+        "read": 11
+      },
+      "EditorToolset.StringTableToolset": {
+        "total": 9,
+        "write": 4,
+        "read": 5
+      },
+      "EditorToolset.TextureToolset": {
+        "total": 4,
+        "read": 2,
+        "write": 2
+      },
+      "EditorToolset.UndoHistoryToolset": {
+        "total": 4,
+        "execute": 4
+      },
+      "EditorToolset.UserDefinedEnumToolset": {
+        "total": 8,
+        "write": 6,
+        "read": 2
+      },
+      "EditorToolset.UserDefinedStructToolset": {
+        "total": 14,
+        "write": 12,
+        "read": 2
+      },
+      "Engine.ConsoleSubsystem": {
+        "total": 5,
+        "write": 1,
+        "read": 3,
+        "execute": 1
+      },
+      "Engine.LogSubsystem": {
+        "total": 4,
+        "write": 1,
+        "read": 3
+      },
+      "Engine.WorldPartitionBlueprintLibrary": {
+        "total": 2,
+        "write": 2
+      },
+      "FabToolset.FabToolset": {
+        "total": 6,
+        "read": 4,
+        "write": 2
+      },
+      "FileSystemToolset.FileSystemToolset": {
+        "total": 9,
+        "write": 6,
+        "read": 3
+      },
+      "GASToolsets.AbilitySystemInspectorToolset": {
+        "total": 4,
+        "read": 4
+      },
+      "GASToolsets.AttributeSetToolset": {
+        "total": 2,
+        "read": 2
+      },
+      "GASToolsets.GameplayAbilityToolset": {
+        "total": 1,
+        "write": 1
+      },
+      "GASToolsets.GameplayCueToolset": {
+        "total": 7,
+        "write": 3,
+        "read": 3,
+        "execute": 1
+      },
+      "GameFeaturesToolset.GameFeaturesToolset": {
+        "total": 14,
+        "write": 7,
+        "read": 7
+      },
+      "GameplayTagsToolset.GameplayTagsToolset": {
+        "total": 11,
+        "write": 5,
+        "read": 6
+      },
+      "IKRigEditor.IKRetargetEvaluationToolset": {
+        "total": 13,
+        "read": 10,
+        "execute": 2,
+        "write": 1
+      },
+      "IKRigEditor.IKRetargetOpToolset": {
+        "total": 70,
+        "write": 39,
+        "read": 31
+      },
+      "IKRigEditor.IKRetargeterToolset": {
+        "total": 89,
+        "read": 38,
+        "write": 51
+      },
+      "IKRigEditor.IKRigSolverToolset": {
+        "total": 20,
+        "write": 10,
+        "read": 10
+      },
+      "IKRigEditor.IKRigToolset": {
+        "total": 63,
+        "read": 29,
+        "write": 34
+      },
+      "InputToolset.InputToolset": {
+        "total": 2,
+        "read": 1,
+        "write": 1
+      },
+      "LevelSequenceEditor.LevelSequenceEditorBlueprintLibrary": {
+        "total": 36,
+        "write": 15,
+        "read": 21
+      },
+      "LevelSequenceEditor.LevelSequenceEditorSubsystem": {
+        "total": 145,
+        "write": 93,
+        "read": 52
+      },
+      "LiveCodingToolset.LiveCodingToolset": {
+        "total": 3,
+        "read": 1,
+        "execute": 2
+      },
+      "MVVMToolset.MVVMToolset": {
+        "total": 36,
+        "write": 19,
+        "read": 14,
+        "execute": 3
+      },
+      "MediaToolset.MediaToolset": {
+        "total": 4,
+        "read": 4
+      },
+      "MetaSoundToolset.MetaSoundAuthoringToolset": {
+        "total": 24,
+        "write": 23,
+        "read": 1
+      },
+      "MetaSoundToolset.MetaSoundDiscoveryToolset": {
+        "total": 7,
+        "read": 7
+      },
+      "MetaSoundToolset.MetaSoundInspectionToolset": {
+        "total": 13,
+        "read": 13
+      },
+      "NavMeshToolset.NavMeshToolset": {
+        "total": 21,
+        "read": 21
+      },
+      "NiagaraToolsets.NiagaraToolset_Assets": {
+        "total": 4,
+        "write": 1,
+        "read": 3
+      },
+      "NiagaraToolsets.NiagaraToolset_Blueprint": {
+        "total": 2,
+        "write": 2
+      },
+      "NiagaraToolsets.NiagaraToolset_Component": {
+        "total": 4,
+        "write": 2,
+        "read": 2
+      },
+      "NiagaraToolsets.NiagaraToolset_Info": {
+        "total": 1,
+        "read": 1
+      },
+      "NiagaraToolsets.NiagaraToolset_System": {
+        "total": 46,
+        "write": 18,
+        "read": 28
+      },
+      "OptimusScripting.DeformerGraphScriptingSubsystem": {
+        "total": 62,
+        "write": 54,
+        "read": 8
+      },
+      "PCGEditor.PCGEditorSubsystem": {
+        "total": 42,
+        "read": 14,
+        "write": 26,
+        "execute": 2
+      },
+      "PCGToolset.PCGSpatialToolset": {
+        "total": 1,
+        "execute": 1
+      },
+      "PCGToolset.PCGToolset": {
+        "total": 32,
+        "read": 11,
+        "write": 20,
+        "execute": 1
+      },
+      "PerfToolset.CsvProfilerToolset": {
+        "total": 5,
+        "execute": 5
+      },
+      "PerfToolset.GpuProfilerToolset": {
+        "total": 1,
+        "read": 1
+      },
+      "PerfToolset.MemoryToolset": {
+        "total": 1,
+        "read": 1
+      },
+      "PerfToolset.StatsToolset": {
+        "total": 4,
+        "read": 4
+      },
+      "PhysicsToolsets.PhysicsAssetToolset": {
+        "total": 17,
+        "write": 12,
+        "read": 5
+      },
+      "PluginToolset.PluginToolset": {
+        "total": 24,
+        "read": 14,
+        "write": 10
+      },
+      "RewindDebuggerToolset.RewindDebuggerToolset": {
+        "total": 12,
+        "write": 5,
+        "read": 7
+      },
+      "RewindDebuggerVLogToolset.RewindDebuggerVLogToolset": {
+        "total": 1,
+        "read": 1
+      },
+      "SceneCaptureToolset.SceneCaptureToolset": {
+        "total": 14,
+        "execute": 3,
+        "read": 11
+      },
+      "SequenceValidator.SequenceValidatorSubsystem": {
+        "total": 2,
+        "read": 2
+      },
+      "SequencerAnimTools.SequencerAnimToolsEditorLibrary": {
+        "total": 29,
+        "write": 21,
+        "read": 8
+      },
+      "SequencerScripting.MovieSceneBindingExtensions": {
+        "total": 9,
+        "write": 4,
+        "read": 5
+      },
+      "SequencerScripting.MovieSceneBindingTagExtensions": {
+        "total": 5,
+        "write": 3,
+        "read": 2
+      },
+      "SequencerScripting.MovieSceneConditionExtensions": {
+        "total": 9,
+        "write": 6,
+        "read": 3
+      },
+      "SequencerScripting.MovieSceneDoubleVectorTrackExtensions": {
+        "total": 2,
+        "write": 1,
+        "read": 1
+      },
+      "SequencerScripting.MovieSceneEventTrackExtensions": {
+        "total": 2,
+        "write": 2
+      },
+      "SequencerScripting.MovieSceneFloatVectorTrackExtensions": {
+        "total": 2,
+        "write": 1,
+        "read": 1
+      },
+      "SequencerScripting.MovieSceneFolderExtensions": {
+        "total": 15,
+        "write": 9,
+        "read": 6
+      },
+      "SequencerScripting.MovieScenePropertyTrackExtensions": {
+        "total": 4,
+        "write": 3,
+        "read": 1
+      },
+      "SequencerScripting.MovieSceneSectionEasingExtensions": {
+        "total": 4,
+        "write": 2,
+        "read": 2
+      },
+      "SequencerScripting.MovieSceneSectionExtensions": {
+        "total": 65,
+        "write": 34,
+        "read": 31
+      },
+      "SequencerScripting.MovieSceneSequenceExtensions": {
+        "total": 50,
+        "write": 24,
+        "read": 26
+      },
+      "SequencerScripting.MovieSceneTimeWarpExtensions": {
+        "total": 6,
+        "write": 2,
+        "read": 4
+      },
+      "SequencerScripting.MovieSceneTrackExtensions": {
+        "total": 16,
+        "write": 7,
+        "read": 9
+      },
+      "SequencerScriptingEditor.SequencerToolsFunctionLibrary": {
+        "total": 11,
+        "write": 9,
+        "read": 2
+      },
+      "ShellToolset.ShellToolset": {
+        "total": 3,
+        "execute": 2,
+        "read": 1
+      },
+      "SkeletalMeshEditor.SkeletalMeshEditorSubsystem": {
+        "total": 40,
+        "write": 24,
+        "read": 16
+      },
+      "SkeletalMeshModelingTools.SkeletalMeshConversionSubsystem": {
+        "total": 1,
+        "write": 1
+      },
+      "SlateDebugger.SlateDebuggerSubsystem": {
+        "total": 9,
+        "write": 3,
+        "read": 6
+      },
+      "SlateInspectorToolset.SlateInspectorToolset": {
+        "total": 30,
+        "write": 7,
+        "read": 7,
+        "execute": 16
+      },
+      "SourceControl.SourceControlHelpers": {
+        "total": 42,
+        "read": 19,
+        "write": 14,
+        "execute": 9
+      },
+      "TemplateSequenceEditor.TemplateSequenceEditorSubsystem": {
+        "total": 2,
+        "write": 1,
+        "read": 1
+      },
+      "TextureGraphToolset.TextureGraphTools": {
+        "total": 18,
+        "execute": 18
+      },
+      "ToolsetRegistry.AgentSkillToolset": {
+        "total": 4,
+        "write": 2,
+        "read": 2
+      },
+      "UMGEditor.UMGDebuggerSubsystem": {
+        "total": 6,
+        "write": 4,
+        "read": 2
+      },
+      "UMGEditor.WidgetBlueprintEditorSubsystem": {
+        "total": 47,
+        "write": 32,
+        "read": 15
+      },
+      "UnrealEd.EditorActorSubsystem": {
+        "total": 1,
+        "read": 1
+      },
+      "WidgetExecutor.WidgetExecutorSubsystem": {
+        "total": 24,
+        "execute": 16,
+        "read": 3,
+        "write": 5
+      },
+      "WidgetFinder.WidgetFinderSubsystem": {
+        "total": 8,
+        "read": 4,
+        "write": 4
+      },
+      "WidgetStaticAnalysisToolset.WidgetStaticAnalysisToolset": {
+        "total": 5,
+        "read": 5
+      },
+      "WorldConditionsToolset.WorldConditionTools": {
+        "total": 2,
+        "read": 2
+      },
+      "animation_toolset.toolsets.controlrig.ControlRigTools": {
+        "total": 44,
+        "write": 23,
+        "read": 21
+      },
+      "conversation_toolset.toolsets.conversation.ConversationTools": {
+        "total": 7,
+        "read": 7
+      },
+      "editor_toolset.toolsets.blueprint_diff.BlueprintDiffTools": {
+        "total": 3,
+        "write": 3
+      },
+      "editor_toolset.toolsets.python_scripting.PythonScriptingTools": {
+        "total": 4,
+        "read": 3,
+        "execute": 1
+      },
+      "state_tree_toolset.state_tree.StateTreeToolset": {
+        "total": 49,
+        "read": 17,
+        "write": 32
+      }
+    }
+  },
+  "fabAgentApi": {
+    "httpStatus": [
+      200,
+      200,
+      200
+    ],
+    "listingMatches": 3,
+    "sellerMatches": 3,
+    "detailUidMatched": true
+  },
+  "localInsights": {
+    "protocol": "2025-06-18",
+    "serverVersion": "1.7.6",
+    "changelist": 61469031,
+    "loadedTraces": 0,
+    "topLevel": [
+      "trace_open",
+      "list_toolsets",
+      "describe_toolset",
+      "call_tool"
+    ],
+    "toolsets": {
+      "trace-assets": [
+        "trace_asset_load_requests"
+      ],
+      "trace-cpu": [
+        "trace_compare_frames",
+        "trace_counter_values",
+        "trace_csv_frames",
+        "trace_frame_details",
+        "trace_frame_summary",
+        "trace_hitch_analysis",
+        "trace_overview",
+        "trace_regions",
+        "trace_session_info",
+        "trace_timing_calltree",
+        "trace_timing_summary"
+      ],
+      "trace-export": [
+        "trace_export_stream"
+      ],
+      "trace-gpu": [
+        "trace_gpu_frame_summary",
+        "trace_gpu_overview",
+        "trace_gpu_queues"
+      ],
+      "trace-live": [
+        "trace_bookmark",
+        "trace_channels",
+        "trace_pause",
+        "trace_resume",
+        "trace_screenshot",
+        "trace_start",
+        "trace_stop",
+        "trace_target_status",
+        "trace_targets"
+      ],
+      "trace-logs": [
+        "trace_log_messages",
+        "trace_log_summary"
+      ],
+      "trace-memory": [
+        "trace_memory_by_package",
+        "trace_memory_growth",
+        "trace_memory_overview",
+        "trace_memory_timeline"
+      ],
+      "trace-net": [
+        "trace_net_event_timeline",
+        "trace_net_hitches",
+        "trace_net_huge_object_breakdown",
+        "trace_net_huge_objects",
+        "trace_net_object_costs",
+        "trace_net_stats"
+      ],
+      "trace-objects": [
+        "trace_object_classes",
+        "trace_object_instances",
+        "trace_object_overview"
+      ],
+      "trace-session": [
+        "server_info",
+        "trace_close",
+        "trace_sessions"
+      ],
+      "trace-verse": [
+        "trace_verse_calltree",
+        "trace_verse_lines",
+        "trace_verse_summary",
+        "trace_verse_timeline"
+      ]
+    },
+    "reportSha256": "dc22a4abf018411ce9c3724ef1e3fb78b67a40204ac28f564f0c5dc7597b95e7"
+  },
+  "remoteEditor": {
+    "samples": {
+      "fab-public": [
+        115,
+        120,
+        120
+      ],
+      "local": [
+        115,
+        120,
+        120
+      ]
+    },
+    "nativeToolCount": 2357,
+    "passed": {
+      "fab-public": 10,
+      "local": 8
+    },
+    "pieRun": "5ca15fab7110408b9981ac3db37a8491",
+    "indexSha256": "c70c7dda9a323fa40199fad5f82c5945c4a6252ff0578966ed8a21e418a11a3d",
+    "screenshotSha256": "d654c2d1dcb42b4531a5c7b7a3819b1477732a2beb9d2808cb8eb67835cbeb4c",
+    "summarySha256": "5da3a58231a93f28157dbd2abd5e35fb23a56bed0798dcf7b39691d232417f9f"
+  }
+}

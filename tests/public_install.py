@@ -58,6 +58,8 @@ def check(work, candidate):
     assert first["status"] == "installed" and skill.is_file()
     assert run("Install", "-Archive", catalog)["status"] == "reused"
     for version, tag, prior_digest in (
+        ("1.0.18", "clients-v1.0.18", "3bd05a9efc7cc890f7c4d25b38ae6f8c792e21cd0e35bfbd358004d95351ea71"),
+        ("1.0.17", "clients-v1.0.17", "7d8a697b56ec17de63ec5212ed7b3fd40ce25c6d81f561a5702dd8558dc4e96f"),
         ("1.0.16", "clients-v1.0.16", "72c5b9a1c1202758ba00d84d7812c778ed4e0a737f19295cf803a437cfefc53c"),
         ("1.0.15", "clients-v1.0.15", "31d6843d227dc655d8a5acec155816a84cb9dc9134555c9c8153118f5888883f"),
         ("1.0.14", "clients-v1.0.14", "6a5dd6ae0b843ac0df69bc88d0fc1fd6947920e4ea6c32289640ac3a0074bac7"),

@@ -23,6 +23,7 @@ param(
     [string] $SddSpace,
     [string] $SddReceipt,
     [string] $ReportPath,
+    [ValidateSet('local','fab-public')][string] $Probe,
     [string] $Project,
     [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
@@ -193,7 +194,7 @@ try {
         Write-Output 'relay.cmd record-actor-properties -Project FILE -Name TASK -ArgsFile REQUEST.json | compare-actor-properties -Project FILE -Name TASK'
         Write-Output 'relay.cmd mcp-status|task-begin|task-resume|task-checkpoint|task-finish -Project FILE [-ArgsFile REQUEST.json]'
         Write-Output 'relay.cmd task-memory -Project FILE -MemoryTool memory_read|memory_write|memory_task_sync -ArgsFile REQUEST.json'
-        Write-Output 'relay.cmd discover-editor-tools -Project FILE [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd discover-editor-tools -Project FILE [-EngineRoot DIR] [-ReportPath JSON] [-Probe local|fab-public]'
         Write-Output 'relay.cmd prepare-media-tools [-Offline -InstallerDirectory DIR]'
         Write-Output 'relay.cmd editor-mcp -Project FILE [-Name MCP_TOOL] [-ArgsFile REQUEST.json]'
         Write-Output 'relay.cmd capture-gameplay -Project FILE [-DurationSeconds N] [-FrameRate N] [-ReportDir DIR]'
@@ -259,7 +260,7 @@ try {
             'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
             'find-object'=@('EngineRoot','Name','Map','ReportDir');
             'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
-            'discover-editor-tools'=@('EngineRoot','ReportPath')
+            'discover-editor-tools'=@('EngineRoot','ReportPath','Probe')
         }
         $request = @{}
         foreach ($key in $allowed[$Action]) { if ($PSBoundParameters.ContainsKey($key) -and $PSBoundParameters[$key]) { $request[$key]=[string]$PSBoundParameters[$key] } }

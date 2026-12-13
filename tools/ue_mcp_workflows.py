@@ -70,7 +70,7 @@ WORKFLOWS = {
     'find-object': ('Find named instances in the saved map, including ambiguous matches.', ('EngineRoot','Name','Map','ReportDir')),
     'package-playtest': ('Build a Windows playtest from the specified project revision.',
                          ('EngineRoot','Revision','Destination','ControlsFile','Map')),
-    'discover-editor-tools': ('Inspect the native UE toolsets available to this project.', ('EngineRoot','ReportPath')),
+    'discover-editor-tools': ('Read native Unreal MCP schemas. Optional Probe=local tests read-only tools. Probe=fab-public also searches public Fab listings and sellers.', ('EngineRoot','ReportPath','Probe')),
 }
 
 CAPTURE_PROPERTIES = {
@@ -250,10 +250,11 @@ def run_workflow(project, action, params):
         rel = script.relative_to(root).as_posix()
         if manifest.get('files', {}).get(rel) != sha256(extended_path(script).read_bytes()).hexdigest():
             raise ValueError('Workflow script differs from the installed release manifest.')
-        if action in ('install-platforming-template-assets', 'install-template-assets'):
-            for name in ('tools/ue_platforming_template.py', 'scripts/engine.ps1'):
+        if action in ('discover-editor-tools', 'install-platforming-template-assets', 'install-template-assets'):
+            worker = 'tools/ue_list_editor_tools.py' if action == 'discover-editor-tools' else 'tools/ue_platforming_template.py'
+            for name in (worker, 'scripts/engine.ps1'):
                 if sha256(extended_path(root / name).read_bytes()).hexdigest() != manifest['files'].get(name):
-                    raise ValueError('Template workflow differs from the installed manifest: ' + name)
+                    raise ValueError(f'{action} differs from the installed manifest: {name}')
         if asset:
             skill_dir = 'skills/unreal-asset-reimport/scripts/'
             files = ['tools/ue_live_asset.py', 'scripts/engine.ps1', 'tools/ue_asset_process.py', 'tools/ue_asset_contract.py']
@@ -280,7 +281,7 @@ def run_workflow(project, action, params):
         result = {'success': proc.returncode == 0, 'action': action, 'stdout': proc.stdout, 'exitCode': proc.returncode}
         if proc.returncode:
             result.update(error='project_workflow_failed', recovery='Inspect the reported step and its log before retrying.')
-        wants_receipt = (asset or action in ('open-editor', 'generate-cpp-database', 'prepare-cpp-index', 'install-platforming-template-assets','install-template-assets')
+        wants_receipt = (asset or action in ('open-editor', 'discover-editor-tools', 'generate-cpp-database', 'prepare-cpp-index', 'install-platforming-template-assets','install-template-assets')
                          or (action == 'test' and 'TestName' in params))
         if wants_receipt and proc.stdout.strip():
             try:
@@ -351,6 +352,8 @@ def register(server, project):
     for action, (summary, fields) in WORKFLOWS.items():
         name = action.replace('-', '_')
         schema = {'type':'object', 'properties':{f:{'type':'string'} for f in fields}, 'additionalProperties':False}
+        if action == 'discover-editor-tools':
+            schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'open-editor':
             schema['properties']['Mode']['enum'] = ['window','offscreen']
         if action == 'install-template-assets':

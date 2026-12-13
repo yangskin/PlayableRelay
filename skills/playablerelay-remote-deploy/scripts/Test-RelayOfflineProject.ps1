@@ -72,8 +72,10 @@ try {
     $receipt = $reply.receipt
     if (!$reply.success -or $receipt.status -ne 'passed' -or $receipt.project -ine $descriptor -or !$receipt.runId) { throw 'Saved-map probe returned no matching project receipt.' }
     $observed = $receipt.result
+    $editorMinors = @($editorLock.python_minor)
+    if ($editorLock.PSObject.Properties['compatible_python_minors']) { $editorMinors += $editorLock.compatible_python_minors }
     if (!$observed.editor_python -or !$observed.engine_version -or
-        !$observed.editor_python.StartsWith($editorLock.python_minor + '.') -or !$observed.engine_version.StartsWith($editorLock.engine_minor + '.')) {
+        ($observed.editor_python -replace '^([0-9]+\.[0-9]+)\..+$','$1') -notin $editorMinors -or !$observed.engine_version.StartsWith($editorLock.engine_minor + '.')) {
         throw 'Editor interpreter or engine did not match the release lock.'
     }
     $result.action = $action

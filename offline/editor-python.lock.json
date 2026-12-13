@@ -1,8 +1,9 @@
 {
   "platform": "win-amd64",
   "runtime": "Unreal Engine PythonScriptPlugin",
-  "python_minor": "3.11",
-  "verified_python": "3.11.8",
+  "python_minor": "3.13",
+  "compatible_python_minors": ["3.11"],
+  "verified_python": "3.13.17",
   "engine_minor": "5.9",
   "packages": [],
   "provider": "Official UE 5.9 installation with the PythonScriptPlugin"

@@ -9,8 +9,9 @@ import sysconfig
 def check(lock_path):
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
     actual = f"{sys.version_info.major}.{sys.version_info.minor}"
-    if sys.implementation.name != "cpython" or actual != lock["python_minor"]:
-        raise RuntimeError(f"{lock_path.name} requires CPython {lock['python_minor']}, found {sys.version}")
+    supported = [lock["python_minor"], *lock.get("compatible_python_minors", [])]
+    if sys.implementation.name != "cpython" or actual not in supported:
+        raise RuntimeError(f"{lock_path.name} requires CPython {' or '.join(supported)}, found {sys.version}")
     if sysconfig.get_platform() != lock["platform"]:
         raise RuntimeError(f"{lock_path.name} requires {lock['platform']}, found {sysconfig.get_platform()}")
     if lock["packages"]:

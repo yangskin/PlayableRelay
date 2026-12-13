@@ -18,9 +18,9 @@ Agent 可以从任意工作目录调用解压包的 `relay.cmd agent-setup`。�
 
 在没有引擎的电脑上，运行 `relay.cmd tool-python` 可以准备专用工具解释器。它从 Python 官方取得锁定的 Win64 嵌入式发行包，按 SHA-256 核验，在临时目录实际运行工具脚本后再安装到当前用户的 PlayableRelay 目录。已有的系统 Python 和其他工程继续使用原来的路径。需要断网运行时，预先将 `tool-python.lock.json` 指定的 ZIP 放进材料目录，执行 `relay.cmd tool-python -Offline -InstallerDirectory "<材料目录>"`。可用 `-Destination` 选择专用运行目录。[Python 官方 Windows 发行文件](https://www.python.org/downloads/release/python-3119/)
 
-Windows x64 版本针对 CPython 3.11 和 UE 5.9 编辑器 Python。两个独立锁文件各自列出平台、解释器及依赖。此版两套依赖列表均为空，脚本所用标准库随解释器安装，UE 的 `unreal` 模块由官方编辑器插件提供。解压即含两套锁和检查脚本。维护端通过仓库 `uv.lock` 运行打包工具。
+Windows x64 工具端使用 PlayableRelay 管理的 CPython 3.11.9。UE 5.9 正式版 CL 61469031 的编辑器内置 Python 3.13.17，旧版 5.9 的编辑器可使用 3.11。两套解释器分别由 `tool-python.lock.json` 和 `editor-python.lock.json` 校验。编辑器插件提供 `unreal` 模块。工具发现、模板安装和试玩打包使用工具端解释器，不依赖引擎目录中的 python.exe 路径。
 
-离线电脑请预先从官方取得 [UE 5.9](https://www.unrealengine.com/download)、[Microsoft C++ Build Tools 与 Windows SDK](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) 及用于版本管理的 [Git for Windows](https://gitforwindows.org/) 和 [Git LFS](https://git-lfs.com/)。若使用引擎自带的独立解释器，工具端可直接复用它。已有 SVN、Perforce 工作区沿用其客户端与访问配置。
+离线电脑请预先从官方取得 [UE 5.9](https://www.unrealengine.com/download)、[Microsoft C++ Build Tools 与 Windows SDK](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) 及用于版本管理的 [Git for Windows](https://gitforwindows.org/) 和 [Git LFS](https://git-lfs.com/)。离线材料中需包含工具端锁文件指定的独立 Python 归档。已有 SVN、Perforce 工作区沿用其客户端与访问配置。
 
 工具端由 `relay.cmd tool-python` 运行本地探针。安装了引擎的工程可通过已配置的 UEEditorMCP 核对编辑器解释器。先查询 `project.snapshot_asset_state` 的 schema，再读取已保存的关卡。种子工程可以发送以下 `ue_actions_run` 请求。
 

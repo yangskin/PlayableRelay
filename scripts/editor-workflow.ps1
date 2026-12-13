@@ -7,6 +7,12 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $packageRoot = Split-Path -Parent $PSScriptRoot
+function Get-RelayWorkflowPython {
+    $lock = Get-Content -LiteralPath (Join-Path $packageRoot 'offline/tool-python.lock.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $exe = Join-Path $env:LOCALAPPDATA ("PlayableRelay/runtimes/python-" + $lock.standalone_archive.version + "/python.exe")
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Managed tool Python missing. Run agent-setup and retry.' }
+    return $exe
+}
 $projectLock = $null
 $ownsProjectLock = $false
 $openError = 'editor_open_failed'
@@ -46,8 +52,7 @@ try {
             [ordered]@{status='failed';error='editor_session_active';recovery='Save and safely close the bound project Editor, or wait for the active project operation, then retry.'} | ConvertTo-Json -Compress
             exit 1
         }
-        $toolLock = Get-Content -LiteralPath (Join-Path $packageRoot 'offline/tool-python.lock.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-        $python = Join-Path $env:LOCALAPPDATA ('PlayableRelay/runtimes/python-' + $toolLock.standalone_archive.version + '/python.exe')
+        $python = Get-RelayWorkflowPython
         $workerArgs = @('--project',$descriptor,'--request',$RequestPath)
         if ($live) { $workerArgs += '--live' }
         elseif ($request._relay_action -ne 'recover-asset-operation') {
@@ -63,7 +68,7 @@ try {
         'prepare-cpp-index'=@('EngineRoot','Target');
         'test'=@('EngineRoot','ReportDir','TestName'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
         'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
-        'discover-editor-tools'=@('EngineRoot','ReportPath'); 'open-editor'=@('EngineRoot','Mode')
+        'discover-editor-tools'=@('EngineRoot','ReportPath','Probe'); 'open-editor'=@('EngineRoot','Mode')
         'install-platforming-template-assets'=@('EngineRoot'); 'install-template-assets'=@('EngineRoot','Template')
     }
     $params = @{}
@@ -84,7 +89,7 @@ try {
             if ($Action -eq 'install-template-assets') {
                 if (!$params.Template) { throw 'Template is required.' }; $templateArgs=@('--template',$params.Template)
             }
-            $python = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
+            $python = Get-RelayWorkflowPython
             & $python -I (Join-Path $packageRoot 'tools/ue_platforming_template.py') --project $descriptor --engine $engine.Root @templateArgs
             exit $LASTEXITCODE
         }
@@ -180,8 +185,13 @@ try {
             $report = $params.ReportPath
             if (!$report) { $report=Join-Path (Split-Path -Parent $descriptor) 'Saved/PlayableRelay/native-editor-tools.json' }
             [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($report)))
-            $python=Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
-            & $python -I (Join-Path $packageRoot 'tools/ue_list_editor_tools.py') --project $descriptor --engine $engine.Root --report $report
+            $python = Get-RelayWorkflowPython
+            $probeArgs = @()
+            if ($params.ContainsKey('Probe')) {
+                if ($params.Probe -cnotin 'local','fab-public') { throw 'Expected Probe local or fab-public.' }
+                $probeArgs = @('--probe', $params.Probe)
+            }
+            & $python -I (Join-Path $packageRoot 'tools/ue_list_editor_tools.py') --project $descriptor --engine $engine.Root --report $report @probeArgs
             exit $LASTEXITCODE
         }
         'package-playtest' {
@@ -189,7 +199,7 @@ try {
             $packArgs=@('--project',$descriptor,'--engine',$engine.Root,'--revision',$params.Revision,'--destination',$params.Destination)
             if ($params.ControlsFile) { $packArgs+=@('--controls',$params.ControlsFile) }
             if ($params.Map) { $packArgs+=@('--map',$params.Map) }
-            $python=Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
+            $python = Get-RelayWorkflowPython
             & $python -I (Join-Path $packageRoot 'tools/ue_package_playtest.py') @packArgs
             exit $LASTEXITCODE
         }

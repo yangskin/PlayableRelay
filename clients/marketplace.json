@@ -1,6 +1,6 @@
 {
-  "version": "1.0.18",
-  "workbuddyVersion": "1.0.18",
+  "version": "1.0.19",
+  "workbuddyVersion": "1.0.19",
   "publisher": "PlayableRelay",
   "displayName": "PlayableRelay Unreal AI Setup",
   "displayNameZh": "虚幻游戏开发",
@@ -11,12 +11,12 @@
   "websiteURL": "https://github.com/yangskin/PlayableRelay",
   "supportURL": "https://github.com/yangskin/PlayableRelay/issues",
   "examplesZh": [
-    "帮我搭好 UE 开发环境。",
+    "帮我搭好 UE 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。",
     "我刚装好 Unreal，帮我建个能跑起来的项目。",
     "帮我看看这个虚幻项目能不能正常运行。"
   ],
   "examplesEn": [
-    "Set up my UE development environment.",
+    "Set up UE, build and play-test a new project, then give me the verified project path.",
     "I just installed Unreal. Help me create my first project and get it running.",
     "Can you check that this Unreal Engine project runs correctly?"
   ]

@@ -6,15 +6,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tomllib
 
 
 async def memory_guidance(project, output):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
+    from project_mcp_session import bound_entry
 
     root = project.parent
-    config = tomllib.loads((root / '.codex/config.toml').read_text('utf-8-sig'))['mcp_servers']['project-memory-mcp']
+    config = bound_entry(project, 'project-memory-mcp')
     params = StdioServerParameters(command=config['command'], args=config['args'], cwd=root,
                                   env={**os.environ, **config.get('env', {})})
     async with stdio_client(params) as (read, write):
@@ -39,7 +39,7 @@ async def memory_guidance(project, output):
     (output / 'memory-guidance.json').write_text(json.dumps(record, indent=2), encoding='utf-8')
 
 
-async def check(project, output):
+async def check(project, output, probe=None):
     sys.path.insert(0, str(project.parent / '.playablerelay/runtime/tools'))
     from ue_mcp_client import call, connect
 
@@ -66,7 +66,11 @@ async def check(project, output):
         await invoke('list_tools', {}, 'stdio-tools')
         for query in ('capture', 'thumbnail', 'blueprint', 'material', 'niagara', 'python', 'cpp', 'import'):
             await invoke('ue_actions_search', {'query': query, 'top_k': 50}, 'search-' + query)
-        cpp = 'Source/RelaySeed/Private/RelaySample.cpp'
+        modules = json.loads(project.read_text('utf-8-sig'))['Modules']
+        sources = [project.parent / 'Source' / m['Name'] / 'Private/RelaySample.cpp'
+                   for m in modules if m['Type'] == 'Runtime']
+        sample, = [path for path in sources if path.is_file()]
+        cpp = sample.relative_to(project.parent).as_posix()
         index = (await action('project.prepare_cpp_index', {}))['receipt']
         database = Path(index['database'])
         rows = json.loads(database.read_text(encoding='utf-8-sig'))
@@ -92,9 +96,19 @@ async def check(project, output):
         assert str(database).lower() in diagnostics.lower(), 'IDE did not discover the generated project database'
 
         native = output / 'native-tools.json'
-        await action('project.discover_editor_tools', {'ReportPath': str(native)})
+        params = {'ReportPath': str(native)}
+        if probe:
+            params['Probe'] = probe
+        await action('project.discover_editor_tools', params)
         catalog = json.loads(native.read_text('utf-8'))
         assert catalog['status'] == 'ok' and catalog['toolsetNames'] and catalog['describedToolsets']
+        if probe:
+            assert catalog['toolsetCount'] == len(catalog['toolsetNames'])
+            assert catalog['nativeToolCount'] == sum(catalog['toolsetCounts'].values()) > 0
+            assert catalog['probes'] and all(r['status'] == 'passed' for r in catalog['probes'].values())
+            assert any(name.startswith('FabToolset.') for name in catalog['probes']) == (probe == 'fab-public')
+        else:
+            assert 'probes' not in catalog
         opened = (await action('project.open_editor', {'Mode': 'offscreen'}))['receipt']
         try:
             identity = await action('editor.get_project_identity', {})
@@ -120,5 +134,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--probe', choices=('local', 'fab-public'), help='Optional read checks. fab-public uses the network.')
     args = parser.parse_args()
-    asyncio.run(check(args.project.resolve(strict=True), args.output.resolve()))
+    asyncio.run(check(args.project.resolve(strict=True), args.output.resolve(), args.probe))

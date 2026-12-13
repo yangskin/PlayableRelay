@@ -185,7 +185,8 @@ Record 'compile database for a bound project C++ source' {
     }
 }
 Record 'offline Python in tool and editor' {
-    $runner = Join-Path $engine.Root 'Engine/Binaries/ThirdParty/Python3/Win64/python.exe'
+    $version = (Get-Content -Raw -LiteralPath (Join-Path $package 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
+    $runner = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
     $driver = Join-Path $PSScriptRoot 'offline_probe.py'
     $previousProbe = $env:RELAY_TEST_PROBE
     try {

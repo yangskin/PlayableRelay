@@ -39,6 +39,10 @@ with tempfile.TemporaryDirectory() as temp:
     project.write_text('{}', encoding='utf-8')
     server = Server()
     workflows.register(server, project)
+    discovery = server.actions['project.discover_editor_tools']
+    assert discovery.input_schema['properties']['Probe']['enum'] == ['local', 'fab-public']
+    assert not discovery.input_schema.get('required')
+    assert discovery.handler({'tool_name': 'InstallFabListing'})['error'] == 'invalid_workflow_arguments'
     template = server.actions['project.install_platforming_template_assets']
     assert set(template.input_schema['properties']) == {'EngineRoot'}
     assert not template.input_schema['additionalProperties']

@@ -49,6 +49,12 @@ Confirmation and start requests additionally include `briefSha256` and `creatorS
 
 UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原生 MCP 的 Agent 读取工程内的 `.playablerelay/mcp/stdio.json`，仅有命令行的 Agent 可用 `relay.cmd editor-mcp` 调用同一服务。用 `ue_actions_search`、`ue_actions_schema` 发现安装版本的动作，随后用 `ue_actions_run` 执行。视觉任务保留引擎视口图像和同一次运行的日志。[视觉证据](visual-evidence.md)
 
+### 检查原生 Unreal MCP 和 Fab
+
+先读取 `project.discover_editor_tools` 的 schema。dev26 的默认调用列出该工程可发现的工具集和详细参数，报告写到 `Saved/PlayableRelay/native-editor-tools.json` 或指定的 `ReportPath`。顶层工具数、工具集数和子工具数分别记作 `toolCount`、`toolsetCount` 和 `nativeToolCount`。目录只证明可发现性，`probes` 才记录实际调用。
+
+可选参数 `Probe` 为 `local` 时，运行固定的本地只读检查。指定 `fab-public` 时还会联网查询 Fab 公开商品和卖家。未指定时不会调用这些检查。示例为 `relay.cmd discover-editor-tools -Project "<工程.uproject>" -Probe fab-public -ReportPath "<报告.json>"`。缺少工具、参数不匹配或结果校验失败时保留逐项记录并返回失败。该入口不会登录、读取私人库、接受许可、购买或安装资产。
+
 需要虚幻自带第三人称跑酷地图时，先查询 `project.install_platforming_template_assets` 的 schema。该动作首次加入开发候选，已发布的 dev13 尚未提供。它接受可选的 `EngineRoot`，从目标机的 UE 5.9 安装取得蓝图版跑酷地图、角色、输入和共享资产。首次成功返回 `installed`，内容相同返回 `reused`，遇到同名但内容不同的资产返回 `template_asset_conflict` 和相对路径。用回执中的 `map` 在工程 MCP 打开地图或指定地图试玩，再核对实际控制的 Pawn。工程的默认地图、输入配置和玩法绑定由工程作者维护。
 
 开发候选的 `project.test` 接受可选的 `TestName`，如 `PlayableRelay.Seed.Win`。省略时运行原有预设试玩。指定时精确运行一个已编译的测试；其名称由点分隔的 ASCII 字母、数字和下划线组成，最长 200 字符。工程 CLI 对应 `relay.cmd test -Project "<工程.uproject>" -TestName "<名称>"`。通过回执含 `test`、`durationSeconds` 和原始 `report` 路径；该用例自行产出截图时提供 `screenshot`，否则该字段为空。测试名和截图分别证明各自覆盖的内容。

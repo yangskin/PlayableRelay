@@ -1,5 +1,6 @@
 """Inspect the local Epic Unreal MCP catalog without changing project state."""
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -21,7 +22,7 @@ def request(url, method, params=None, ident=None, session=None):
     if session:
         headers["Mcp-Session-Id"] = session
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=15) as response:
+    with urllib.request.urlopen(req, timeout=45) as response:
         raw = response.read().decode("utf-8")
         if response.headers.get("Content-Type", "").startswith("text/event-stream"):
             raw = "\n".join(line[5:].strip() for line in raw.splitlines() if line.startswith("data:"))
@@ -42,11 +43,148 @@ def read_catalog_tool(url, session, name, arguments, ident, deadline, retries):
         time.sleep(2)
 
 
+def json_content(reply):
+    result = reply.get("result", {})
+    if "error" in reply or result.get("isError"):
+        raise ValueError(str(reply.get("error") or result.get("content"))[:500])
+    if result.get("structuredContent"):
+        return result["structuredContent"]
+    content = "".join(item["text"] for item in result.get("content", []) if item["type"] == "text")
+    return json.loads(content)
+
+
+def toolset_names(reply):
+    result = reply["result"]
+    if result.get("structuredContent"):
+        entries = result["structuredContent"]["toolsets"]
+        names = [item["name"] if isinstance(item, dict) else item for item in entries]
+    else:
+        names = [line[2:].split(":", 1)[0].strip()
+                 for block in result["content"] if block["type"] == "text"
+                 for line in block["text"].splitlines() if line.startswith("- ")]
+    # Descriptions contain their own bullets such as "- Node:", "- Graph:" and "- Pin:".
+    return list(dict.fromkeys(name for name in names
+                              if re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", name)))
+
+
+def discover_toolsets(invoke, result, deadline):
+    # Python toolsets can register after the first successful list, while the
+    # editor is still starting. Never assume a particular plugin set or count.
+    samples = result["toolsetSamples"] = []
+    previous = None
+    while True:
+        catalog = result["toolsetsResponse"] = invoke("list_toolsets", {})
+        if "error" in catalog or catalog.get("result", {}).get("isError"):
+            raise RuntimeError("list_toolsets failed; see toolsetsResponse")
+        names = result["toolsetNames"] = toolset_names(catalog)
+        samples.append(len(names))
+        if names and set(names) == previous:
+            return names
+        if time.monotonic() + 2 > deadline:
+            raise RuntimeError("Native toolset list did not stabilize before the startup deadline")
+        previous = set(names)
+        time.sleep(2)
+
+
+LOCAL_READS = {
+    "PluginToolset.PluginToolset.ListEnabledPlugins": {},
+    "ConfigSettingsToolset.ConfigSettingsToolset.ListContainers": {},
+    "DataflowEditor.DataflowScriptingSubsystem.ListDataflowAssetClasses": {},
+    "UMGEditor.WidgetBlueprintEditorSubsystem.ListWidgetClasses": {},
+    "SceneCaptureToolset.SceneCaptureToolset.ListWorlds": {},
+    "PCGToolset.PCGToolset.ListNativeNodes": {},
+    "PerfToolset.StatsToolset.ListStatGroups": {},
+    "PerfToolset.MemoryToolset.GetProcessMemory": {},
+}
+FAB_READS = {
+    "FabToolset.FabToolset.SearchFabListings": {"Keywords": "trees", "bFreeOnly": True, "Count": 3},
+    "FabToolset.FabToolset.SearchFabSellers": {"SellerName": "Quixel", "Count": 3},
+}
+
+
+def read_arguments(tool, args):
+    annotations = tool.get("annotations", {})
+    if annotations.get("accessMode") != "read" or annotations.get("readOnlyHint", True) is not True:
+        raise ValueError("Expected a read-only tool")
+    schema = tool["inputSchema"]
+    if schema.get("type") != "object":
+        raise ValueError("Expected an object input schema")
+    properties = schema.get("properties", {})
+    # UE can expose reflected C++ parameters as snake_case, dropping the bool prefix.
+    values = {}
+    for name, value in args.items():
+        aliases = [name.lower()]
+        if isinstance(value, bool):
+            aliases.append(name[1:].lower())
+        keys = [k for k in properties if k.replace("_", "").lower() in aliases]
+        if len(keys) != 1:
+            raise ValueError(f"Expected exactly one parameter for {name}")
+        key = keys[0]
+        expected = {str: "string", bool: "boolean", int: "integer"}[type(value)]
+        if properties[key].get("type") != expected:
+            raise ValueError(f"Unexpected parameter type for {key}")
+        values[key] = value
+    if set(schema.get("required", [])) - values.keys():
+        raise ValueError("Missing required arguments")
+    return values
+
+
+def summarize_read(name, payload):
+    if isinstance(payload, dict):
+        for field in ("return_value", "ReturnValue", "returnValue"):
+            if field in payload:
+                payload = payload[field]
+                break
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    if not payload or not isinstance(payload, (dict, list)):
+        raise ValueError("Empty or invalid tool response")
+    if isinstance(payload, dict) and ("error" in payload or payload.get("success") is False):
+        raise ValueError(str(payload.get("error", "Tool failed"))[:300])
+    if name in FAB_READS:
+        rows = payload.get("results") if isinstance(payload, dict) else None
+        key = "listingId" if name.endswith("Listings") else "sellerId"
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 3 or not all(
+                isinstance(row, dict) and row.get(key) and
+                (key != "listingId" or row.get("free") is True) for row in rows):
+            raise ValueError("Expected up to three public Fab matches with identifiers")
+        return {"matches": len(rows), "idField": key}
+    if name.endswith("GetProcessMemory"):
+        if not isinstance(payload, dict) or payload.get("usedPhysicalBytes", 0) <= 0:
+            raise ValueError("Missing process memory measurement")
+        return {"fields": sorted(payload)}
+    if not isinstance(payload, list):
+        raise ValueError("Expected a nonempty list")
+    return {"items": len(payload)}
+
+
+def run_probes(descriptions, mode, invoke):
+    # Only these fixed queries are allowed, even if a plugin advertises other read tools.
+    probes = {}
+    for name, args in (LOCAL_READS | (FAB_READS if mode == "fab-public" else {})).items():
+        group, leaf = name.rsplit(".", 1)
+        record = probes[name] = {"status": "unavailable"}
+        try:
+            tools = descriptions.get(group, {}).get("tools", [])
+            matches = [tool for tool in tools if tool.get("name") in (leaf, name)]
+            if len(matches) != 1:
+                raise ValueError("Missing or ambiguous tool schema")
+            params = read_arguments(matches[0], args)
+            record.update(status="failed", arguments=params)
+            reply = invoke("call_tool", {"toolset_name": group, "tool_name": leaf, "arguments": params})
+            record["sha256"] = hashlib.sha256(json.dumps(reply, sort_keys=True).encode()).hexdigest()
+            record.update(summarize_read(name, json_content(reply)), status="passed")
+        except (KeyError, ValueError, TypeError, OSError) as exc:
+            record["error"] = str(exc)[:500]
+    return probes
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True)
     parser.add_argument("--engine", required=True)
     parser.add_argument("--report", required=True)
+    parser.add_argument("--probe", choices=("local", "fab-public"))
     parser.add_argument("--startup-timeout", type=float, default=600)
     args = parser.parse_args()
     if args.startup_timeout <= 0:
@@ -71,7 +209,7 @@ def main():
         with log.open("w", encoding="utf-8") as stream:
             process = subprocess.Popen(
                 [str(editor), str(project), "-unattended", "-nosplash", "-nosound",
-                 "-nullrhi", "-NoLiveCoding", "-ModelContextProtocolStartServer",
+                 "-nullrhi", "-NoLiveCoding", "-stdout", "-ModelContextProtocolStartServer",
                  f"-ModelContextProtocolPort={port}"],
                 stdout=stream, stderr=subprocess.STDOUT,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -109,6 +247,10 @@ def main():
             result["initialize"] = initial
             if "error" in initial or not session:
                 raise RuntimeError("MCP initialize failed or omitted its session ID")
+            instance = initial["result"].get("_meta", {}).get("com.epicgames.unrealengine/instance")
+            if instance and (instance.get("processId") != process.pid or
+                             pathlib.Path(instance["projectFile"]).resolve() != project):
+                raise RuntimeError("Native MCP replied for a different editor or project")
             request(url, "notifications/initialized", session=session)
             result["protocolVersion"] = initial["result"]["protocolVersion"]
             cursor = None
@@ -122,49 +264,30 @@ def main():
                     break
             result["toolCount"] = len(result["tools"])
             names = {item["name"] for item in result["tools"]}
-            if "list_toolsets" in names:
-                catalog = read_catalog_tool(url, session, "list_toolsets", {}, 3, deadline, result["slowTaskRetries"])
-                result["toolsetsResponse"] = catalog
-                if "error" in catalog or catalog.get("result", {}).get("isError"):
-                    raise RuntimeError("list_toolsets failed; see toolsetsResponse")
-                content = catalog["result"]
-                items = content.get("structuredContent")
-                if items:
-                    sets = items.get("toolsets", [])
-                    set_names = list(sets) if isinstance(sets, dict) else [
-                        item.get("name") if isinstance(item, dict) else item for item in sets
-                    ]
-                else:
-                    texts = [item.get("text", "") for item in content.get("content", []) if item.get("type") == "text"]
-                    set_names = [
-                        line[2:].split(":", 1)[0].strip()
-                        for text in texts for line in text.splitlines() if line.startswith("- ")
-                    ]
-                set_names = [
-                    name for name in set_names
-                    if name and re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+", name)
-                ]
-                result["toolsetNames"] = set_names
-                prefixes = (
-                    "EditorToolset.", "BlueprintToolsets.", "AutomationTestToolset.",
-                    "NiagaraToolsets.", "SceneCaptureToolset.",
-                    "editor_toolset.toolsets.blueprint", "editor_toolset.toolsets.python_scripting",
-                )
-                selected = [name for name in set_names if name.startswith(prefixes)]
-                result["describedToolsets"] = selected
-                if selected:
-                    details = read_catalog_tool(url, session, "describe_toolsets",
-                        {"toolset_names": selected, "include_schemas": True}, 4, deadline, result["slowTaskRetries"])
-                    result["toolsetDetails"] = details
-                    if "error" in details or details.get("result", {}).get("isError"):
-                        raise RuntimeError("describe_toolsets failed; see toolsetDetails")
-                    texts = [
-                        item.get("text", "") for item in details["result"].get("content", [])
-                        if item.get("type") == "text"
-                    ]
-                    described = json.loads("".join(texts))
-                    if described.get("errors"):
-                        raise RuntimeError(f"Toolset descriptions failed: {list(described['errors'])}")
+            ident = 2
+
+            def invoke(name, arguments):
+                nonlocal ident
+                if name not in names:
+                    raise ValueError(f"Native MCP does not advertise {name}")
+                ident += 1
+                return read_catalog_tool(url, session, name, arguments, ident, deadline, result["slowTaskRetries"])
+
+            sets = discover_toolsets(invoke, result, deadline)
+            details = result["toolsetDetails"] = invoke("describe_toolsets",
+                                                        {"toolset_names": sets, "include_schemas": True})
+            described = json_content(details)
+            descriptions = described["toolsets"]
+            result["describedToolsets"] = sorted(descriptions)
+            result["toolsetCount"] = len(descriptions)
+            result["toolsetCounts"] = {key: len(group["tools"]) for key, group in descriptions.items()}
+            result["nativeToolCount"] = sum(result["toolsetCounts"].values())
+            if described.get("errors") or set(sets) != descriptions.keys():
+                raise RuntimeError("Incomplete toolset descriptions; see toolsetDetails")
+            if args.probe:
+                probes = result["probes"] = run_probes(descriptions, args.probe, invoke)
+                if any(item["status"] != "passed" for item in probes.values()):
+                    raise RuntimeError("One or more read-only probes failed; see probes")
             result["status"] = "ok"
     except Exception as exc:
         result["error"] = str(exc)
@@ -179,6 +302,8 @@ def main():
         report.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "status": result["status"], "toolCount": len(result["tools"]),
+        "toolsetCount": result.get("toolsetCount", 0),
+        "nativeToolCount": result.get("nativeToolCount"), "probes": result.get("probes"),
         "report": str(report), "error": result.get("error"),
     }, ensure_ascii=False))
     return 0 if result["status"] == "ok" else 1

@@ -1,6 +1,6 @@
 {
   "name": "playablerelay-expert",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Help creators use Unreal Engine on Windows, from authorized skill installation and design to verified playable builds.",
   "author": {
     "name": "PlayableRelay",
@@ -27,8 +27,8 @@
   "avatar": "avatars/expert.png",
   "categoryId": "03-GameSpatial",
   "defaultInitPrompt": {
-    "zh": "帮我搭好虚幻引擎（UE）开发环境，缺少的技能经我同意后再安装。",
-    "en": "Set up my Unreal Engine (UE) development environment. Ask before installing any missing skills."
+    "zh": "帮我搭好 UE 5.9 开发环境，缺少的技能经我同意后再安装。编译并试运行新项目，验证通过后告诉我工程路径。",
+    "en": "Set up UE 5.9. Ask before installing missing skills. Build and play-test a new project and give me its verified path."
   },
   "plugin": "playablerelay-expert",
   "tags": [
@@ -38,8 +38,8 @@
   ],
   "quickPrompts": [
     {
-      "zh": "帮我搭好虚幻引擎（UE）开发环境，缺少的技能经我同意后再安装。",
-      "en": "Set up my Unreal Engine (UE) development environment. Ask before installing any missing skills."
+      "zh": "帮我搭好 UE 5.9 开发环境，缺少的技能经我同意后再安装。编译并试运行新项目，验证通过后告诉我工程路径。",
+      "en": "Set up UE 5.9. Ask before installing missing skills. Build and play-test a new project and give me its verified path."
     },
     {
       "zh": "我有一个想法，帮我整理成一页策划案。",
