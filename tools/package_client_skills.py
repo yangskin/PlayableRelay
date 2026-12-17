@@ -103,8 +103,9 @@ def compress_workbuddy_init(workbuddy, pin):
 For environment tools only, run `scripts/initialize.ps1 -Action agent-setup -PlanOnly` with Windows
 PowerShell 5.1. Omit -PlanOnly only for an authorized installation. Use `scripts/start-project.ps1`
 for project setup and verification. Both launchers verify the bundled `assets/init.tar.xz` and the
-original ZIP locally. If Windows tar lacks XZ, place the pinned ZIP from init-release.json in
-%LOCALAPPDATA%/PlayableRelay/downloads. Missing dependencies may need offline installers or a network.
+original ZIP. If Windows tar lacks XZ, the launcher retrieves the pinned ZIP from GitHub and
+checks its SHA-256. For offline use set PLAYABLERELAY_OFFLINE=1 and supply the original ZIP
+from init-release.json in %LOCALAPPDATA%/PlayableRelay/downloads. Stop on a hash mismatch.
 """
     check_workbuddy_resources(workbuddy)
 

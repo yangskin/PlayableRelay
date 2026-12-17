@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$Archive,
-    [Parameter(Mandatory=$true)][string]$Destination
+    [Parameter(Mandatory=$true)][string]$Destination,
+    [switch]$Offline
 )
 $ErrorActionPreference = 'Stop'
 $code = 'INVALID_MANIFEST'
@@ -11,7 +12,8 @@ try {
     $pack = Get-Content -LiteralPath (Join-Path $skill 'release.json') -Raw | ConvertFrom-Json
     $manifest = Join-Path $skill 'init-release.json'
     $pin = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
-    if ($pack.version -cne $pin.version -or $pack.sha256 -cnotmatch '^[0-9a-f]{64}$') {
+    if ($pack.version -cne $pin.version -or $pack.sha256 -cnotmatch '^[0-9a-f]{64}$' -or
+        $pin.version -cnotmatch '^[0-9a-z.]+$' -or $pin.archive -cne "playablerelay-init-$($pin.version).zip") {
         throw 'Reinstall the matching PlayableRelay skill and initialization files.'
     }
     $code = 'HASH_MISMATCH'
@@ -19,21 +21,36 @@ try {
         throw 'The bundled WorkBuddy archive is damaged. Reinstall the original skill ZIP.'
     }
     $code = 'ARCHIVE_READER_UNAVAILABLE'
+    $source = $null
     $tar = Join-Path $env:SystemRoot 'System32/tar.exe'
     $zip = Join-Path $env:LOCALAPPDATA ('PlayableRelay/downloads/' + $pin.archive)
     if (![IO.File]::Exists($zip) -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $pin.sha256) {
         $parent = Split-Path $Destination -Parent
         [IO.Directory]::CreateDirectory($parent) | Out-Null
         $recovery = "Windows tar.exe with XZ support is required. Alternatively, place the original $($pin.archive) with SHA-256 $($pin.sha256) at $zip and retry."
-        if (![IO.File]::Exists($tar)) { throw $recovery }
         $zip = Join-Path $parent 'init.zip'
-        try { & $tar -xf $Archive -C $parent init.zip 2> (Join-Path $parent 'tar.log') }
-        catch { throw $recovery }
-        if ($LASTEXITCODE -ne 0 -or ![IO.File]::Exists($zip)) { throw $recovery }
+        $read = $false
+        if ([IO.File]::Exists($tar)) {
+            try {
+                & $tar -xf $Archive -C $parent init.zip 2> (Join-Path $parent 'tar.log')
+                $read = $LASTEXITCODE -eq 0 -and [IO.File]::Exists($zip)
+            } catch { $read = $false }
+        }
+        if (!$read) {
+            $magic = Get-Content -LiteralPath $Archive -Encoding Byte -TotalCount 6
+            if ([BitConverter]::ToString([byte[]]$magic) -ne 'FD-37-7A-58-5A-00') { throw $recovery }
+            $zip = Join-Path $skill $pin.archive
+            if (![IO.File]::Exists($zip)) {
+                $uri = "https://github.com/yangskin/PlayableRelay/releases/download/v$($pin.version)/$($pin.archive)"
+                if ($Offline -or $env:PLAYABLERELAY_OFFLINE -eq '1' -or $pin.uri -cne $uri) { throw $recovery }
+                $source = @('-Uri', $uri)
+            }
+        }
     }
     # The shared extractor rechecks the original release SHA-256 before extracting any script.
     $ps = Join-Path $PSHOME 'powershell.exe'
-    & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'extract-init.ps1') -Archive $zip -Manifest $manifest -Destination $Destination
+    if (!$source) { $source = @('-Archive', $zip) }
+    & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'extract-init.ps1') @source -Manifest $manifest -Destination $Destination
     exit $LASTEXITCODE
 } catch {
     [ordered]@{status='error'; code=$code; message=$_.Exception.Message} | ConvertTo-Json -Compress

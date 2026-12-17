@@ -12,7 +12,9 @@ $dest = Join-Path $scratch 'i'
 $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 $payload = Join-Path (Split-Path $PSScriptRoot -Parent) 'assets/init.tar.xz'
 try {
-    $receipt = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'acquire.ps1') -Archive $payload -Destination $dest
+    $options = @()
+    if ($Offline) { $options += '-Offline' }
+    $receipt = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'acquire.ps1') -Archive $payload -Destination $dest @options
     if ($LASTEXITCODE) { $receipt; exit $LASTEXITCODE }
     $options = @('-Action',$Action)
     if ($PlanOnly) { $options += '-PlanOnly' }

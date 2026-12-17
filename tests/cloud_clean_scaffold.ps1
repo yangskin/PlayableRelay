@@ -16,12 +16,22 @@ $footprints=@(
 if ($existing.Count -or @($footprints).Count) {throw 'The container already contains development dependencies.'}
 $client='C:\relay-test\client'
 Expand-Archive -LiteralPath $Archive -DestinationPath $client
+if ($CatalogArchive) {
+    # The candidate release URL does not exist yet. Exercise the same pinned
+    # offline fallback on Server Core. Published runs use only the skill ZIP.
+    $pin=Get-Content (Join-Path $client 'playablerelay-start/init-release.json') -Raw | ConvertFrom-Json
+    $zip=Join-Path (Split-Path $Archive -Parent) $pin.archive
+    if ((Get-FileHash $zip).Hash -ine $pin.sha256) { throw 'Wrong offline initialization ZIP' }
+    Copy-Item -LiteralPath $zip -Destination (Join-Path $client 'playablerelay-start')
+    $env:PLAYABLERELAY_OFFLINE='1'
+}
 $entry=Join-Path $client 'playablerelay-start/scripts/start-project.ps1'
 $game='C:\relay-test\Game'
 $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 foreach($action in 'plan-project','provision-project'){
     $receipt=Join-Path $Evidence ($action+'.json')
     if ($PublicInstaller -and $action -eq 'provision-project') {
+        $env:PLAYABLERELAY_OFFLINE=$null
         # For a candidate, the launcher verifies the mounted catalog against its embedded digest.
         # The default published run acquires the catalog anonymously inside the container.
         $catalogArgs = @()

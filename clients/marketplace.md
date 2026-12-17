@@ -4,7 +4,7 @@
 
 ## WorkBuddy 下载与校验
 
-WorkBuddy Skill playablerelay-workbuddy-1.0.20.zip 内置 0.2.0.dev28。技能 ZIP 为 2,999,030 字节，上传文件位于 dist/marketplace，SHA-256 为 8aeb56c95b28dc78d2b2c0ef5e66da81bf827e644fd4fb7b1fa36ddb38444ecc。dist/experts 提供 1.0.12 标准包和轻量包，标准包内嵌同一份技能，轻量包在获得许可后按需使用技能。各包以各目录的 SHA256SUMS 为准。
+WorkBuddy Skill playablerelay-workbuddy-1.0.20.zip 内置 0.2.0.dev28。技能 ZIP 为 2,999,408 字节，上传文件位于 dist/marketplace，SHA-256 为 683ce88031d48aa6abd498551fe739b05b53c3e2cbed53d24923b1a6447ccb13。dist/experts 提供 1.0.12 标准包和轻量包，标准包内嵌同一份技能，轻量包在获得许可后按需使用技能。各包以各目录的 SHA256SUMS 为准。
 
 ## 用户怎么安装
 
@@ -48,7 +48,7 @@ Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩�
 
 1.0.9 于 2026-12-07 因缺少 `scripts/initialize.ps1` 被驳回。旧版只在内层初始化包提供该脚本，外层技能却直接引用了它。1.0.10 把可执行入口放在技能目录的 `scripts/` 下。仅检查开发工具时运行 `scripts/initialize.ps1 -Action agent-setup -PlanOnly`。创建或验证项目继续使用 `scripts/start-project.ps1`。构建时检查外层资源引用和 3,000,000 字节上限。
 
-从 1.0.6 起，技能用 Windows 自带的 `tar.exe` 解开内层 XZ，再校验原始初始化 ZIP。无需联网获取脚手架。若系统解压程序缺少 XZ 支持，可将原版 `playablerelay-init-0.2.0.dev28.zip` 放在 `%LOCALAPPDATA%\PlayableRelay\downloads`，脚本校验后直接使用。引擎、编译工具、Git、uv、Memory 和 UEEditor MCP 等外部组件仍须具备可用来源。网络受限时，提前准备[离线工具](../docs/offline.md)，将锁定版本的工具和 MCP 源码包按原文件名放入同一目录。
+从 1.0.6 起，技能用 Windows 自带的 `tar.exe` 解开内层 XZ，再校验原始初始化 ZIP。系统支持 XZ 时可在本地解压。若系统缺少 XZ 支持，1.0.20 会在没有本地原始包时从固定的 GitHub Release 获取初始化包并校验 SHA-256。离线解包时设置 `PLAYABLERELAY_OFFLINE=1`，并将原版 `playablerelay-init-0.2.0.dev28.zip` 放在 `%LOCALAPPDATA%\PlayableRelay\downloads`，脚本校验后直接使用。引擎、编译工具、Git、uv、Memory 和 UEEditor MCP 等外部组件仍须具备可用来源。网络受限时，提前准备[离线工具](../docs/offline.md)，将锁定版本的工具和 MCP 源码包按原文件名放入同一目录。
 
 1. 登录[开放平台](https://open.workbuddy.cn/)，按实际情况办理个人、企业或组织主体认证，确认发布主体与开发者名称。[入驻说明](https://open.workbuddy.cn/docs/onboarding)
 2. 创建「技能」资产，上传 WorkBuddy ZIP。平台从 `playablerelay-start/SKILL.md` 的 YAML 头读取展示信息。核对下表、使用示例和版本。若解析失败，先检查顶层目录和 UTF-8 YAML，再按平台文档排查。[技能结构与市场入口](https://open.workbuddy.cn/docs/skill#技能市场)

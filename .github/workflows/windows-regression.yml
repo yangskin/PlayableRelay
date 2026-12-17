@@ -73,6 +73,9 @@ jobs:
           $settings = Get-Content -Raw clients/marketplace.json | ConvertFrom-Json
           Copy-Item -LiteralPath "dist/clients/playablerelay-workbuddy-$($settings.workbuddyVersion).zip" -Destination cold-input/workbuddy.zip
           Copy-Item -LiteralPath "dist/clients/playablerelay-client-catalog-$($settings.version).zip" -Destination cold-input/catalog.zip
+          if ('${{ inputs.candidate_catalog }}' -eq 'true') {
+            Copy-Item dist/skills/playablerelay-init-*.zip -Destination cold-input/
+          }
           Copy-Item tests/cloud_clean_scaffold.ps1 cold-input/
           Copy-Item install.ps1 cold-input/
       - name: Provision missing Windows tools through the client entry point

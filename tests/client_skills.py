@@ -209,8 +209,37 @@ def check_workbuddy_init(args, work, environment, pin):
     assert json.loads(run(setup, env=environment, cwd=work, success=False))["code"] == "HASH_MISMATCH"
     failed = json.loads(run(args, env=environment, cwd=work, success=False))
     assert failed["code"] == "HASH_MISMATCH", failed
-    # Simulate a system reader that cannot unpack the bundled format.
+    # Exercise the original launcher in a disposable copy without an XZ reader.
     manifest.write_text(json.dumps(pin), encoding="utf-8")
+    reader = skill / "scripts/acquire.ps1"
+    script = reader.read_bytes()
+    assert script.count(b"System32/tar.exe") == 1
+    reader.write_bytes(script.replace(b"System32/tar.exe", b"System32/missing-reader.exe"))
+    offline = dict(environment, PLAYABLERELAY_OFFLINE="1")
+    assert json.loads(run(args, env=offline, cwd=work, success=False))["code"] == "ARCHIVE_READER_UNAVAILABLE"
+    assert json.loads(run([*setup, "-Offline"], env=environment, cwd=work, success=False))["code"] == "ARCHIVE_READER_UNAVAILABLE"
+    sibling = skill / pin["archive"]
+    sibling.write_bytes(original)
+    assert json.loads(run(args, env=offline, cwd=work))["status"] == "planned"
+    sibling.unlink()
+    # Before publication, substitute only the transport. Require the exact public
+    # URI and let the real extractor verify both valid and tampered downloads.
+    fetch = skill / "scripts/fetch-release.ps1"
+    transport = fetch.read_bytes()
+    fixture = work / "download.zip"
+    fetch.write_text(
+        'param($Uri,$Destination,$Sha256,[switch]$PrivateGitHubAsset)\n'
+        'if ($Uri.AbsoluteUri -cne $env:TEST_URI -or $Sha256 -cne $env:TEST_SHA -or $PrivateGitHubAsset) { throw "Unexpected download" }\n'
+        'Copy-Item -LiteralPath $env:TEST_ZIP -Destination $Destination -Force\n', encoding="ascii")
+    online = dict(environment, TEST_ZIP=str(fixture), TEST_URI=pin["uri"], TEST_SHA=pin["sha256"],
+                  PLAYABLERELAY_OFFLINE="0", LOCALAPPDATA=str(work / "fallback"))
+    (work / "fallback/PlayableRelay/downloads").mkdir(parents=True)
+    fixture.write_bytes(original + b"corrupt")
+    assert json.loads(run(args, env=online, cwd=work, success=False))["code"] == "HASH_MISMATCH"
+    fixture.write_bytes(original)
+    assert json.loads(run(args, env=online, cwd=work))["status"] == "planned"
+    fetch.write_bytes(transport)
+    reader.write_bytes(script)
     asset.write_bytes(b"unsupported format")
     outer["sha256"] = hashlib.sha256(asset.read_bytes()).hexdigest()
     (skill / "release.json").write_text(json.dumps(outer), encoding="utf-8")
