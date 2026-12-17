@@ -162,13 +162,17 @@ try {
         }
         $fake.Instances = @()
         $fake.Compilers = @()
+        $installedClang = $fake.Clang
+        $fake.Clang = $null
         $fake.WindowsBuild = 19045
         [IO.File]::WriteAllText((Join-Path $layoutDir 'vs_community.exe'),'test fixture')
         [IO.File]::WriteAllText($layoutJson,'{"productId":"Microsoft.VisualStudio.Product.Community","channelId":"VisualStudio.17.Release"}')
         $rows = @(Install-RelayToolchain -Offline -InstallerDirectory $scratch)
-        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls[5].File -notlike '*vs_community.exe' -or $calls[5].Args -notlike '*--noWeb --quiet --norestart*') {
+        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls[5].File -notlike '*vs_community.exe' -or
+            $calls[5].Args -notlike "*--noWeb --quiet --norestart*--add $($fake.Profile.ClangComponent)") {
             throw 'Explicitly supplied Community layout could not provision a clean offline machine.'
         }
+        $fake.Clang = $installedClang
         $simulate.Elevated = $false
         $simulate.CancelUac = $true
         $reason = ''

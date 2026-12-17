@@ -187,6 +187,11 @@ def check_workbuddy_init(args, work, environment, pin):
         runtime = "playablerelay-init/assets/runtime/"
         naming = "skills/unreal-asset-naming/"
         assert (".agents/" + naming + "SKILL.md").encode() in init.read(runtime + "seed/AGENTS.md")
+        for name in ("git-service.ps1", "git-transfer.ps1"):
+            module = f"skills/unreal-project-sync/scripts/{name}"
+            assert init.read(runtime + module) == (ROOT / "clients/playablerelay-start/scripts" / name).read_bytes()
+            assert f"scripts/{name}" not in members
+            assert f"Join-Path $runtime '{module}'".encode() in members["scripts/start-project.ps1"]
         for member in ("SKILL.md", "scripts/check_asset_name.py"):
             assert init.read(runtime + naming + member) == (ROOT / naming / member).read_bytes()
         for tool in ("prepare", "pipeline", "generate", "blender_mcp"):

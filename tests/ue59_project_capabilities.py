@@ -78,11 +78,14 @@ async def check(project, output, probe=None):
         assert database.parent.relative_to(project.parent).as_posix() in (project.parent / '.clangd').read_text('utf-8')
         repeat = (await action('project.prepare_cpp_index', {}, 'refresh-index'))['receipt']
         assert Path(repeat['database']) == database
+        server = Path(index['clangd'])
+        assert server.is_absolute() and server.is_file() and Path(repeat['clangd']) == server
         source = (project.parent / cpp).read_text('utf-8-sig').splitlines()
         for symbol, snippet, header in [('HasWon', 'Player->HasWon()', 'RelaySample.h'),
                                          ('SetActorEnableCollision', 'SetActorEnableCollision(false)', 'Actor.h')]:
             line = next(i for i, text in enumerate(source, 1) if snippet in text)
             found = (await action('project.locate_cpp_definition', {'SourceFile': cpp, 'Symbol': symbol, 'Line': line}, symbol))['receipt']
+            assert Path(found['clangd']) == server, found
             assert any(Path(item['file']).name == header and item['line'] > 0 for item in found['locations']), found
 
         log = output / 'ide-clangd.log'

@@ -139,11 +139,11 @@ try {
         $report.windowsBuild = $os.BuildNumber
         $report.lastBootUtc = $os.LastBootUpTime.ToUniversalTime().ToString('o')
         $report.beforeSetup = [ordered]@{}
-        foreach ($component in 'GIT','LFS','MSVC','SDK') {
+        foreach ($component in 'GIT','LFS','MSVC','SDK','CLANG') {
             $line = [regex]::Match($doctor.Text, "(?m)^$component[ \t]*([^\r\n]*)$")
             if (!$line.Success) { throw "Missing $component diagnostic before provisioning." }
             $value = $line.Groups[1].Value.Trim()
-            if (!$value) { $value = 'missing' }
+            if (!$value -or ($component -eq 'CLANG' -and $value -eq 'compiler= clangd=')) { $value = 'missing' }
             $report.beforeSetup[$component] = $value
         }
         $report.status = 'setup-starting'
@@ -166,6 +166,7 @@ try {
         }
         if ($setupName -eq 'setup-reuse') {
             Require-Output $setup '(?m)^GIT_REUSED\b' $setupName
+            Require-Output $setup '(?m)^TOOLCHAIN_REUSED\b' $setupName
             if ((Get-InstallSnapshot) -cne $before) { throw 'Setup on an already provisioned machine changed installations, PATH or global Git config.' }
         }
         Require-Output $setup '(?m)^TOOLCHAIN_VERIFIED\b.*compiled=true linked=true ran=true clang=[0-9.]+ clangd=true' 'native compile/link/run and Clang probes'

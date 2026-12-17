@@ -1,6 +1,6 @@
 # Windows 开发环境与 UE 工程编译
 
-## 准备 MSVC 与 Windows SDK
+## 准备 MSVC、Clang 与 Windows SDK
 
 新电脑上可先从解压目录运行下列命令。第一条列出已有组件和缺项，第二条显示安装计划。确认产品与组件适用于自己的微软许可后，执行第三条。出现 `RESTART_REQUIRED` 时，保存工作、重启 Windows，再运行原命令。已有组件会被复用。
 
@@ -21,8 +21,10 @@
 离线安装可使用 `.\relay.cmd setup -Offline -InstallerDirectory D:\Offline -PlanOnly` 核对材料。VS layout 可放在 `D:\Offline\vs-layout` 或直接指定包含 `Layout.json` 的目录。计划会给出产品、组件 ID 和缺文件名。在联网的准备机从微软取得匹配 VS 版本与授权产品的引导程序，按下例为初次安装创建 Build Tools layout，然后复制整个目录。已备好的兼容 Community 等产品 layout 也可使用。运行安装时去掉 `-PlanOnly`。脚本核对 layout 的产品和主版本、验证引导程序签名，并用 `--noWeb` 从 layout 安装组件。使用微软配置过的脱机证书信任环境。[微软离线 layout 指南](https://learn.microsoft.com/en-us/visualstudio/install/create-a-network-installation-of-visual-studio)
 
 ```powershell
-.\vs_buildtools.exe --layout D:\Offline\vs-layout --lang en-US --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100 --add Microsoft.Net.Component.4.8.SDK
+.\vs_buildtools.exe --layout D:\Offline\vs-layout --lang en-US --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100 --add Microsoft.Net.Component.4.8.SDK --add Microsoft.VisualStudio.Component.VC.Llvm.Clang
 ```
+
+UE 5.9 的 C++ 索引需要 x64 Clang，定义定位和诊断使用 clangd。`doctor` 报告所选编译器和语言服务器的路径。`setup` 检查内置头文件，编译一个 x64 测试源文件并运行 `clangd --version`。已有 MSVC 和 SDK 的机器会按缺项补装组件。完整验证还需要在独立工程中生成编译数据库，定位工程和引擎符号并检查诊断。
 
 ## 编译并打开种子工程
 

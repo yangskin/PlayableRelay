@@ -169,6 +169,9 @@ Record 'compile database for a bound project C++ source' {
     $paramsFile = Join-Path $work 'cpp-database-request.json'
     $projectFile = Join-Path $game $descriptor
     $relay = Join-Path $package 'relay.cmd'
+    [IO.File]::WriteAllText($paramsFile, (@{action_id='project.generate_cpp_database'} | ConvertTo-Json))
+    $schema = & $relay editor-mcp -Project $projectFile -Name ue_actions_schema -ArgsFile $paramsFile | Out-String | ConvertFrom-Json
+    if (!$schema.success) { throw 'The bound project did not expose the C++ database action.' }
     foreach ($case in @(@{file='../outside.cpp';valid=$false}, @{file=$source;valid=$true})) {
         $request = @{action_id='project.generate_cpp_database';params=@{EngineRoot=$engine.Root;SourceFile=$case.file}}
         [IO.File]::WriteAllText($paramsFile, ($request | ConvertTo-Json -Depth 3))
@@ -178,6 +181,7 @@ Record 'compile database for a bound project C++ source' {
             continue
         }
         if (!$result.success -or $result.receipt.status -ne 'ready' -or !(Test-Path -LiteralPath $result.receipt.database -PathType Leaf)) { throw "Missing C++ database receipt. $($result.message) $($result.stdout)" }
+        if (!(Test-Path -LiteralPath $result.receipt.clangd -PathType Leaf)) { throw 'Missing clangd in the C++ database receipt.' }
         $rows = Get-Content -LiteralPath $result.receipt.database -Raw -Encoding UTF8 | ConvertFrom-Json
         $expectedFile = [IO.Path]::GetFullPath((Join-Path $game $source))
         if (!@($rows | Where-Object { [IO.Path]::GetFullPath($_.file) -ieq $expectedFile }).Count) { throw 'Could not independently find the source in the generated database.' }
