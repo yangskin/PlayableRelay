@@ -3,7 +3,9 @@
 param(
     [Parameter(Mandatory=$true)][string]$Archive,
     [Parameter(Mandatory=$true)][string]$Destination,
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$InstallXz,
+    [string]$InstallerDirectory
 )
 $ErrorActionPreference = 'Stop'
 $code = 'INVALID_MANIFEST'
@@ -39,6 +41,35 @@ try {
         if (!$read) {
             $magic = Get-Content -LiteralPath $Archive -Encoding Byte -TotalCount 6
             if ([BitConverter]::ToString([byte[]]$magic) -ne 'FD-37-7A-58-5A-00') { throw $recovery }
+            try {
+                $xz = & (Join-Path $PSScriptRoot 'install-xz.ps1') -ReuseOnly:(!$InstallXz) -Offline:$Offline -InstallerDirectory $InstallerDirectory
+                if ($xz) {
+                    # Never pipe binary data through Windows PowerShell or extract paths from the tar.
+                    [IO.File]::Copy($Archive, (Join-Path $parent 'payload.tar.xz'))
+                    $start = [Diagnostics.ProcessStartInfo]::new($xz, '-dk --memlimit-decompress=128MiB payload.tar.xz')
+                    $start.WorkingDirectory = $parent
+                    $start.UseShellExecute = $false
+                    $start.CreateNoWindow = $true
+                    $start.EnvironmentVariables.Remove('XZ_OPT')
+                    $start.EnvironmentVariables.Remove('XZ_DEFAULTS')
+                    $p = [Diagnostics.Process]::Start($start)
+                    try {
+                        $p.WaitForExit()
+                        if ($p.ExitCode) { throw "xz.exe exit $($p.ExitCode)" }
+                    } finally { $p.Dispose() }
+                    $bytes = [IO.File]::ReadAllBytes((Join-Path $parent 'payload.tar'))
+                    $size = [Convert]::ToInt32([Text.Encoding]::ASCII.GetString($bytes,124,11),8)
+                    if ([Text.Encoding]::ASCII.GetString($bytes,0,8) -cne 'init.zip' -or $size -le 0 -or $size -gt $bytes.Length-512) { throw $recovery }
+                    $zip = Join-Path $parent 'xz-init.zip'
+                    $stream = [IO.File]::Open($zip, [IO.FileMode]::CreateNew)
+                    try { $stream.Write($bytes,512,$size) } finally { $stream.Dispose() }
+                    $read = $true
+                }
+            } catch {
+                $recovery = "XZ Utils: $($_.Exception.Message) $recovery"
+            }
+        }
+        if (!$read) {
             # Decode the pinned single-member payload locally on older Windows builds.
             # Keep the ZIP recovery path for hosts that restrict Add-Type.
             $reader = Join-Path $PSScriptRoot 'RelayInitReader.cs'

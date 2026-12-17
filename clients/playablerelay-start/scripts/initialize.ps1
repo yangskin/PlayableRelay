@@ -14,6 +14,8 @@ $payload = Join-Path (Split-Path $PSScriptRoot -Parent) 'assets/init.tar.xz'
 try {
     $options = @()
     if ($Offline) { $options += '-Offline' }
+    if (!$PlanOnly) { $options += '-InstallXz' }
+    if ($InstallerDirectory) { $options += @('-InstallerDirectory',$InstallerDirectory) }
     $receipt = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'acquire.ps1') -Archive $payload -Destination $dest @options
     if ($LASTEXITCODE) { $receipt; exit $LASTEXITCODE }
     $options = @('-Action',$Action)
