@@ -157,7 +157,7 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
         if (!$gitTools.Ready) { $issues += 'Git for Windows / Git LFS' }
         try { Write-RelayDoctor @native } catch { $issues += $_.Exception.Message }
         if ($issues.Count) { throw ("Environment incomplete. Run setup -PlanOnly, then setup. " + ($issues -join ' | ')) }
-        Write-Output 'ENVIRONMENT_READY Git, LFS, MSVC, Windows SDK and NETFXSDK detected. Run probe to compile a native test.'
+        Write-Output 'ENVIRONMENT_READY Git, LFS, MSVC, Windows SDK, NETFXSDK, Clang x64 and clangd detected. Run probe to verify the tools.'
         return
     }
     if ($Action -eq 'probe') { Invoke-RelayToolchainProbe -Engine $Engine; return }

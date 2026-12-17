@@ -224,7 +224,8 @@ def locate_cpp_definition(project, params):
             client = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(client)
             result = client.locate(SimpleNamespace(file=Path(receipt['source']), compile_db=Path(receipt['database']).parent,
-                                                   clangd='clangd', timeout=240, line=params['Line'], symbol=params['Symbol']))
+                                                   clangd=receipt.get('clangd', 'clangd'), timeout=240,
+                                                   line=params['Line'], symbol=params['Symbol']))
         return {'success': True, 'receipt': dict(result, target=receipt['target'], log=receipt['log'])}
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         return {'success': False, 'error': 'cpp_navigation_failed', 'message': str(exc),

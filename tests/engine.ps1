@@ -44,8 +44,18 @@ try {
         $profilePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
         $fake = [pscustomobject]@{
             Profile = Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Json
+            Clang = $null; MinimumClang = [version]'19.0.0'
             Instances = @(); Compilers = @(); SDKs = @(); NetFxSdk = 'fixture'; WindowsBuild = 22631; WindowsType = 'Client'
         }
+        if ((Get-RelayClangMinimum $fake.Profile ([version]'14.38.33130')) -ne [version]'18.1.8' -or
+            (Get-RelayClangMinimum $fake.Profile ([version]'14.44.35230')) -ne [version]'19.0.0') {
+            throw 'Incorrect UE minimum Clang version for MSVC.'
+        }
+        $bin = [IO.Directory]::CreateDirectory((Join-Path $scratch 'llvm/bin')).FullName
+        [IO.File]::WriteAllText((Join-Path $bin 'clang-cl.exe'),'not a compiler')
+        if (Find-RelayClang @((Split-Path $bin -Parent)) $fake.MinimumClang) { throw 'Incomplete LLVM accepted.' }
+        [IO.File]::WriteAllText((Join-Path $bin 'clangd.exe'),'not a language server')
+        if (Find-RelayClang @((Split-Path $bin -Parent)) $fake.MinimumClang) { throw 'Malformed LLVM binaries accepted.' }
         function Get-RelayToolchain { param($Engine); $fake }
         $calls = [System.Collections.Generic.List[object]]::new()
         $simulate = @{ Interrupt = $true; Elevated = $false; Exit = 3010; CancelUac = $false }
@@ -76,7 +86,8 @@ try {
             $fake.WindowsType = $os[1]
             $plan = (Install-RelayToolchain -Engine $null -Project $null -PlanOnly) -join ' '
             if ($plan -notmatch "BuildTools-$($os[2])" -or $plan -notmatch 'mode=quiet restart=deferred' -or
-                !$plan.Contains($fake.Profile.CompilerComponent) -or !$plan.Contains($fake.Profile.SdkComponent)) {
+                !$plan.Contains($fake.Profile.CompilerComponent) -or !$plan.Contains($fake.Profile.SdkComponent) -or
+                !$plan.Contains($fake.Profile.ClangComponent)) {
                 throw "Incorrect fresh install plan for build $($os[0]): $plan"
             }
         }
@@ -92,11 +103,26 @@ try {
         $expectedPath=if (Test-Path -LiteralPath $ownedPath) { '' } else { ' --installPath "'+$ownedPath+'"' }
         if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls.Count -ne 3 -or
             $calls[0] -ne $fake.Profile.BuildTools2022Installer -or $calls[2].Verb -ne 'RunAs' -or
-            $calls[2].Args -ne "--wait$expectedPath --quiet --norestart --add $($fake.Profile.CompilerComponent) --add $($fake.Profile.SdkComponent)") {
+            $calls[2].Args -ne "--wait$expectedPath --quiet --norestart --add $($fake.Profile.CompilerComponent) --add $($fake.Profile.SdkComponent) --add $($fake.Profile.ClangComponent)") {
             throw 'Retry did not select the expected components and restart status.'
         }
         $fake.Instances = @([pscustomobject]@{installationVersion='18.1';installationPath='C:\Licensed VS';productId='Microsoft.VisualStudio.Product.Professional'})
         $fake.SDKs = @('10.0.26100.0')
+        $fake.Compilers = @('14.44.35230')
+        $plan = (Install-RelayToolchain -PlanOnly) -join ' '
+        if (!$plan.Contains("components=$($fake.Profile.ClangComponent) source=") -or $calls.Count -ne 3) {
+            throw "Expected Clang-only repair without side effects: $plan"
+        }
+        $simulate.Exit = 0
+        $reason = ''
+        try { Install-RelayToolchain | Out-Null } catch { $reason = $_.Exception.Message }
+        if ($reason -notmatch 'Clang x64' -or $calls.Count -ne 4 -or
+            $calls[3].Args -ne ('modify --installPath "C:\Licensed VS" --quiet --norestart --add ' + $fake.Profile.ClangComponent)) {
+            throw "Incomplete Clang installation returned success or modified unrelated components: $reason"
+        }
+        $simulate.Exit = 3010
+        $fake.Clang = [pscustomobject]@{Version='19.1.5'; Compiler='fixture'; Server='fixture'}
+        $fake.Compilers = @()
         $plan = (Install-RelayToolchain -PlanOnly) -join ' '
         if (!$plan.Contains('modify=C:\Licensed VS') -or !$plan.Contains($fake.Profile.CompilerComponent) -or $plan.Contains($fake.Profile.SdkComponent)) {
             throw "Existing SDK and licensed VS were not reused: $plan"
@@ -113,14 +139,14 @@ try {
         try { Write-RelayDoctor -Engine $null -Project $null | Out-Null } catch { $reason = $_.Exception.Message }
         if ($reason -notmatch 'NETFXSDK') { throw "Missing NETFXSDK diagnosis: $reason" }
         $fake.NetFxSdk = 'fixture'
-        if ((Install-RelayToolchain) -ne 'TOOLCHAIN_REUSED' -or $calls.Count -ne 3) { throw 'Rerun attempted to reinstall a working toolchain.' }
+        if ((Install-RelayToolchain) -ne 'TOOLCHAIN_REUSED' -or $calls.Count -ne 4) { throw 'Rerun attempted to reinstall a working toolchain.' }
         if ((Install-RelayToolchain -Offline -InstallerDirectory $scratch) -ne 'TOOLCHAIN_REUSED') { throw 'Healthy offline installation requested a layout.' }
         $fake.SDKs = @()
         $plan = (Install-RelayToolchain -Offline -InstallerDirectory $scratch -PlanOnly) -join ' '
         if (!$plan.Contains('LAYOUT_REQUIRED') -or !$plan.Contains('vs_professional.exe')) { throw "Missing layout details: $plan" }
         $reason = ''
         try { Install-RelayToolchain -Offline -InstallerDirectory $scratch | Out-Null } catch { $reason = $_.Exception.Message }
-        if (!$reason.Contains('Missing offline VS layout files') -or $calls.Count -ne 3) { throw 'Missing layout should stop before download or execution.' }
+        if (!$reason.Contains('Missing offline VS layout files') -or $calls.Count -ne 4) { throw 'Missing layout should stop before download or execution.' }
         $layoutDir = [IO.Directory]::CreateDirectory((Join-Path $scratch 'vs-layout')).FullName
         foreach ($file in @('vs_professional.exe','ChannelManifest.json','Catalog.json')) { [IO.File]::WriteAllText((Join-Path $layoutDir $file),'test fixture') }
         $layoutJson = Join-Path $layoutDir 'Layout.json'
@@ -130,8 +156,8 @@ try {
         [IO.File]::WriteAllText($layoutJson,'{"productId":"Microsoft.VisualStudio.Product.Professional","channelId":"VisualStudio.18.Stable"}')
         $simulate.Elevated = $true
         $rows = @(Install-RelayToolchain -Offline -InstallerDirectory $scratch)
-        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls.Count -ne 4 -or
-            $calls[3].Verb -or $calls[3].Args -ne ('modify --installPath "C:\Licensed VS" --wait --noWeb --quiet --norestart --add ' + $fake.Profile.SdkComponent)) {
+        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls.Count -ne 5 -or
+            $calls[4].Verb -or $calls[4].Args -ne ('modify --installPath "C:\Licensed VS" --wait --noWeb --quiet --norestart --add ' + $fake.Profile.SdkComponent)) {
             throw 'Offline modify did not use the layout bootstrapper, --noWeb and the missing SDK.'
         }
         $fake.Instances = @()
@@ -140,14 +166,14 @@ try {
         [IO.File]::WriteAllText((Join-Path $layoutDir 'vs_community.exe'),'test fixture')
         [IO.File]::WriteAllText($layoutJson,'{"productId":"Microsoft.VisualStudio.Product.Community","channelId":"VisualStudio.17.Release"}')
         $rows = @(Install-RelayToolchain -Offline -InstallerDirectory $scratch)
-        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls[4].File -notlike '*vs_community.exe' -or $calls[4].Args -notlike '*--noWeb --quiet --norestart*') {
+        if ($rows[-1] -notlike 'RESTART_REQUIRED*' -or $calls[5].File -notlike '*vs_community.exe' -or $calls[5].Args -notlike '*--noWeb --quiet --norestart*') {
             throw 'Explicitly supplied Community layout could not provision a clean offline machine.'
         }
         $simulate.Elevated = $false
         $simulate.CancelUac = $true
         $reason = ''
         try { Install-RelayToolchain -Offline -InstallerDirectory $scratch | Out-Null } catch { $reason = $_.Exception.Message }
-        if ($calls.Count -ne 6 -or $calls[5].Verb -ne 'RunAs' -or $reason -notmatch 'canceled \(1223\).*Log: (.+)$' -or
+        if ($calls.Count -ne 7 -or $calls[6].Verb -ne 'RunAs' -or $reason -notmatch 'canceled \(1223\).*Log: (.+)$' -or
             (Get-Content -LiteralPath $Matches[1] -Raw) -notmatch 'elevationRequested=True') { throw "Canceled UAC was not recorded once: $reason" }
         $simulate.CancelUac = $false
         $simulate.Exit = 1618

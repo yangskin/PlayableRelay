@@ -126,7 +126,7 @@ try {
     } finally { $env:Path = $oldPath }
 
     $doctor = Run-Relay 'doctor-local' @('doctor')
-    foreach ($component in 'git','LFS','MSVC','SDK') { Require-Output $doctor ([regex]::Escape($component)) 'local doctor' }
+    foreach ($component in 'git','LFS','MSVC','SDK','CLANG','clangd') { Require-Output $doctor ([regex]::Escape($component)) 'local doctor' }
     $setupArgs = @('setup')
     if ($Offline) { $setupArgs += '-Offline' }
     if ($InstallerDirectory) { $setupArgs += @('-InstallerDirectory',$InstallerDirectory) }
@@ -168,7 +168,7 @@ try {
             Require-Output $setup '(?m)^GIT_REUSED\b' $setupName
             if ((Get-InstallSnapshot) -cne $before) { throw 'Setup on an already provisioned machine changed installations, PATH or global Git config.' }
         }
-        Require-Output $setup '(?m)^TOOLCHAIN_VERIFIED\b.*compiled=true linked=true ran=true' 'native compile/link/run'
+        Require-Output $setup '(?m)^TOOLCHAIN_VERIFIED\b.*compiled=true linked=true ran=true clang=[0-9.]+ clangd=true' 'native compile/link/run and Clang probes'
         Require-Output $setup '(?m)^SETUP_READY\b' $setupName
         if ($Provision) {
             $ready = Run-Relay 'doctor-after-setup' @('doctor')

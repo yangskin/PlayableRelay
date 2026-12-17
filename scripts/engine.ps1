@@ -103,6 +103,45 @@ function Get-RelayNetFxSdk {
     return $null
 }
 
+function Get-RelayClangMinimum($Policy, $MsvcVersion) {
+    $minimum = [version]$Policy.MinimumClangVersion
+    foreach ($rule in $Policy.MinimumRequiredClangVersion) {
+        $family, $major = $rule.Split('-')
+        if ($MsvcVersion -and $MsvcVersion -ge [version]$family -and [int]$major -gt $minimum.Major) {
+            $minimum = [version]::new([int]$major,0,0)
+        }
+    }
+    return $minimum
+}
+
+function Test-RelayAmd64Image([string]$Path) {
+    if (![IO.File]::Exists($Path)) { return $false }
+    try {
+        $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Path))
+        try {
+            if ($reader.ReadUInt16() -ne 0x5a4d) { return $false }
+            $reader.BaseStream.Position = 0x3c
+            $reader.BaseStream.Position = $reader.ReadUInt32()
+            return ($reader.ReadUInt32() -eq 0x4550 -and $reader.ReadUInt16() -eq 0x8664)
+        } finally { $reader.Dispose() }
+    } catch [IO.IOException] { return $false }
+}
+
+function Find-RelayClang($Roots, [version]$Minimum) {
+    # UBT discovers the compiler by installation root, not by a PATH-only alias.
+    foreach ($root in $Roots) {
+        if (!$root -or ![IO.Path]::IsPathRooted($root)) { continue }
+        $compiler = Join-Path $root 'bin/clang-cl.exe'
+        $server = Join-Path $root 'bin/clangd.exe'
+        if (!(Test-RelayAmd64Image $compiler) -or !(Test-RelayAmd64Image $server)) { continue }
+        $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($compiler)
+        $version = [version]::new($info.FileMajorPart,$info.FileMinorPart,$info.FileBuildPart)
+        if ($version -lt $Minimum) { continue }
+        if (![IO.File]::Exists((Join-Path $root "lib/clang/$($version.Major)/include/stddef.h"))) { continue }
+        return [pscustomobject]@{ Root=$root; Compiler=$compiler; Server=$server; Version=$version }
+    }
+}
+
 function Get-RelayToolchain {
     param($Engine, [string] $Project)
     $profileFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'offline/toolchain-ue5.9-win64.v1.json'
@@ -158,6 +197,12 @@ function Get-RelayToolchain {
             (Test-Path -LiteralPath (Join-Path $kitDir "bin/$sdk/x64/rc.exe"))) { $sdk.ToString() }
     }
     $selectedCompiler = $compilers | Sort-Object Preferred,Version -Descending | Select-Object -First 1
+    $minimum = Get-RelayClangMinimum $policy $selectedCompiler.Version
+    $roots = @($env:LLVM_PATH, (Join-Path $env:ProgramFiles 'LLVM'))
+    foreach ($vs in $instances) {
+        if ($vs.isComplete) { $roots += Join-Path $vs.installationPath 'VC/Tools/Llvm/x64' }
+    }
+    $clang = Find-RelayClang $roots $minimum
     $sdks = @($sdkVersions | Where-Object { $_ } | Sort-Object { [version]$_ } -Descending)
     $selectedSdk = if ($policy.MainVersion -in $sdks) { $policy.MainVersion } else { $sdks | Select-Object -First 1 }
     $os = Get-ItemProperty -LiteralPath 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion'
@@ -165,6 +210,7 @@ function Get-RelayToolchain {
         Profile = $profile; Compilers = @($compilers | ForEach-Object { if ($_) { $_.Label } })
         SDKs = $sdks; NetFxSdk = Get-RelayNetFxSdk; Instances = $instances; Compiler = $selectedCompiler
         KitDir = $kitDir; SdkVersion = $selectedSdk
+        Clang = $clang; MinimumClang = $minimum
         WindowsBuild = [int]$os.CurrentBuildNumber; WindowsType = $os.InstallationType
     }
 }
@@ -177,6 +223,7 @@ function Write-RelayDoctor {
     Write-Output "MSVC $($state.Compilers -join ', ')"
     Write-Output "SDK $($state.SDKs -join ', ')"
     Write-Output "NETFXSDK $($state.NetFxSdk)"
+    Write-Output "CLANG $($state.Clang.Version) compiler=$($state.Clang.Compiler) clangd=$($state.Clang.Server)"
     $work = if ($Project) { (Get-Item -LiteralPath $Project -ErrorAction Stop).DirectoryName } else { $PWD.Path }
     $volumes = @([IO.Path]::GetPathRoot($work))
     if ($Engine) { $volumes += [IO.Path]::GetPathRoot($Engine.Root) }
@@ -189,6 +236,7 @@ function Write-RelayDoctor {
     if (!$state.Compilers.Count) { $missing += 'compatible Visual Studio C++ x64 compiler' }
     if (!$state.SDKs.Count) { $missing += "Windows SDK x64 $($state.Profile.DocumentedMinimumWindowsSdk) or newer" }
     if (!$state.NetFxSdk) { $missing += '.NET Framework SDK (NETFXSDK x64)' }
+    if (!$state.Clang) { $missing += "Clang x64 >= $($state.MinimumClang), clangd and builtin headers" }
     if ($Engine) {
         foreach ($part in @('Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll', 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe')) {
             if (!(Test-Path -LiteralPath (Join-Path $Engine.Root $part) -PathType Leaf)) {
@@ -213,7 +261,7 @@ function Install-RelayToolchain {
     param($Engine, [string] $Project, [switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory)
     . (Join-Path $PSScriptRoot 'managed-build-tools.ps1')
     $state = Get-RelayToolchain $Engine
-    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk) {
+    if ($state.Compilers.Count -and $state.SDKs.Count -and $state.NetFxSdk -and $state.Clang) {
         if (!$PlanOnly) { Complete-RelayPendingBuildTools }
         Write-Output 'TOOLCHAIN_REUSED'; return
     }
@@ -240,6 +288,7 @@ function Install-RelayToolchain {
     if (!$state.Compilers.Count) { $components += $state.Profile.CompilerComponent }
     if (!$state.SDKs.Count) { $components += $state.Profile.SdkComponent }
     if (!$state.NetFxSdk) { $components += $state.Profile.NetFxSdkComponent }
+    if (!$state.Clang) { $components += $state.Profile.ClangComponent }
     $arguments = @()
     $download = $null
     if ($instance) {
@@ -355,6 +404,7 @@ function Invoke-RelayToolchainProbe {
     param($Engine)
     $state = Get-RelayToolchain -Engine $Engine
     if (!$state.Compiler -or !$state.SdkVersion) { throw 'Missing native compiler or Windows SDK. Run doctor, then install-toolchain.' }
+    if (!$state.Clang) { throw 'Missing compatible Clang x64, clangd or builtin headers. Run install-toolchain and retry.' }
     $tempRoot = [IO.Path]::GetTempPath()
     $work = [IO.Directory]::CreateDirectory((Join-Path $tempRoot ('PlayableRelay-probe-' + [guid]::NewGuid().ToString('N')))).FullName
     $kits = $state.KitDir
@@ -373,7 +423,12 @@ function Invoke-RelayToolchainProbe {
         if ($LASTEXITCODE -ne 0) { throw "Windows SDK link probe failed (exit $LASTEXITCODE)." }
         & $exe
         if ($LASTEXITCODE -ne 0) { throw "Native x64 probe failed to run (exit $LASTEXITCODE)." }
-        Write-Output "TOOLCHAIN_VERIFIED cl=$($state.Compiler.Version) sdk=$sdk compiled=true linked=true ran=true"
+        [IO.File]::WriteAllText($cpp, "#include <stddef.h>`nstatic_assert(sizeof(void*) == 8, ""x64"");")
+        & $state.Clang.Compiler /nologo /Zs /TP $cpp | Out-Host
+        if ($LASTEXITCODE) { throw "Clang x64 probe failed (exit $LASTEXITCODE)." }
+        $serverVersion = & $state.Clang.Server --version
+        if ($LASTEXITCODE -or "$serverVersion" -notmatch 'clangd version') { throw 'clangd version probe failed.' }
+        Write-Output "TOOLCHAIN_VERIFIED cl=$($state.Compiler.Version) sdk=$sdk compiled=true linked=true ran=true clang=$($state.Clang.Version) clangd=true"
     } finally {
         if ([IO.Path]::GetDirectoryName($work) -eq [IO.Path]::GetFullPath($tempRoot).TrimEnd('\','/') -and
             [IO.Path]::GetFileName($work) -match '^PlayableRelay-probe-[a-f0-9]{32}$') {
@@ -435,6 +490,8 @@ function New-RelayCppDatabase {
         $Target = $editors[0].Name -replace '\.Target\.cs$',''
     }
     if ($Target -notmatch '^[A-Za-z_][A-Za-z_0-9]*$' -or ($Target + '.Target.cs') -notin $targets.Name) { throw 'Target must name a declared project target.' }
+    $clang = (Get-RelayToolchain -Engine $Engine).Clang
+    if (!$clang) { throw 'Run install-toolchain to provision Clang x64, clangd and builtin headers, then retry the index.' }
     $output = [IO.Directory]::CreateDirectory((Join-Path $folder ('Saved/PlayableRelay/CompileDatabases/' + [guid]::NewGuid().ToString('N')))).FullName
     $runner = Join-Path $Engine.Root 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64/dotnet.exe'
     $ubt = Join-Path $Engine.Root 'Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'
@@ -465,12 +522,12 @@ function New-RelayCppDatabase {
                 [IO.File]::Delete($backup)
             }
         } finally { if ([IO.File]::Exists($partial)) { [IO.File]::Delete($partial) } }
-        [ordered]@{status='ready';target=$Target;database=$published;entries=$local.Count;log=$log} | ConvertTo-Json -Compress
+        [ordered]@{status='ready';target=$Target;database=$published;entries=$local.Count;clangd=$clang.Server;log=$log} | ConvertTo-Json -Compress
         return
     }
     $matches = @($entries | ForEach-Object { $_ } | Where-Object { $_.file -and [IO.Path]::GetFullPath($_.file) -ieq $source.FullName })
     if (!$matches.Count) { throw "The compilation database contains no entry for the requested source. Inspect $log." }
-    [ordered]@{status='ready';source=$source.FullName;target=$Target;database=$database;log=$log} | ConvertTo-Json -Compress
+    [ordered]@{status='ready';source=$source.FullName;target=$Target;database=$database;clangd=$clang.Server;log=$log} | ConvertTo-Json -Compress
 }
 
 function Invoke-RelayPlay {

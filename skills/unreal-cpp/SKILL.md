@@ -5,6 +5,8 @@ description: Implement Unreal C++ gameplay, modules and plugins, or diagnose an 
 
 # unreal-cpp
 
+Setup checks x64 Clang, its resource headers and clangd. On an older workstation with a missing compiler, inspect `relay.cmd install-toolchain -PlanOnly` and use the setup workflow to install missing components before retrying the project index.
+
 Follow the [native-first editor workflow](../unreal-editor/SKILL.md). Use Epic tools first. Use the extension actions below only when the native catalog lacks the requested capability.
 
 Find existing call sites and check module dependencies in the Build.cs file. Keep editor-only dependencies in Editor modules. Account for UObject lifetime, reflection, asset references and compatible saved data.

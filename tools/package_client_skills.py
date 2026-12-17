@@ -66,7 +66,7 @@ def check_workbuddy_resources(members):
     text = members["SKILL.md"].decode("utf-8").replace("\\", "/")
     paths = set(re.findall(r"(?<![\w/-])(?:\./)?((?:scripts|assets|references|docs)/[\w./-]+\.[\w-]+)", text))
     paths.update(("scripts/initialize.ps1", "scripts/start-project.ps1", "scripts/acquire.ps1",
-                  "scripts/extract-init.ps1", "scripts/git-service.ps1", "scripts/git-transfer.ps1",
+                  "scripts/extract-init.ps1", "scripts/fetch-release.ps1",
                   "assets/init.tar.xz", "init-release.json", "release.json"))
     missing = sorted(path for path in paths if not members.get(path))
     if missing:
@@ -76,6 +76,17 @@ def check_workbuddy_resources(members):
 def compress_workbuddy_init(workbuddy, pin):
     # Keep the exact release bytes, including offline examples and their manifests.
     payload = workbuddy.pop(f"assets/{pin['archive']}")
+    # The verified runtime already ships these two scripts. Reuse them after
+    # extraction so the WorkBuddy ZIP stays within its 3 MB upload limit.
+    launcher = "scripts/start-project.ps1"
+    with ZipFile(BytesIO(payload)) as init:
+        for name in ("git-service.ps1", "git-transfer.ps1"):
+            module = f"skills/unreal-project-sync/scripts/{name}"
+            source = f"Join-Path $PSScriptRoot '{name}'".encode()
+            if (init.read(f"playablerelay-init/assets/runtime/{module}") != workbuddy.pop(f"scripts/{name}")
+                    or workbuddy[launcher].count(source) != 1):
+                raise ValueError(f"Check the bundled project sync module and launcher for {name}")
+            workbuddy[launcher] = workbuddy[launcher].replace(source, f"Join-Path $runtime '{module}'".encode())
     raw = BytesIO()
     with tarfile.open(fileobj=raw, mode="w:") as archive:
         entry = tarfile.TarInfo("init.zip")

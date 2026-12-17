@@ -1,5 +1,7 @@
 # 离线发布、接入与回滚
 
+UE 5.9 的部署还会检查 x64 的 `clang-cl.exe`、`clangd.exe` 和内置头文件。已有兼容的 LLVM 或 Visual Studio 工具链可直接复用。缺少时，安装器通过 Visual Studio Installer 补齐 C++ Clang 编译器。准备离线布局时应包含 `--add Microsoft.VisualStudio.Component.VC.Llvm.Clang`，并选择与目标机器相符的产品和通道。`setup -PlanOnly` 只列出缺项，`setup` 安装后会编译测试代码并检查 clangd。需要重启时，在重启后重跑同一条命令。
+
 维护者在含有 Git LFS 地图本体的仓库运行 `uv run --locked python tools/package.py`。将 `dist` 中同版本 ZIP 和 `.zip.sha256` 交给使用者。可从已知发布者取得预期摘要，再用 `Get-FileHash -Algorithm SHA256 <ZIP>` 比较。解压后，`release-manifest.json` 记录每个发布文件的 SHA-256。缺文件或内容不匹配时，重新从该 ZIP 解压到新目录。
 
 有 HTTPS 下载地址时，可先取得本版本的 `offline/fetch-release.ps1`，用下列命令传输已知版本。中断后重跑同一命令可利用服务器支持的字节范围续传，服务器只支持完整下载时会从头传输。通过摘要校验后才生成目标 ZIP。
