@@ -66,7 +66,7 @@ def check_workbuddy_resources(members):
     text = members["SKILL.md"].decode("utf-8").replace("\\", "/")
     paths = set(re.findall(r"(?<![\w/-])(?:\./)?((?:scripts|assets|references|docs)/[\w./-]+\.[\w-]+)", text))
     paths.update(("scripts/initialize.ps1", "scripts/start-project.ps1", "scripts/acquire.ps1",
-                  "scripts/extract-init.ps1", "scripts/fetch-release.ps1",
+                  "scripts/extract-init.ps1", "scripts/fetch-release.ps1", "scripts/RelayInitReader.cs",
                   "assets/init.tar.xz", "init-release.json", "release.json"))
     missing = sorted(path for path in paths if not members.get(path))
     if missing:
@@ -104,6 +104,7 @@ def compress_workbuddy_init(workbuddy, pin):
     })
     workbuddy["scripts/extract-init.ps1"] = workbuddy["scripts/acquire.ps1"]
     workbuddy["scripts/acquire.ps1"] = (SOURCE / "scripts/unpack-workbuddy.ps1").read_bytes()
+    workbuddy["scripts/RelayInitReader.cs"] = (SOURCE / "scripts/RelayInitReader.cs").read_bytes()
     workbuddy["scripts/initialize.ps1"] = (SOURCE / "scripts/initialize.ps1").read_bytes()
     # WorkBuddy ships a compressed archive. Replace only the ZIP-specific closing paragraph.
     body, marker, tail = workbuddy["SKILL.md"].rpartition(b"After setup, use the project-local")
@@ -114,9 +115,10 @@ def compress_workbuddy_init(workbuddy, pin):
 For environment tools only, run `scripts/initialize.ps1 -Action agent-setup -PlanOnly` with Windows
 PowerShell 5.1. Omit -PlanOnly only for an authorized installation. Use `scripts/start-project.ps1`
 for project setup and verification. Both launchers verify the bundled `assets/init.tar.xz` and the
-original ZIP. If Windows tar lacks XZ, the launcher retrieves the pinned ZIP from GitHub and
-checks its SHA-256. For offline use set PLAYABLERELAY_OFFLINE=1 and supply the original ZIP
-from init-release.json in %LOCALAPPDATA%/PlayableRelay/downloads. Stop on a hash mismatch.
+original ZIP. If Windows tar lacks XZ, the bundled reader unpacks the ZIP offline. If Windows
+also blocks Add-Type, the launcher can fetch the pinned ZIP from GitHub. For offline recovery,
+set PLAYABLERELAY_OFFLINE=1 and place the original ZIP named in init-release.json beside
+that manifest. Stop on a hash mismatch.
 """
     check_workbuddy_resources(workbuddy)
 

@@ -39,6 +39,21 @@ try {
         if (!$read) {
             $magic = Get-Content -LiteralPath $Archive -Encoding Byte -TotalCount 6
             if ([BitConverter]::ToString([byte[]]$magic) -ne 'FD-37-7A-58-5A-00') { throw $recovery }
+            # Decode the pinned single-member payload locally on older Windows builds.
+            # Keep the ZIP recovery path for hosts that restrict Add-Type.
+            $reader = Join-Path $PSScriptRoot 'RelayInitReader.cs'
+            if ([IO.File]::Exists($reader)) {
+                try {
+                    Add-Type -TypeDefinition ([IO.File]::ReadAllText($reader)) -Language CSharp -ErrorAction Stop
+                    $zip = Join-Path $parent 'decoded-init.zip'
+                    [RelayInitReader]::Extract($Archive, $zip)
+                    $read = $true
+                } catch {
+                    $recovery = "Built-in archive reader failed: $($_.Exception.Message) $recovery"
+                }
+            }
+        }
+        if (!$read) {
             $zip = Join-Path $skill $pin.archive
             if (![IO.File]::Exists($zip)) {
                 $uri = "https://github.com/yangskin/PlayableRelay/releases/download/v$($pin.version)/$($pin.archive)"

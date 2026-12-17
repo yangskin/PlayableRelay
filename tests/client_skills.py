@@ -221,6 +221,12 @@ def check_workbuddy_init(args, work, environment, pin):
     assert script.count(b"System32/tar.exe") == 1
     reader.write_bytes(script.replace(b"System32/tar.exe", b"System32/missing-reader.exe"))
     offline = dict(environment, PLAYABLERELAY_OFFLINE="1")
+    decoder = skill / "scripts/RelayInitReader.cs"
+    assert decoder.read_bytes() == (ROOT / "clients/playablerelay-start/scripts/RelayInitReader.cs").read_bytes()
+    assert json.loads(run(args, env=offline, cwd=work))["status"] == "planned"
+    assert "PLAN_ONLY" in run([*setup, "-Offline"], env=offline, cwd=work)
+    # Exercise recovery even when policy prevents using the bundled decoder.
+    decoder.unlink()
     assert json.loads(run(args, env=offline, cwd=work, success=False))["code"] == "ARCHIVE_READER_UNAVAILABLE"
     assert json.loads(run([*setup, "-Offline"], env=environment, cwd=work, success=False))["code"] == "ARCHIVE_READER_UNAVAILABLE"
     sibling = skill / pin["archive"]
@@ -326,7 +332,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
     results.extend(["workbuddy-size", "workbuddy-resource-references", "environment-only-plan",
                     "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
-                        "both-digests-enforced", "local-zip-fallback"])
+                         "both-digests-enforced", "offline-bundled-xz-reader", "local-zip-fallback"])
     if codex:
         home = work / "codex"
         home.mkdir()
