@@ -4,7 +4,7 @@
 
 ## dev29 开发候选
 
-验收用 `playablerelay-workbuddy-1.0.21.zip` 内置 dev29，SHA-256 为 `ea5bca53d74dcbc908238d5aef85a7986792601d5e844c108126a0eb8458922f`。在 Windows 系统 tar 不支持 XZ 的情况下，技能自带的读取器可离线解出已校验的原版初始化包。公开下载仍使用下方正式版本。
+验收用 `playablerelay-workbuddy-1.0.21.zip` 内置 dev29，SHA-256 为 `ae9c13152177a815f50012114c085caa5597300b2735beef42b7de52983fc91e`。当 Windows 缺少 tar 或不支持 XZ，部署会在当前用户的 PlayableRelay 目录中安装 [XZ Utils 5.8.5](https://tukaani.org/xz/) 的 x64 解压工具，校验 ZIP 和可执行文件，不更改系统 PATH。仅做计划时不会安装。离线可提供原版 xz-5.8.5-windows.zip，也可由内置读取器直接解包。公开下载仍使用下方正式版本。
 
 ## WorkBuddy 下载与校验
 

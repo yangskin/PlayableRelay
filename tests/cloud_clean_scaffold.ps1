@@ -56,4 +56,26 @@ foreach($action in 'plan-project','provision-project'){
         }
     }
 }
+# Exercise real automatic installation even on newer hosts that ship an XZ-capable tar.
+# Use a disposable copy of the reader. Never move or patch the Windows executable.
+$scripts = Split-Path $entry -Parent
+$skill = Split-Path $scripts -Parent
+$pin = Get-Content (Join-Path $skill 'init-release.json') -Raw | ConvertFrom-Json
+$reader = Join-Path $scripts 'no-tar.ps1'
+$original = [IO.File]::ReadAllText((Join-Path $scripts 'acquire.ps1'))
+if (!$original.Contains('System32/tar.exe')) { throw 'Check the system tar fixture.' }
+[IO.File]::WriteAllText($reader, $original.Replace('System32/tar.exe','System32/no-reader.exe'))
+$env:LOCALAPPDATA = 'C:\relay-test\xz-profile'
+$env:PLAYABLERELAY_OFFLINE = $null
+$exe = Join-Path $env:LOCALAPPDATA 'PlayableRelay/runtimes/xz-5.8.5/xz.exe'
+foreach ($attempt in 'install','reuse') {
+    if ($attempt -eq 'reuse') { $env:PLAYABLERELAY_OFFLINE = '1' }
+    $parent = "C:\relay-test\xz-$attempt"
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $reader -Archive (Join-Path $skill 'assets/init.tar.xz') -Destination "$parent\i" -InstallXz
+    if ($LASTEXITCODE -or (Get-FileHash "$parent\xz-init.zip").Hash -ine $pin.sha256) { throw "XZ $attempt did not restore the original init ZIP." }
+    $current = Get-Item -LiteralPath $exe
+    if ($attempt -eq 'reuse' -and $current.LastWriteTimeUtc -ne $installed) { throw 'XZ was reinstalled.' }
+    $installed = $current.LastWriteTimeUtc
+}
+Write-Output "XZ_AUTO_INSTALL_AND_REUSE_OK sha256=$((Get-FileHash $exe).Hash)"
 Write-Output 'CLEAN_WINDOWS_SCAFFOLD_OK'

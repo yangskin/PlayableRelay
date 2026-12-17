@@ -225,6 +225,19 @@ def check_workbuddy_init(args, work, environment, pin):
     assert decoder.read_bytes() == (ROOT / "clients/playablerelay-start/scripts/RelayInitReader.cs").read_bytes()
     assert json.loads(run(args, env=offline, cwd=work))["status"] == "planned"
     assert "PLAN_ONLY" in run([*setup, "-Offline"], env=offline, cwd=work)
+    xz = Path(offline["LOCALAPPDATA"]) / "PlayableRelay/runtimes/xz-5.8.5/xz.exe"
+    installer = [*args[:args.index("-File")+1], skill / "scripts/install-xz.ps1", "-InstallerDirectory", work]
+    assert "XZ_PLAN" in run([*installer, "-PlanOnly"], env=offline, cwd=work)
+    assert not xz.exists()
+    run([*installer, "-Offline"], env=offline, cwd=work, success=False)
+    (work / "xz-5.8.5-windows.zip").write_bytes(b"wrong archive")
+    run([*installer, "-Offline"], env=offline, cwd=work, success=False)
+    assert not xz.exists()
+    xz.parent.mkdir(parents=True, exist_ok=True)
+    xz.write_bytes(b"unrecognized executable")
+    run(installer, env=offline, cwd=work, success=False)
+    assert xz.read_bytes() == b"unrecognized executable"
+    xz.unlink()
     manifest.write_text(json.dumps(wrong_pin), encoding="utf-8")
     assert json.loads(run(args, env=offline, cwd=work, success=False))["code"] == "HASH_MISMATCH"
     manifest.write_text(json.dumps(pin), encoding="utf-8")
@@ -342,7 +355,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
     results.extend(["workbuddy-size", "workbuddy-resource-references", "environment-only-plan",
                     "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
-                    "both-digests-enforced", "offline-bundled-xz-reader", "local-zip-fallback"])
+                    "both-digests-enforced", "offline-bundled-xz-reader", "xz-install-guards", "local-zip-fallback"])
     if codex:
         home = work / "codex"
         home.mkdir()

@@ -16,6 +16,12 @@ UE 验收机的 VS 2022 Build Tools 已具备 MSVC 14.44、Windows SDK 和 NETFX
 
 验收机的系统 bsdtar 3.5.2 读取实际 tar.xz 时尝试 xz 子进程失败，退出 1。清空测试上下文，给独立技能设置新的 LOCALAPPDATA、系统 PATH、`PLAYABLERELAY_OFFLINE=1`，未提供旁置 ZIP。工程计划退出 0，下一步为 `provision-project`，未创建工程。环境计划使用 `-PlanOnly -Offline`，退出 0，未启动安装器。两次均未留下初始化 ZIP。两份报告的摘要见 `docs/validation/native-first.md`。
 
+空缓存标准专家及独立技能均通过。独立测试副本起初未带 `dist/skills`、`dist/marketplace`、`INSTALL.md` 和 `README.md`，按固定版本补充源码文档并指定归档参数后，原版客户端及专家套件通过。空白容器 `50006137098` 和 `50006525646` 均不挂载旁置初始化包，离线首启成功。
+
+### 缺少系统 tar 时安装 XZ Utils
+
+微软系统 tar 保持原状。手工获取上游 ZIP 时直连被重置，经官方公开资产接口取得 1,103,678 字节的 XZ Utils 5.8.5，核对发行摘要后确认 x64 的 xz.exe 无需额外 liblzma.dll。安装脚本在实际部署时先使用该公开接口，必要时再用固定版本直链。首次联网自动安装生成的 `xz-init.zip` 与 dev29 初始化归档完全相同。首次模拟 tar 缺失误用了源码文件名 `unpack-workbuddy.ps1`，导入包内实际入口为 `scripts/acquire.ps1`。该次未命中缺失条件，不能算作通过。
+
 ## 2026-12-17 · dev28 原生 MCP 与 Fab 远端验收
 
 ### 发布前重新取源
