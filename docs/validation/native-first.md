@@ -41,9 +41,54 @@
 
 离线合约测试位于 `tests/native_priority.py`。独立工程的实测使用 `tests/native_live.py --project <工程> --output <新证据目录>`。可选的 `--fab-keyword castle` 会请求公开商品、卖家和详情，要求返回的详情包含首项商品 ID。已知未登录的验收环境可另外指定 `--expect-fab-sign-in-required`，要求两项搜索成功且原生详情接口明确返回未登录错误。两种验收结果分开报告。
 
-## 2026-12-17 提示词调整
+## 2026-12-17 发布包实测
 
-工程规则和编辑器技能按任务意图选择提供方，优先组合原生工具，只把缺失的步骤交给扩展。三个既有兼容路由保持不变。当前初始化包预期 SHA-256 为 `263c7cf5cd8b0ac0721b24be11ed108b6a27213f1735ad2bc4053bf5cb08ddb7`，运行时为 `7683d252c78940600374e240e2decd4a861ba8bd7d74a25fa66cbec42f94067b`。本轮复测在已部署的独立工程内临时替换两份提示文件，未对这两个预期摘要的整包重新验收。
+工程基线为 `e245da8ad899577a6b13e0f07ddcf6082b7f1f11`。后续提交 `29040758d6200d5e05af0896d48a9e406b74fb7a` 的 [Windows 构建](https://github.com/yangskin/PlayableRelay/actions/runs/49978226771) 与验收机独立重建得到相同的初始化包和运行时。此轮在全新工程和独立 SDD 上直接使用初始化包，未替换任何工程提示文件。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| 初始化包 dev28 | `263c7cf5cd8b0ac0721b24be11ed108b6a27213f1735ad2bc4053bf5cb08ddb7` |
+| 运行时 dev28 | `7683d252c78940600374e240e2decd4a861ba8bd7d74a25fa66cbec42f94067b` |
+| WorkBuddy 技能 1.0.20 | `683ce88031d48aa6abd498551fe739b05b53c3e2cbed53d24923b1a6447ccb13` |
+| 标准专家 1.0.12 | `d899c36d095f64cd7fd8c4eabf5eb857c2bb97201682bd233e93f129a61a0c42` |
+| 轻量专家 1.0.12 | `bd0ced991f022ad6d96493f10fc268622fdbafd4072a6122e398e325c46a49f1` |
+| ChatGPT 插件 1.0.20 | `6ecb37bdf1397b873f7b6aa525be5f78fe9e63f2358235a5ab27ce3281f51dee` |
+
+UE 5.9.0 CL 61469031 下两次均为 `ready`，九项通过，最终 `nextAction=null`。两次均通过 Epic 的 `SceneCaptureToolset.SceneCaptureToolset.ListWorlds` 读取场景，`missingFab=[]`。已查看两张 PIE 原图，均显示测试关卡。
+
+| 阶段 | PID | PlayableRelay.Seed.Play 运行 ID | 耗时 |
+| --- | --- | --- | --- |
+| 部署 | 21344 | `78b2b0141b84466f8e5541056e66dd90` | 2.586 秒 |
+| 独立复验 | 26068 | `3c3902f978d94231817591cc86b58f8d` | 2.592 秒 |
+
+两张截图的 SHA-256 分别是 `a353bd52c8415543eb1d81a85824f89743c287a8303d1106cf6888eade565c71` 和 `e6be09e5381eb0db7e37e692e474182e1ec87cffd4738cc648bf5974a8a19d77`。私有 Git/LFS 独立恢复得到提交 `aca9f5760f194d46a48974fb8b61f5b36666ed4b`，地图大小 18,461 字节。导出的部署证据 ZIP 的 SHA-256 为 `4fda99489dbeb75dc624226eaf8ea4df4730249640fb069b2a56fa0a26d29807`。
+
+在 PID 11652 运行原生专项，发现 2,357 个工具。核验编辑器身份、选中资产查询的实际提供方、资产存在性、缺失工具和临时通知。Fab 搜索 `castle` 得到 4 条免费商品，`Quixel` 得到 2 个卖家。详情调用从 `epic-unreal-mcp` 收到 `Not signed in to Fab`，未改走扩展。原始回执 SHA-256 为 `c45b7525c3fa9e901ef7bd5f3427929c7c6a4b2c1321e51ca48ac05c3fa20e1b`。未测试登录后的详情、私人库和资产安装。
+
+[Windows Server Core 空环境验收](https://github.com/yangskin/PlayableRelay/actions/runs/49978236295)使用随候选目录提供的原始 ZIP，通过首次规划及依赖准备，在未安装 UE 的节点上按预期返回 `engine-required`。WorkBuddy 的系统解压、离线恢复、下载地址、损坏包拒绝和专家内嵌技能由独立测试覆盖。
+
+完整的 `tests/ue59_project_capabilities.py` 完成 Memory 与工程技能内容核对、八类能力搜索和索引动作的 schema 检查。验收机缺少 Clang x64，在 `project.prepare_cpp_index` 阶段由 UBT 退出 6。未验证 C++ 索引、定义跳转和 clangd 诊断。单独执行不依赖索引的后半段，通过工程 MCP 核对原生清单、工程身份和 PID，完成视口截图与 3 秒游戏采集，独立回执 SHA-256 为 `4e59f1d06281d71173b4bc26fad6ec7fb2ad47410f737b30bf1bcefd1c5efa80`。
+
+### 发布后复核
+
+两个发布标签都指向 `29040758d6200d5e05af0896d48a9e406b74fb7a`。从 [dev28 发布页](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev28) 下载 4,229,635 字节的初始化 ZIP 后，使用受管 uv 0.13.10 和 Python 3.15.2 独立重建。[客户端 1.0.20 发布页](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.20)的四个客户端包和两种专家包摘要与重建结果一致。
+
+[发布版冷启动](https://github.com/yangskin/PlayableRelay/actions/runs/49980668490)的 `candidate_catalog=false`。Windows Server Core 未挂载额外初始化 ZIP，WorkBuddy 完成首次规划，公开安装入口下载并校验客户端目录，完成环境、工程、SDD、技能、Memory、Git 服务准备，最后按预期返回 `engine-required`。真实 UE 验收机的系统 tar 不支持 XZ。独立技能与标准专家内置技能分别在两个全新缓存目录运行，均返回 `planned` 和 `nextAction=provision-project`。这些脚本回执只用于确认启动路径。客户端是否主动选择原生工具须另看实际调用。
+
+### 两个正式发布包的 UE 5.9 入口
+
+使用与公开附件逐个摘要匹配的包。先从标准专家的内置技能执行 `scripts/start-project.ps1 -Action verify-project`。核对进程退出后，从 ChatGPT 插件的独立解压目录执行同一个动作。两次均绑定同一中性工程与独立 SDD，返回 `ready`、`nextAction=null`，九项检查全部通过。原生提供方为 `epic-unreal-mcp`，工具数 2,357，实际执行 `ListWorlds`，Fab 六个定义齐全。
+
+| 入口 | 北京时间 | PID | PIE 运行 ID | 耗时 |
+| --- | --- | --- | --- | --- |
+| WorkBuddy 标准专家 | 13:13:23–13:15:50 | 22984 | `c1a0c93039124f3cb55c8cc9e69ae5ad` | 2.645 秒 |
+| ChatGPT 插件 | 13:16:01–13:18:15 | 11980 | `2e4073d553764595b61ca7ebe80b110b` | 2.738 秒 |
+
+原始报告 `expert-verify.json` 的 SHA-256 为 `908b65d413c5629c191c21db12c9811eea9134fffb37233aa54cca674437b129`。原始报告 `chatgpt-verify.json` 的 SHA-256 为 `dd095519d3f921ac5ff33c80c2f86ca581d287b2fbe212a3842fa5decda88162`。这两次验收只覆盖正式包的脚本入口。下方 WorkBuddy 自然语言查询使用较早的候选包，正式包在客户端对话中的工具选择须另行验证。
+
+## 2026-12-17 早期提示词调整
+
+工程规则和编辑器技能按任务意图选择提供方，优先组合原生工具，只把缺失的步骤交给扩展。三个既有兼容路由保持不变。当时的初始化包预期 SHA-256 为 `263c7cf5cd8b0ac0721b24be11ed108b6a27213f1735ad2bc4053bf5cb08ddb7`，运行时为 `7683d252c78940600374e240e2decd4a861ba8bd7d74a25fa66cbec42f94067b`。这轮早期复测在已部署的独立工程内临时替换两份提示文件。完整归档的测试结果见上方发布包实测。
 
 ### WorkBuddy 新人场景查询
 
@@ -83,4 +128,4 @@ Fab 公开搜索 `castle` 返回 4 条带 ID 的免费商品，搜索 `Quixel` �
 
 独立的 `tests/ue59_project_capabilities.py` 在 UBT 生成编译数据库时因缺少 Clang x64 退出。该套件的 C++ 定义定位、clangd 诊断和后续画面采集未验收。
 
-客户端 1.0.20 和 WorkBuddy 专家 1.0.12 已打包。验收机的 Windows tar 缺少 XZ 支持，两个客户端相关套件均在空缓存启动时失败。将经过 SHA-256 核验的同一初始化包放入隔离缓存后，WorkBuddy 计划返回 `planned`。公开安装入口保留在已发布版本。详见[远端问题记录](../../skills/playablerelay-remote-deploy/references/remote-incidents.md)。
+客户端 1.0.20 和 WorkBuddy 专家 1.0.12 已打包。验收机的 Windows tar 缺少 XZ 支持，两个客户端相关套件均在空缓存启动时失败。将经过 SHA-256 核验的同一初始化包放入隔离缓存后，WorkBuddy 计划返回 `planned`。该轮仍使用旧版公开安装入口。详见[远端问题记录](../../skills/playablerelay-remote-deploy/references/remote-incidents.md)。

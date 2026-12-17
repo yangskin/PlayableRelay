@@ -4,13 +4,27 @@
 
 ### 发布前重新取源
 
+在旧验收副本只更新两份提示词后，重复构建通过，但初始化包和运行时的 SHA-256 分别以 `777db4e2` 和 `1e150663` 开头，与发布固定值不符。未使用这组包部署。浅克隆停滞后，按完整提交 `e245da8ad899577a6b13e0f07ddcf6082b7f1f11` 下载源码，核对 22 个 LFS 文件的大小和摘要。归档清单显示旧副本的 `seed-files.txt` 和 `seed/RelaySeed.uproject` 与提交不同。
+
+在全新目录按该提交重建，初始化包 SHA-256 为 `263c7cf5cd8b0ac0721b24be11ed108b6a27213f1735ad2bc4053bf5cb08ddb7`，运行时为 `7683d252c78940600374e240e2decd4a861ba8bd7d74a25fa66cbec42f94067b`。独立重建两次均相同。Windows 托管验收通过四个客户端包的内容和入口检查、WorkBuddy 两种专家包的重建与内嵌技能校验。保留系统不支持 XZ 时的原始 ZIP 摘要检查。
+
 Windows Server Core 空环境工作流 `49977538892` 在第一步返回 `ARCHIVE_READER_UNAVAILABLE`。验收机的 bsdtar 3.5.2 也只列出 zlib。托管 Windows 上支持 XZ 的环境通过了启动测试。验收机使用经核验的同版本 ZIP 缓存时，独立技能和专家内嵌技能均返回 `planned`。在单独的客户端副本传输补丁时，末尾上下文空行被裁剪，首次应用失败。恢复原始 5,931 字节后成功重建。
 
 WorkBuddy 1.0.20 修订版在系统无法读取 XZ 时先检查旁边的原版 ZIP，联网模式下可以使用现有下载器取得固定发行版。离线解包保留 `-Offline` 和 `PLAYABLERELAY_OFFLINE=1`。两层 SHA-256 均需匹配。发布前容器通过只读挂载提供原版 ZIP，发布后另测无缓存下载。
 
-在旧验收副本只更新两份提示词后，重复构建通过，但初始化包和运行时的 SHA-256 分别以 `777db4e2` 和 `1e150663` 开头，与发布固定值不符。未使用这组包部署。浅克隆停滞后，按完整提交 `e245da8ad899577a6b13e0f07ddcf6082b7f1f11` 下载源码，核对 22 个 LFS 文件的大小和摘要。归档清单显示旧副本的 `seed-files.txt` 和 `seed/RelaySeed.uproject` 与提交不同。
+修订版技能为 2,999,408 字节，SHA-256 为 `683ce88031d48aa6abd498551fe739b05b53c3e2cbed53d24923b1a6447ccb13`。验收机首次把 `-Offline` 传给了 `start-project.ps1`，参数不被接受。该开关供环境入口 `initialize.ps1` 使用。工程入口以进程变量 `PLAYABLERELAY_OFFLINE=1` 控制解包，使用与技能同目录的原版 ZIP 时返回 `planned`。空容器复测 `49978236295` 运行到预期的 `engine-required`，记录 `CLEAN_WINDOWS_SCAFFOLD_OK`。
 
-在全新目录按该提交重建，初始化包 SHA-256 为 `263c7cf5cd8b0ac0721b24be11ed108b6a27213f1735ad2bc4053bf5cb08ddb7`，运行时为 `7683d252c78940600374e240e2decd4a861ba8bd7d74a25fa66cbec42f94067b`。独立重建两次均相同。Windows 托管验收通过四个客户端包的内容和入口检查、WorkBuddy 两种专家包的重建与内嵌技能校验。保留系统不支持 XZ 时的原始 ZIP 摘要检查。
+独立工程两轮均通过九项检查和 PIE，Git/LFS 恢复通过，Fab 匿名查询返回 4 条商品和 2 个卖家。详情请求按预期返回未登录。完整能力套件再次在 UBT 生成索引时退出 6。引擎第三方工具目录及系统 PATH 均未发现 Clang x64 和 clangd。UBT 支持进程级 LLVM_PATH，官方便携包直连超时，匿名 API 测速约 44 KB/s，未安装系统组件。单独复测后半段的视口截图和游戏画面采集通过。详见仓库 `docs/validation/native-first.md`。
+
+### 发布后的客户端验收
+
+先公开初始化版，再从已发布 ZIP 重建客户端。两次自动检查在客户端附件公开前尝试访问 `clients-v1.0.20`，公开安装器收到 HTTP 404。待客户端发布后，在相同提交重跑 `49980331184` 和 `49980330580`，两者的原始启动器下载、目录摘要核对、升级、复用及保留用户修改的检查均通过。分批发布时需要区分这两个时间点。
+
+验收机通过公开资产接口下载原始初始化 ZIP。打包时 PATH 缺少 uv，改为已安装的受管 uv 0.13.10 绝对路径和 Python 3.15.2。四个客户端 ZIP 和两个专家 ZIP 的摘要与公开附件一致。验收机没有 XZ 支持，两个独立空缓存分别从技能和标准专家内置技能运行计划，均自动取得原始 ZIP，返回 `planned`，下一步 `provision-project`。
+
+[公开入口的空容器复测](https://github.com/yangskin/PlayableRelay/actions/runs/49980668490)禁用候选目录和额外初始化 ZIP，返回 `CLEAN_WINDOWS_SCAFFOLD_OK`。证据归档 SHA-256 为 `4c5d972a126a8dc6ad680783af371edaf2b9093b646baf622fb533a41498f701`。
+
+远端 WorkBuddy 5.13.1 在“我的专家”显示了同名私有专家。早期候选与发布版共用版本号，须核对文件摘要，保留原始配置。停在界面导入之前，未覆盖已有专家。ChatGPT 本地执行工作区没有可直接调用的导入接口。独立验证两个正式包的 Windows 入口时，先运行 WorkBuddy 专家内置技能，确认其编辑器退出后运行 ChatGPT 插件内置技能。两轮均为 `ready`、九项通过，PID 分别为 22984、11980。两轮均经 Epic 读取场景并执行 PIE。原始报告摘要和时间见仓库 `docs/validation/native-first.md`。
 
 ### 提示词行为复测
 
