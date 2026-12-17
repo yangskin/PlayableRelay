@@ -5,6 +5,7 @@ CLAUDE.md
 .github/copilot-instructions.md
 .clangd
 Config/DefaultEngine.ini
+Config/DefaultEditorPerProjectUserSettings.ini
 Design/Gameplay.md
 Design/GameBrief.md
 Design/Names.md

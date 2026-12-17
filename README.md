@@ -56,6 +56,8 @@
 
 开发前工程会检查 Memory 和 UEEditor 的项目连接，读取此前决定。修改完成后，Agent 应写入原因、证据和遗留事项，再通过独立连接读回。检查编辑器工具无需启动 UE。操作场景前还需确认正在运行的编辑器属于本工程。旧工程须单独评估运行时和工程技能更新。
 
+开发分支 dev28 在部署时自动连接当前编辑器的 Epic Unreal MCP，核对 Fab 工具目录。日常开发先查原生工具，只有官方缺少所需能力时才用 UEEditorMCP 扩展。可查阅[调用方式与验收范围](docs/validation/native-first.md)。已发布的 1.0.19 仍为 dev27。
+
 [UE 5.9 正式版与 Fab 验收记录](docs/validation/ue59-release.md)涵盖两台机器上的工程部署和原生 MCP 实测。部署无需登录 Fab。
 
 ## Quick start in English
@@ -83,7 +85,7 @@ A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred
 For a separate request to implement gameplay, write or coauthor at least one page with the creator in `Design/GameBrief.md`. Review the vision, player actions, scope and acceptance expectations. The agent calls `review-brief -ProjectDirectory <project>` and presents the exact SHA-256. On the creator's explicit confirmation of that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <SHA-256> -CreatorStatement <confirmation>`. Only after the creator explicitly says to begin, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same SHA-256> -CreatorStatement <begin statement>`. Re-review and reconfirm if the file changes.
 After that separate approval, develop the game. The agent handles automated validation and delivers a playable build, launch instructions and controls; the player plays personally. Record voluntary player feedback with its version in the player's intended meaning. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`, not a substitute for the creator's brief.
 
-UE operations discover schema and invoke named actions through the project's native UEEditor MCP stdio channel. Shell commands for UE are client aliases for this channel; report missing or unavailable actions rather than bypassing it. Git, offline environment and Memory use their own entry points. Project Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. [Project API](docs/project-api.md) · [Task memory](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
+The dev28 candidate uses Epic Unreal MCP first through the project stdio binding, with Fab in the same editor. Use named UEEditorMCP extensions only for missing capabilities. Shell commands for UE are client aliases for this channel; report missing or unavailable actions rather than bypassing it. Git, offline environment and Memory use their own entry points. Project Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. [Project API](docs/project-api.md) · [Task memory](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
 
 ## Environment, existing projects and recovery
 

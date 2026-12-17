@@ -5,6 +5,8 @@ description: Implement Unreal C++ gameplay, modules and plugins, or diagnose an 
 
 # unreal-cpp
 
+Follow the [native-first editor workflow](../unreal-editor/SKILL.md). Use Epic tools first. Use the extension actions below only when the native catalog lacks the requested capability.
+
 Find existing call sites and check module dependencies in the Build.cs file. Keep editor-only dependencies in Editor modules. Account for UObject lifetime, reflection, asset references and compatible saved data.
 
 Use `project.locate_cpp_definition` for a call site. Pass a project-relative `.cpp` as `SourceFile`, a one-based integer `Line` and the identifier as `Symbol`. Select a line containing exactly one occurrence. Specify `Target` when the project has multiple Editor targets. Inspect the returned file and line in the matching project or engine installation. The action generates its own target-specific database and starts clangd over LSP. A missing compiler database or language server returns recovery instructions.

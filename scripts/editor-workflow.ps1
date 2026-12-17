@@ -142,7 +142,14 @@ try {
                 $openError = 'editor_start_pending'
                 throw 'This project already has an editor process. Inspect Saved/Logs and retry project.open_editor when its MCP listener is ready.'
             }
-            $editorArgs = @(('"' + $descriptor + '"'),'-NoLiveCoding')
+            # Avoid a shared default Epic MCP port when two projects are open.
+            # The native client checks the owning editor PID and project again at initialize.
+            $reservation = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
+            try {
+                $reservation.Start()
+                $nativePort = $reservation.LocalEndpoint.Port
+            } finally { $reservation.Stop() }
+            $editorArgs = @(('"' + $descriptor + '"'),'-NoLiveCoding','-ModelContextProtocolStartServer',"-ModelContextProtocolPort=$nativePort")
             if ($mode -eq 'offscreen') { $editorArgs += @('-RenderOffscreen','-unattended','-nosplash','-nosound') }
             if (![Environment]::UserInteractive) { throw 'No interactive Windows desktop is available; open the project in a signed-in desktop session and retry.' }
             $launchTime = [DateTime]::Now

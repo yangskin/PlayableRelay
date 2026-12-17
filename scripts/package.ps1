@@ -3,7 +3,7 @@ function Get-RelayCapabilityMap {
     $files = [ordered]@{
         'managed-state' = @('offline/managed.gitattributes')
         'deploy-skill' = @('skills/playablerelay-deploy/SKILL.md')
-        'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','material','memory','niagara','python','sdd','validation','visual-review' |
+        'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','fab','material','memory','niagara','python','sdd','validation','visual-review' |
             ForEach-Object { "skills/unreal-$_/SKILL.md" }) + @(
             'skills/unreal-asset-naming/SKILL.md', 'skills/unreal-asset-naming/scripts/check_asset_name.py',
             'skills/unreal-model-generation/SKILL.md', 'skills/unreal-model-generation/scripts/generate.py',
@@ -75,7 +75,7 @@ function Test-RelayPackage {
         'offline/prepare-tool-python.ps1', 'offline/agent-setup.ps1', 'offline/agent-setup.py',
         'offline/uv.lock.json', 'offline/gitea.lock.json',
         'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py', 'tools/ue_find_object.py',
-        'tools/ue_package_playtest.py', 'tools/ue_list_editor_tools.py', 'tools/ue_playtest_prerequisites.ps1',
+        'tools/ue_package_playtest.py', 'tools/ue_list_editor_tools.py', 'tools/ue_native_mcp.py', 'tools/ue_playtest_prerequisites.ps1',
         'scripts/visuals.ps1','tools/ue_asset_request.py','tools/ue_mcp_workflows.py','tools/ue_mcp_client.py','tools/project_mcp_session.py','scripts/editor-workflow.ps1',
         'tools/ue_asset_contract.py','tools/ue_asset_process.py','tools/ue_mcp_capture.py','tools/mcp_runtime_upgrade.py',
         'offline/prepare-media-tools.ps1','offline/media-tools.lock.json')

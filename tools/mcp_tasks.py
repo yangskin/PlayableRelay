@@ -58,7 +58,14 @@ async def editor(project, live):
             raise RuntimeError('Editor listener unavailable. Check the plugin and use the discovered project.open_editor action if needed.')
         if not os.path.samefile(required(identity, 'project_file'), extended_path(project)):
             raise ValueError('Connected editor belongs to a different project')
-        return {'ok': True, 'live_editor': 'verified', 'pid': identity['pid']}
+        native_id = 'project.native_status'
+        schema = await ue.call(session, 'ue_actions_schema', {'action_id': native_id})
+        if not schema.get('success'):
+            raise RuntimeError('Missing project.native_status. Check the managed runtime version.')
+        native = await ue.call(session, 'ue_actions_run', {'action_id': native_id, 'params': {}})
+        if not native.get('success') or native.get('pid') != identity['pid']:
+            raise RuntimeError('Epic MCP is not verified for this editor: ' + str(native))
+        return {'ok': True, 'live_editor': 'verified', 'pid': identity['pid'], 'nativeMcp': native}
 
 
 def failure(exc):
@@ -72,7 +79,7 @@ def failure(exc):
 
 async def probe_editor(project, live):
     try:
-        return await asyncio.wait_for(editor(project, live), timeout=35)
+        return await asyncio.wait_for(editor(project, live), timeout=115 if live else 35)
     except Exception as exc:
         return failure(exc)
 

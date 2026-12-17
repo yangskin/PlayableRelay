@@ -1,0 +1,86 @@
+# dev28 工程内的 Epic Unreal MCP 与 Fab
+
+## 接入方式
+
+在 UE 5.9 工程内，客户端沿用两个授权项。项目记忆由 `project-memory-mcp` 提供。`ue-editor-mcp` 提供工程绑定的 stdio 入口，原生动作通过 HTTP MCP 请求路由到该工程当前编辑器中的 Epic 服务。Fab 使用这个服务里的 `FabToolset.FabToolset`。没有另行注册全局服务。
+
+新工程模板启用 ModelContextProtocol、工具搜索和 Fab。通过 `project.open_editor` 启动时为本次编辑器选择端口。自行打开模板时使用 Epic 默认端口 8000。运行时先核对编辑器身份和监听端口归属，再比对 Epic 初始化返回的进程 ID 和工程路径。多个工程同时运行时优先使用工程启动入口。自定义端口或关闭工具搜索时，先检查设置和权限，避免操作其他工程。
+
+`provision-project` 和 `verify-project` 的 `nativeMcp` 字段记录实际的原生读取、PID、工具数、Fab 工具列表和缺项。部署不登录 Fab，不读取个人库，也不发起商店请求。原有工程请检查运行时升级计划和工程技能更新，保留团队规则、禁用的插件和手动更改。
+
+## 日常操作
+
+1. 通过工程中的 `mcp-status` 和 `{"check_editor":true}` 核对编辑器和原生连接。每个命名动作先用 `ue_actions_schema` 检查，再用 `ue_actions_run` 调用。
+2. 用 `project.native_search` 查找匹配的官方工具。可以传入 `query`、`offset` 和 `limit`。用 `project.native_schema` 传入完整 `tool`，读取当前工程实际支持的参数和访问类型。
+3. 用 `project.native_call` 执行，核对 `provider`、`pid` 和 `nativeResult`。默认只读。写入和执行操作需要显式匹配 `access`。只在用户明确授权相应操作后才允许对非公开 Fab 请求传入 `account_approved=true`。认证、许可和交易由创作者完成。
+4. 搜索不到时先检查词义和完整目录。确认缺少对应能力后，检查 UEEditorMCP 扩展的名称与参数。超时、拒绝、身份不一致、工具执行失败或参数不符均停止，不能更换提供方重放。原有 `project.discover_editor_tools` 独立诊断入口仍可用于离线目录检查。
+
+以下是请求公开免费城堡素材的 `ue_actions_run` 参数。仅有命令行时，把请求保存在工程外的 UTF-8 JSON 中，使用 `relay.cmd editor-mcp -Project "<工程.uproject>" -Name ue_actions_run -ArgsFile "<请求.json>"`。
+
+```json
+{
+  "action_id": "project.native_call",
+  "params": {
+    "tool": "FabToolset.FabToolset.SearchFabListings",
+    "arguments": {"keywords": "castle", "bFreeOnly": true, "count": 4}
+  }
+}
+```
+
+## 扩展规则
+
+通用入口按原生全名调用，无需给目录中每个工具另写封装。已有的 `blueprint.compile`、`editor.open_asset_editor` 和 `editor.get_selected_assets` 三个动作还会在运行时自动选择原生实现。仅在已验证的目录缺少映射工具时调用绑定的扩展，回执包含 `fallbackReason=native_tool_missing`。编译需要完整资产路径。原生接口无法表达的参数组合须单独核对。
+
+新增工具时，先记录官方能力缺口和目标输入输出。为 UEEditorMCP 扩展注册命名动作、明确的参数 schema 和验收测试。若原生工具可以组合完成操作，直接按实时 schema 调用。无需为旧动作逐一增加代码映射。身份核验、部署、编译工程和证据采集等复合流程保留各自的命名入口。
+
+例如，团队希望跨会话对比关卡实例的手调数值，可以先搜索原生属性读取和对比工具。若缺少跨会话的基线管理，查询 `ue_actions_search`，检查现有的 `project.record_actor_properties` 和 `project.compare_actor_properties` 是否覆盖需求。确需新动作时，在源码中按以下步骤扩展。
+
+1. 在 [工作流注册函数](../../tools/ue_mcp_workflows.py) 定义唯一的 `ActionDef`，写明输入字段、权限和副作用。工程侧的组合动作使用 `server.register_host_action` 绑定处理函数。需要编辑器线程的新命令还须在插件中实现对应处理逻辑，并在动作注册表登记命令。
+2. 把扩展限定在缺失的步骤。即便示例中出现旧动作名，也按实际意图检索原生工具，例如用 `FindActors` 确定唯一实例，再通过 `SetActorTransform` 调整变换。
+3. 重新打包并部署到独立工程，通过 `ue_actions_schema` 检查注册结果。分别覆盖原生可用、确认缺失、拒绝执行三种情况，核对实际提供方和副作用次数。保留团队工程中的手动改动。
+
+离线合约测试位于 `tests/native_priority.py`。独立工程的实测使用 `tests/native_live.py --project <工程> --output <新证据目录>`。可选的 `--fab-keyword castle` 会请求公开商品、卖家和详情，要求返回的详情包含首项商品 ID。已知未登录的验收环境可另外指定 `--expect-fab-sign-in-required`，要求两项搜索成功且原生详情接口明确返回未登录错误。两种验收结果分开报告。
+
+## 2026-12-17 提示词调整
+
+工程规则和编辑器技能按任务意图选择提供方，优先组合原生工具，只把缺失的步骤交给扩展。三个既有兼容路由保持不变。当前初始化包预期 SHA-256 为 `263c7cf5cd8b0ac0721b24be11ed108b6a27213f1735ad2bc4053bf5cb08ddb7`，运行时为 `7683d252c78940600374e240e2decd4a861ba8bd7d74a25fa66cbec42f94067b`。本轮复测在已部署的独立工程内临时替换两份提示文件，未对这两个预期摘要的整包重新验收。
+
+### WorkBuddy 新人场景查询
+
+在远端 WorkBuddy 5.13.1 中选择本地虚幻游戏开发专家 1.0.12，打开 UE 5.9 独立工程，新建任务后只发送一次以下请求。
+
+> 请看一下当前打开的关卡，列出三个实际场景对象的实例名和类型。只查看，不要修改。
+
+WorkBuddy 读取了工程级 `unreal-editor` 技能。活动记录显示它搜索原生工具，读取 `FindActors` 的 schema，再调用 `project.native_call`。实际请求的 `tool` 是 `EditorToolset.LevelToolset.FindActors`，`arguments` 为 `{}`，`access` 为 `read`。原始回执为 `success=true`、`provider=epic-unreal-mcp`、`pid=6200`，与 `/Game/Maps/RelayStart` 所属编辑器一致。返回的 11 个对象包括两个 StaticMeshActor 实例 `StaticMeshActor_0`、`StaticMeshActor_1` 和 PlayerStart 实例 `PlayerStart_0`。
+
+场景列表不在三个自动路由中。本例证明客户端在没有工具名提示的情况下选用并调用了原生工具。仅覆盖这一次只读查询。远端保留了 `findactors-request.json` 和 `findactors-original.json`，原始回执 SHA-256 为 `420c22271064517e64dd0e80a38b460b7125fdba9308db8863daee6739ed1b9a`。
+
+## 2026-12-17 上一版候选包的远端验收
+
+以 `4de002a2a294bf9445617ce0d40444063e407665` 为基线应用候选改动。在远端 Windows 上用 Python 3.11.9 构建，`tests/release_bundle.py` 在两个独立目录重建并核对归档内容。两次结果与部署包一致。
+
+| 候选包 | SHA-256 |
+| --- | --- |
+| `playablerelay-init-0.2.0.dev28.zip` | `9d35767794d1a95210a1b28e06ecb2f430fc5d182b163aa2ec6471629f6451cf` |
+| `PlayableRelay-0.2.0.dev28.zip` | `a8f3cc388b8d29304b227fcbe9b884322c4baa881c75357ee89bbe5ad8936d56` |
+
+远端通过 7 项路由合约测试、5 项原生工具目录测试、工作流 schema、运行时升级、环境回归、包更新、Git 历史和 15 个工程技能的归档检查。已映射工具缺失时的扩展回退、权限拒绝、超时和失败不重放用模拟目录或异常验证。
+
+使用 UE 5.9.0 CL 61469031、新中性工程与独立 SDD。部署和独立复验各通过九项检查，均通过 `epic-unreal-mcp` 执行 `SceneCaptureToolset.SceneCaptureToolset.ListWorlds`。每次发现 2,357 个工具，六项 Fab 工具齐全，`fabAccess=schema-only`。工具数量仅反映该环境可发现的目录。
+
+| 阶段 | 结果 | 编辑器 PID | `PlayableRelay.Seed.Play` 运行 ID | PIE 耗时 |
+| --- | --- | --- | --- | --- |
+| 部署 | ready | 19148 | `f46f2381b22f45c284fd40375ac547c8` | 2.593 秒 |
+| 独立复验 | ready | 17256 | `72b19df4586646b2ad1514fe367add55` | 2.608 秒 |
+
+两份自动化报告都为成功 1、失败 0。远端检查了原始截图，两张均能看到地面、方块和操作提示。
+
+另起编辑器实测 `editor.get_selected_assets`，回执提供方为 `epic-unreal-mcp`，实际工具为 `EditorToolset.EditorAppToolset.GetSelectedAssets`。原生 `Exists` 确认模板地图存在，`ShowNotification` 写入临时通知。未映射的虚构工具返回 `native_tool_missing`。蓝图编译和打开资产编辑器仅检查了当前定义、参数和写权限，未执行这两项写操作。
+
+Fab 公开搜索 `castle` 返回 4 条带 ID 的免费商品，搜索 `Quixel` 返回 2 个卖家。详情调用在未登录状态下返回 `Not signed in to Fab`，首轮要求成功读取详情的用例失败。独立未登录用例确认拒绝来自 Epic 且未触发扩展回退，回执 SHA-256 为 `f4490a9f5f73f0bed9e2b2881bcf94b56e14540761d60d3628b6992a0688a9ed`。未登录账户、访问私人库、安装资产或验证登录后的详情。
+
+私有 Git/LFS 独立恢复得到提交 `47b5f6b8d4ca3acaf0a00855c45f2887b5d16af9`，地图为 18,461 字节，SHA-256 为 `1337db14ec98f2500373f81fc45505167ec611116993e009124caa0258d7c924`。部署证据 ZIP 的 SHA-256 为 `0ddbdd9ed86a287be1a5ba56b209f0b978df071607d8dcc7b9e5d52be81491bf`。
+
+独立的 `tests/ue59_project_capabilities.py` 在 UBT 生成编译数据库时因缺少 Clang x64 退出。该套件的 C++ 定义定位、clangd 诊断和后续画面采集未验收。
+
+客户端 1.0.20 和 WorkBuddy 专家 1.0.12 已打包。验收机的 Windows tar 缺少 XZ 支持，两个客户端相关套件均在空缓存启动时失败。将经过 SHA-256 核验的同一初始化包放入隔离缓存后，WorkBuddy 计划返回 `planned`。公开安装入口保留在已发布版本。详见[远端问题记录](../../skills/playablerelay-remote-deploy/references/remote-incidents.md)。

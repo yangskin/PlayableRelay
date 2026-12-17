@@ -307,6 +307,8 @@ def register(server, project):
     project = Path(project).resolve(strict=True)
     if project.suffix.lower() != '.uproject':
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
+    from ue_native_mcp import register_native
+    register_native(server, project, ActionDef)
     def open_editor(params):
         result = run_workflow(project, 'open-editor', params)
         if result.get('success'):

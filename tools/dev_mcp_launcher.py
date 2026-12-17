@@ -154,6 +154,7 @@ if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT')
     actor_schema.setdefault('category', {'type':'string',
                                         'description':'With detailed=true, keep properties whose category contains this text.'})
     sys.path.insert(0, os.path.dirname(__file__))
+    sys.path.insert(1, str(local.parent / 'runtime' / 'tools'))
     from ue_mcp_workflows import register
     register(server_unified, os.environ['UE_MCP_PROJECT'])
     server_unified.main()

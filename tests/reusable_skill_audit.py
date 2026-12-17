@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = {
-    'unreal-asset-naming', 'unreal-model-generation',
+    'unreal-asset-naming', 'unreal-model-generation', 'unreal-fab',
     'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor',
     'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
     'unreal-validation', 'unreal-memory', 'unreal-visual-review', 'unreal-project-sync',

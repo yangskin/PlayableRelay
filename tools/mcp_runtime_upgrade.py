@@ -39,6 +39,7 @@ SIDECARS = {
     'task_memory_identity.py': 'tools/task_memory_identity.py',
     'ue_mcp_workflows.py': 'tools/ue_mcp_workflows.py',
     'ue_asset_contract.py': 'tools/ue_asset_contract.py',
+    'ue_native_mcp.py': 'tools/ue_native_mcp.py',
 }
 
 

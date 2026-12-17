@@ -8,7 +8,7 @@ description: Plan, name, organize and audit Unreal content before creating, impo
 ## Before writing
 
 1. Read the project rules, task context and relevant design. Identify the feature owner, what the creator calls the item, the behavior it supports and who consumes it. Check existing project conventions and nearby assets first. Keep established prefixes, folder roots and exceptions. Use the defaults below only for new content without a local rule.
-2. Search for reusable assets, variants, dependencies, referencers and redirectors through the project's UEEditor MCP. Discover each action schema before use. Distinguish a placed actor label from a reusable package. For a change to one instance, prefer a component override or a dedicated material instance. Review all consumers before editing shared content.
+2. Search for reusable assets, variants, dependencies, referencers and redirectors through Epic's native asset tools first. For Fab requests read [Fab](../unreal-fab/SKILL.md). Discover each action schema before use. Distinguish a placed actor label from a reusable package. For a change to one instance, prefer a component override or a dedicated material instance. Review all consumers before editing shared content.
 3. Propose the package path, asset class, source and intended consumers. Check case-insensitive collisions, including the old path of a redirector. Explain reuse versus creation. For ambiguous matches, return candidates with paths and usage. Do not overwrite, silently add a number or reorganize unrelated content.
 
 ## Names and locations
@@ -44,7 +44,7 @@ For project-specific exceptions, use the team's rules and record the reason. A f
 
 ## Change, verify and record
 
-Use [model preparation](../unreal-model-generation/SKILL.md) and [import or reimport](../unreal-asset-reimport/SKILL.md) as appropriate. Save a scoped recovery point before a destructive change. For moves, renames or deletion, map old to new paths and review hard, soft, code, config, data and map references. Confirm destructive scope. Use only available, schema-checked project UEEditor MCP actions. Never move or delete Unreal packages in the filesystem. If an action is missing, return the blocked step and proposed paths.
+Use [model preparation](../unreal-model-generation/SKILL.md) and [import or reimport](../unreal-asset-reimport/SKILL.md) as appropriate. Save a scoped recovery point before a destructive change. For moves, renames or deletion, map old to new paths and review hard, soft, code, config, data and map references. Confirm destructive scope. Prefer the matching Epic tools, then schema-checked extensions for gaps. Never move or delete Unreal packages in the filesystem. If an action is missing, return the blocked step and proposed paths.
 
 Save affected packages, reload and resolve references, and check affected maps or consumers. Fix redirectors only within the reviewed scope when all referring packages can be resaved. Report unresolved or read-only dependencies. Recheck the old and new paths. Verify appearance separately when relevant.
 

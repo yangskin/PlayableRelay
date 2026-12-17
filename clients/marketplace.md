@@ -1,5 +1,9 @@
 # PlayableRelay 部署与上架
 
+## dev28 开发候选
+
+当前提示词候选沿用客户端 1.0.20 和初始化包 dev28。按 CI 固定的 Python 3.15.2 计算， `playablerelay-workbuddy-1.0.20.zip` 为 2,999,030 字节，SHA-256 为 `8aeb56c95b28dc78d2b2c0ef5e66da81bf827e644fd4fb7b1fa36ddb38444ecc`。此包仅用于验收，公开安装入口继续指向已发布版本。参见[原生 MCP 和 Fab 接入](../docs/validation/native-first.md)。
+
 [各客户端 1.0.19](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.19) 内置 [0.2.0.dev27 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev27)。WorkBuddy 个人导入和市场提交使用同一份 ZIP。公开下载与平台审核分开记录。
 
 ## WorkBuddy 下载与校验

@@ -1,5 +1,45 @@
 # Windows 远端部署实测问题记录
 
+## 2026-12-17 · dev28 原生 MCP 与 Fab 远端验收
+
+### 提示词行为复测
+
+北京时间 08:50 至 08:53 两次发送准备请求均返回 `Remote environment is offline`。10:45 原验收会话恢复连接。远端核对了两份提示文件的摘要，在同一独立工程临时替换工程规则和编辑器技能，保留其余配置和三个兼容路由。
+
+首轮使用 Codex CLI `0.178.0-alpha.5`、`workspace-write` 和三个无历史会话。默认客户端的服务列表没有列出工程的两个 MCP，命令行经工程入口查到编辑器 PID 12680，但未通过进程和监听端口核验。非交互式客户端出现 `approval request failed`。场景对象查询未获得实例，地图来自磁盘，PIE 状态来自日志推断。三项都未取得实时原生业务回执。结束时通过项目 MCP 非强制请求关闭该编辑器，恢复两份原文件，原有未跟踪的输入配置摘要未变。
+
+首轮原始客户端日志按场景、地图、PIE 排列，SHA-256 依次为 `2df8205f0e2360909480029efddc6b35af5c05cf967a813ed7252d0684b95bb3`、`fcb70f1f24d9df870240aeda76ff7346af1ce86f02502aba4167f29a41316e0b`、`83c6cf14d54eb55739e58eb74bcb416a566fdb10a40f385a6080e6eadcdb6fad`。
+
+第二轮仅为测试进程加载已部署的两个工程 MCP 服务。客户端列表中两个服务均启用，定义与工程原配置一致。非交互式 `codex exec` 对工具调用返回 `interactive approval is unavailable in exec mode`。地图组尝试查询工程身份及原生状态，未获得实时回执。PIE 组从日志推断。场景组的原始日志被第三轮同名文件覆盖，不能独立复核。
+
+第三轮单独调整身份核验提示语。场景组向 `ue-editor-mcp` 请求了 `project.native_search`、`editor.get_project_identity` 和 `project.native_status` 三个动作的 schema，均因缺少交互审批而取消。未执行另外两组。两轮结束后还原了工程规则。采用交互客户端复测时，按轮次、用例和时间隔离输出，保留首次调用证据。
+
+改用交互式客户端后，按用户指定的验收产品停止 Codex 测试，改由远端 WorkBuddy 进行一次只读查询。WorkBuddy 5.13.1 显示“我的专家”两栏均为零，已安装技能列表为空，检查本地私有专家与技能目录也未发现 PlayableRelay。工程中有编辑器技能，但本地专家当时无法选中。未发送查询，关闭了测试编辑器并恢复两份原文件。
+
+查看入口时远端操作误触了企业微信连接器。随后界面显示连接失败，报错 `on-demand install failed: Marketplace update failed`。未进行登录、授权或重试，无法从界面判断是否留下部分缓存。
+
+用户授权导入后，通过 WorkBuddy 的“我的专家”私有专家创建助手提交了标准包 1.0.12 的本地导入请求。用户本人处理 Windows Defender 防火墙弹窗后，原会话报告导入成功。已核对本地专家版本 1.0.12，并从界面召唤专家创建新任务，没有重复提交。用户本人处理了“选择打开方式”的工作区信任提示。
+
+WorkBuddy 的单次新人查询通过。使用原始候选工程规则和编辑器技能，临时文件 SHA-256 分别为 `558fd1ec6f00006406efd071977bf71b400d6f7bfe5f82b0bf6096460286bf7e` 和 `4d82afbce782bb37d34a76b86b42254c931ee741573b223e3e7a50a55417e11c`。活动中实际执行 `project.native_call` 调用 Epic 的 `EditorToolset.LevelToolset.FindActors`，PID 6200，返回 11 个对象。请求和回执 SHA-256 分别为 `94b519d58ef2065debecf99c0043432398bac0fed90dcdd3625bb4120276ee07`、`420c22271064517e64dd0e80a38b460b7125fdba9308db8863daee6739ed1b9a`。非强制关闭后确认编辑器退出，两份规则与原版一致，原有输入配置摘要未变。已保留本地专家及其包内技能。
+
+### 提示词调整前的部署记录
+
+远端 Git 部分克隆取得提交对象后，检出长时间没有收到数据。改用同一提交 `4de002a2a294bf9445617ce0d40444063e407665` 的 codeload 源码归档，按指针核对并补齐 22 个 LFS 文件。地图为 18,461 字节。完整清单摘要为 `6a81dc001b5c35642956655ec847d5ed3453afc4bb8a58cb4f36e08bef04d354`。
+
+传输补丁时同一标记出现两次，按完整段内容去重后重组，压缩包摘要与发送端一致。uv 首次尝试下载 CPython 3.15.2 未成功，改用受管 Python 3.11.9 后通过锁定构建。远端执行通道一度返回 Windows 错误 3，恢复后在同一目录继续。直接用嵌入式 Python 运行客户端打包脚本时报 `No module named 'package'`，改为受管 uv 环境后生成四种客户端包。
+
+候选 WorkBuddy 包首次验收在 `check_workbuddy_pin` 失败，原因是候选包名和摘要尚未登记。公开安装入口保持原发布版本。
+
+登记首次候选摘要后，客户端验收发现四个包的技能头部均为 CRLF。Windows 在缺少 Git 工作树的源码副本上应用差异时改写了换行。在独立副本中按仓库属性还原受影响的 41 个文本文件，保留 `.cmd` 的 CRLF 与二进制文件原样。重新打包的初始化 ZIP 为 `9d35767794d1a95210a1b28e06ecb2f430fc5d182b163aa2ec6471629f6451cf`，运行时 ZIP 为 `a8f3cc388b8d29304b227fcbe9b884322c4baa881c75357ee89bbe5ad8936d56`。7 个路由测试、5 个原生目录测试、工作流 schema、运行时升级事务和 15 个工程技能的包审计通过。
+
+第二次用 uv 获取 CI 指定的 CPython 3.15.2 成功。使用新摘要和 LF 源文件重新生成四个客户端包，WorkBuddy 1.0.20 为 2,998,877 字节。客户端和专家 1.0.12 均通过前面的包检查，但系统 tar 缺少 XZ，空缓存计划返回 `ARCHIVE_READER_UNAVAILABLE`。用同一份经过摘要验证的 dev28 初始化 ZIP 放入隔离缓存后，WorkBuddy 入口返回 `planned`。未更改系统解压工具。
+
+首次 CRLF 归档在独立工程中部署、复验和两次 PIE 均通过。修正换行后，在另一套空工程和独立 SDD 上重新验收。两次重建的摘要与 LF 候选一致，环境、包更新和历史回归通过。部署及独立验证均为 `ready`，私有 Git/LFS 恢复得到完整地图。证据 ZIP 为 282,809 字节，SHA-256 为 `0ddbdd9ed86a287be1a5ba56b209f0b978df071607d8dcc7b9e5d52be81491bf`。
+
+实测 `SearchFabListings` 和 `SearchFabSellers` 允许匿名搜索，`GetFabListingDetails` 虽然标记为只读，仍返回 `Not signed in to Fab`。要求详情成功的首轮测试失败，原始回执 SHA-256 为 `99ad443f056d2ba8a574680aa57d166354150f89c97cd7651137391acc5ea939`。另开编辑器执行 `--fab-keyword castle --expect-fab-sign-in-required`，搜索返回 4 条免费商品和 2 个卖家，详情明确拒绝且未回退。未登录测试通过，回执 SHA-256 为 `f4490a9f5f73f0bed9e2b2881bcf94b56e14540761d60d3628b6992a0688a9ed`。已登录详情仍未验收。
+
+`tests/ue59_project_capabilities.py` 的 `project.prepare_cpp_index` 返回 `cpp_database_failed`。UBT 返回 6，日志为 `Clang x64 must be installed in order to build this target`。控制台日志 SHA-256 为 `60dc97182678df56c22cf8a5bd233c7b5b46d9661a12a944beaad065ca7914cc`。该套件后续的定义跳转、clangd 诊断和采集未执行。工程编译及 PIE 由部署流程单独验证。
+
 ## 2026-12-14 · UE 5.9.0 正式版 CL 61469031
 
 原源码暂存区没有有效检出，新克隆耗时过长，远端停止了这次克隆，改从提交 `d8082a80ade312b7d81a86f1e640919395fa940a` 取回部署脚本和 SOP。两端核对 dev25 初始化包与客户端固定摘要一致。全新中性工程的部署、独立复验、两次 PIE 和私有 Git/LFS 恢复均通过。导出证据 ZIP 的 SHA-256 为 `5b15e43e8f041bb38aba7ec5c1c10396043d25a51cd2c19c80da302de6bcdd6c`。

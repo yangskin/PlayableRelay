@@ -344,7 +344,8 @@ if __name__ == "__main__":
             if project.is_file() and project.suffix.lower() == ".uproject":
                 project = project.parent
             skills = sorted((project / ".agents/skills").glob("unreal-*/SKILL.md"))
-            required = {"unreal-asset-naming", "unreal-project-sync", "unreal-model-generation", "unreal-asset-reimport"}
+            required = {"unreal-asset-naming", "unreal-project-sync", "unreal-model-generation", "unreal-asset-reimport",
+                        "unreal-editor", "unreal-fab"}
             missing = required - {path.parent.name for path in skills}
             assert not missing, f"Missing deployed project skills in {project}: {sorted(missing)}"
             profile = work / "project-codex"

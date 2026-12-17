@@ -126,7 +126,7 @@ For later changes, follow the existing design source. Keep a small fix small. Fo
 
 ### Execute and verify
 
-For Unreal operations, discover the schema and use named actions through the current project’s UEEditor MCP stdio channel. Confirm project and editor identity. Track asynchronous work to a terminal result. Report a missing action and its impact. Never bypass it by directly launching the editor or running an alternate script. Use the designated entry points for environment, Memory and version control.
+Use Epic Unreal MCP first through the project-bound stdio channel. After verifying the live editor, search `project.native_search`, inspect `project.native_schema` and invoke `project.native_call`. Use UEEditorMCP extensions only for missing capabilities. Never retry a failed, denied or uncertain operation through another provider. Use unreal-fab for Fab requests. Confirm project and editor identity. Track asynchronous work to a terminal result. Report a missing action and its impact. Never bypass it by directly launching the editor or running an alternate script. Use the designated entry points for environment, Memory and version control.
 
 Check PIE and unsaved work before closing or restarting an editor. If uncertain, leave it open. Resolve ambiguous objects by map, instance path and position. Preserve unrelated overrides, editable originals, references and user work. Keep runtime logic separate from editor tools. Prefer existing configuration and editable UI components. Get explicit permission before external uploads or paid generation.
 

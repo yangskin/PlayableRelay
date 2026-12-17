@@ -61,7 +61,8 @@ async def main():
         async with open_session("ue-editor-mcp") as call:
             opened = None
             try:
-                for action in ('project.open_editor', 'editor.get_project_identity', 'editor.get_actors'):
+                for action in ('project.open_editor', 'editor.get_project_identity', 'editor.get_actors',
+                               'project.native_status', 'project.native_schema', 'project.native_call'):
                     schema = await call("ue_actions_schema", {"action_id": action})
                     if not schema.get("success"):
                         raise RuntimeError("Required editor action unavailable: " + action)
@@ -80,6 +81,20 @@ async def main():
                 if not parsed.get("success") or not (parsed.get("actors") or parsed.get("data", {}).get("actors")):
                     raise RuntimeError("UE actor query returned no instances: " + str(parsed))
                 print("UE_MCP_ACTOR_QUERY_OK " + json.dumps(parsed, ensure_ascii=False), flush=True)
+                # Query the same live editor. Fab setup only reads schemas.
+                status = await call('ue_actions_run', {'action_id': 'project.native_status', 'params': {}})
+                if not status.get('success') or status.get('pid') != pid or status.get('missingFab'):
+                    raise RuntimeError('Epic MCP / FabToolset verification failed: ' + str(status))
+                tool = 'SceneCaptureToolset.SceneCaptureToolset.ListWorlds'
+                schema = await call('ue_actions_run', {'action_id':'project.native_schema', 'params':{'tool':tool}})
+                if not schema.get('success') or schema['schema']['annotations']['accessMode'] != 'read':
+                    raise RuntimeError('Epic world schema is unavailable: ' + str(schema))
+                worlds = await call('ue_actions_run', {'action_id':'project.native_call', 'params':{'tool':tool}})
+                if (not worlds.get('success') or worlds.get('provider') != 'epic-unreal-mcp'
+                        or worlds.get('pid') != pid or not worlds.get('nativeResult')):
+                    raise RuntimeError('Epic world inspection failed: ' + str(worlds))
+                status.update(verifiedRead=tool, fabAccess='schema-only')
+                print('UE_NATIVE_MCP_OK ' + json.dumps(status), flush=True)
             finally:
                 if opened and opened.get("status") == "started":
                     reason = "safe_shutdown_refused_or_unavailable"

@@ -112,7 +112,7 @@ function Get-WorkspaceProblem([string]$Stage, [string]$Detail) {
         'git-service' { 'Check loopback Gitea status, the registered relay remote and the reported local commit.' }
         'build' { 'Read the UBT log named in the project log. Run doctor for the project and build the same target again.' }
         'runtime-prerequisites' { 'Inspect the signed VC++ x64 redistributable delivered with this engine and its installer log.' }
-        'editor-mcp' { 'Check the tested editor process and which process owns its listener before reconnecting.' }
+        'editor-mcp' { 'Check the project editor PID, Epic ModelContextProtocol, tool search, Fab and UEEditorMCP. Respect disabled plugins. Reconnect through project.open_editor after resolving the reported error.' }
         'playtest' { 'Open the Automation report for this attempt. Correct the failing assertion and rerun the same test.' }
         default { 'Read the attempt log and correct the failed step before resuming.' }
     }
@@ -420,6 +420,9 @@ try {
     $report.stage='editor-mcp'
     $verifiedMcp=Invoke-WorkspaceStep $mcp (@('-Action','Verify')+$argsUE)
     if (!($verifiedMcp -match '^UE_MCP_ACTOR_QUERY_OK ')) { throw 'The live editor returned no verified actor query.' }
+    $nativeReceipt = @($verifiedMcp | Where-Object { $_ -match '^UE_NATIVE_MCP_OK ' })
+    if ($nativeReceipt.Count -ne 1) { throw 'Expected a single live Epic MCP and Fab verification receipt.' }
+    $report.nativeMcp = ($nativeReceipt[0] -replace '^UE_NATIVE_MCP_OK ', '') | ConvertFrom-Json
     $report.checks.editorMcp='passed'
     $report.stage='playtest'
     if ($state.TestName) {

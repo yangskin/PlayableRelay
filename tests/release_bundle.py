@@ -81,7 +81,7 @@ def check_release(directory):
         for name in ("docs/project-api.md", "scripts/project-workspace.ps1", "scripts/dev-mcp.ps1",
                      "tools/dev_mcp_launcher.py", "tools/dev_mcp_verify.py", "tools/dev_mcp_sources.py",
                      "tools/task_memory.py", "tools/mcp_tasks.py", "tools/task_memory_identity.py", "tools/run_sop.py",
-                     "tools/sop_definition.py", "tools/ue_package_playtest.py", "tools/ue_list_editor_tools.py",
+                     "tools/sop_definition.py", "tools/ue_package_playtest.py", "tools/ue_list_editor_tools.py", "tools/ue_native_mcp.py",
                      "workflows/windows-playtest.lisp", "offline/dev-mcp.lock.json",
                      "scripts/visuals.ps1", "offline/media-tools.lock.json", "offline/prepare-media-tools.ps1",
                      "docs/visual-evidence.md", "tools/ue_asset_request.py", "scripts/editor-workflow.ps1",

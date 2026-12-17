@@ -5,6 +5,8 @@ description: Compare Unreal viewport or PIE captures with an approved design, an
 
 # Review an Unreal capture
 
+Follow the [native-first editor workflow](../unreal-editor/SKILL.md). Use Epic tools first. Use the extension actions below only when the native catalog lacks the requested capability.
+
 Identify the approved reference, intended change and acceptance criterion. Record the map, camera, viewport size, aspect ratio, exposure, input, simulation time and project revision. For UMG, check the owning widget, anchors, DPI scale, text overflow, focus and input method.
 
 Discover `project.capture_editor_viewport` or `project.capture_gameplay` on the project's UEEditor MCP. Read the schema, run the appropriate capture, and open the original PNG or decode the video. Align equivalent views and events before comparing position, scale, clipping, contrast or motion. Retain the original frames; store annotated crops separately. Use timestamps and log events to distinguish a gameplay fault from a camera or timing difference.

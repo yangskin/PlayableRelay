@@ -8,6 +8,8 @@
   ],
   "Plugins": [
     { "Name": "AndroidFileServer", "Enabled": false },
+    { "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "Fab", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "SceneCaptureToolset", "Enabled": true, "TargetAllowList": ["Editor"] }
   ]
 }

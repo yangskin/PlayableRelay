@@ -196,6 +196,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
           "RELAY_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Get-Content "dist/PlayableRelay-$version.zip.sha256", "dist/skills/playablerelay-init-$version.zip.sha256"
           $clientVersion = (Get-Content -Raw clients/marketplace.json | ConvertFrom-Json).workbuddyVersion
           "CLIENT_VERSION=$clientVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Verify reproducible release and standalone skill contents
@@ -225,6 +226,10 @@ jobs:
           python tests/workflow_schema.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/native_editor_tools.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_catalog_retry.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_priority.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/actor_handoff.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -281,7 +286,27 @@ jobs:
           }
           uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py --init-archive $archive
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          uv run --locked --managed-python --python 3.15.2 python tests/client_skills.py --archives $clientDir --init-archive $archive
+          Get-Content dist/clients/SHA256SUMS
+          uv run --locked --managed-python --python 3.15.2 --with pyyaml==6.0.3 python tests/client_skills.py --marketplace --archives $clientDir --init-archive $archive
+      - name: Verify bundled and lightweight WorkBuddy experts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --locked --managed-python --python 3.15.2 python tools/package_workbuddy_expert.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv run --locked --managed-python --python 3.15.2 --with pyyaml==6.0.3 python tests/workbuddy_expert.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:GITHUB_EVENT_NAME -eq 'release' -and $env:GITHUB_REF_NAME -like 'clients-v*') {
+            $published = Join-Path $env:RUNNER_TEMP 'published-experts'
+            gh release download $env:GITHUB_REF_NAME --pattern 'playablerelay-workbuddy-expert-*.zip' --pattern EXPERT-SHA256SUMS --dir $published
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            foreach ($file in Get-ChildItem dist/experts -File) {
+              $name = if ($file.Name -eq 'SHA256SUMS') { 'EXPERT-SHA256SUMS' } else { $file.Name }
+              if ((Get-FileHash (Join-Path $published $name)).Hash -ne (Get-FileHash $file.FullName).Hash) {
+                throw "Published WorkBuddy expert differs from verified build: $name"
+              }
+            }
+          }
       - name: Test the public installer with Windows PowerShell 5.1
         run: |
           if ('${{ github.ref }}' -eq 'refs/heads/main' -or '${{ github.ref_type }}' -eq 'tag') {
@@ -311,6 +336,8 @@ jobs:
             dist/bootstrap/playablerelay-bootstrap-${{ env.RELAY_VERSION }}.zip.sha256
             dist/clients/playablerelay-*-${{ env.CLIENT_VERSION }}.zip
             dist/clients/SHA256SUMS
+            dist/experts/playablerelay-workbuddy-expert-*.zip
+            dist/experts/SHA256SUMS
           if-no-files-found: error
       - name: Check standalone agent skill on a cold PATH
         run: |
