@@ -4,7 +4,7 @@
 
 ## dev29 开发候选
 
-验收用 `playablerelay-workbuddy-1.0.21.zip` 内置 dev29，SHA-256 为 `26da79aafc0a010d1002b4f82af4f99431a95a651dcc0430788a1c7afed4bcc7`。公开下载仍使用下方正式版本。
+验收用 `playablerelay-workbuddy-1.0.21.zip` 内置 dev29，SHA-256 为 `ea5bca53d74dcbc908238d5aef85a7986792601d5e844c108126a0eb8458922f`。在 Windows 系统 tar 不支持 XZ 的情况下，技能自带的读取器可离线解出已校验的原版初始化包。公开下载仍使用下方正式版本。
 
 ## WorkBuddy 下载与校验
 

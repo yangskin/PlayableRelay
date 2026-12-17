@@ -95,7 +95,7 @@ def verify(path, work):
     cmd = [system / "WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-NonInteractive",
            "-ExecutionPolicy", "Bypass", "-File", entry, "-Action", "plan-project",
            "-ProjectDirectory", project, "-SddSpace", "Design/SDD"]
-    env = dict(os.environ, LOCALAPPDATA=str(work / "local"), PATH=str(system))
+    env = dict(os.environ, LOCALAPPDATA=str(work / "local"), PATH=str(system), PLAYABLERELAY_OFFLINE="1")
     result = subprocess.run(cmd, cwd=work, env=env, capture_output=True, timeout=160)
     assert result.returncode == 0, (result.stdout[-1200:], result.stderr[-500:])
     assert json.loads(result.stdout.decode("utf-8-sig"))["status"] == "planned" and not project.exists()

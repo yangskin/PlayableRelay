@@ -225,6 +225,16 @@ def check_workbuddy_init(args, work, environment, pin):
     assert decoder.read_bytes() == (ROOT / "clients/playablerelay-start/scripts/RelayInitReader.cs").read_bytes()
     assert json.loads(run(args, env=offline, cwd=work))["status"] == "planned"
     assert "PLAN_ONLY" in run([*setup, "-Offline"], env=offline, cwd=work)
+    manifest.write_text(json.dumps(wrong_pin), encoding="utf-8")
+    assert json.loads(run(args, env=offline, cwd=work, success=False))["code"] == "HASH_MISMATCH"
+    manifest.write_text(json.dumps(pin), encoding="utf-8")
+    # With a valid outer digest but truncated data the decoder must stop before extraction.
+    asset.write_bytes(packed[:64])
+    metadata = skill / "release.json"
+    metadata.write_text(json.dumps(dict(outer, sha256=hashlib.sha256(packed[:64]).hexdigest())), encoding="utf-8")
+    assert json.loads(run(args, env=offline, cwd=work, success=False))["code"] == "ARCHIVE_READER_UNAVAILABLE"
+    asset.write_bytes(packed)
+    metadata.write_text(json.dumps(outer), encoding="utf-8")
     # Exercise recovery even when policy prevents using the bundled decoder.
     decoder.unlink()
     assert json.loads(run(args, env=offline, cwd=work, success=False))["code"] == "ARCHIVE_READER_UNAVAILABLE"
@@ -332,7 +342,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
     results.extend(["workbuddy-size", "workbuddy-resource-references", "environment-only-plan",
                     "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
-                         "both-digests-enforced", "offline-bundled-xz-reader", "local-zip-fallback"])
+                    "both-digests-enforced", "offline-bundled-xz-reader", "local-zip-fallback"])
     if codex:
         home = work / "codex"
         home.mkdir()

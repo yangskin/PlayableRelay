@@ -6,6 +6,16 @@ Windows 首次构建 `49994958893` 的运行时与初始化包生成成功，客
 
 请求 uv 下载 Python 3.11.9 时未能完成。改用初始化部署已缓存的同版本 Python，独立两次打包一致。查询 WorkBuddy ZIP 大小时误用旧文件名，按新生成的 1.0.21 文件名读取成功。修正版本固定后，首版候选在 Server Core 工作流 `49995925523` 全新安装 Build Tools，自动装入 Clang 22.1.3，编译器探针和 clangd 检查通过。补全离线布局命令后重新打包复测。
 
+[更新后空环境复测](https://github.com/yangskin/PlayableRelay/actions/runs/49997447321)成功。无 Visual Studio 的 Windows Server 2022 自动安装 Build Tools，`clang=22.1.3 clangd=true`。标准 Windows 回归的第一个版本 `49995911116` 通过。第二版测试包下载过程中连接中断，按 32 段重新下载并核对 GitHub 归档 SHA-256 `cbee01b17f84584f92956018e18f7397a45e473a71172a9b6c9ac5b6c40bc89f`。两台机器重建的第二版初始化包、运行时、客户端目录和 WorkBuddy 技能的摘要逐项相同。
+
+UE 验收机的 VS 2022 Build Tools 已具备 MSVC 14.44、Windows SDK 和 NETFXSDK。候选 ZIP 的计划只列出 `Microsoft.VisualStudio.Component.VC.Llvm.Clang`。Base 组件先完成，Clang 的 VSIX 为 2,231,986,345 字节。安装器仍写入时不能依据 Base 的成功码宣告全部就绪。等待约 38 分钟后，签名已核验的微软安装器退出 0，检测到 x64 Clang、clangd 19.1.5 和内置头文件。未请求重启。第二版运行时的 `tests/environment.ps1 -Provision -EvidenceDirectory …` 验证复用成功，PATH 保持不变。纯回归误带仅安装参数组接受的 `-EvidenceDirectory`，被 PowerShell 拒绝，保留原始失败并改为仅传 `-Archive` 后通过。
+
+### 无 XZ、无 ZIP 的首次启动
+
+客户端冷启动不能依赖旁置 ZIP 或预先缓存。修订打包后，`50006087227` 首先在旧的 WorkBuddy 摘要处停止，未放宽校验。两台 Windows 机器得到一致的新包 SHA-256 `ea5bca53d74dcbc908238d5aef85a7986792601d5e844c108126a0eb8458922f`，大小 2,997,188 字节。同步更新技能说明和专家固定值。
+
+验收机的系统 bsdtar 3.5.2 读取实际 tar.xz 时尝试 xz 子进程失败，退出 1。清空测试上下文，给独立技能设置新的 LOCALAPPDATA、系统 PATH、`PLAYABLERELAY_OFFLINE=1`，未提供旁置 ZIP。工程计划退出 0，下一步为 `provision-project`，未创建工程。环境计划使用 `-PlanOnly -Offline`，退出 0，未启动安装器。两次均未留下初始化 ZIP。两份报告的摘要见 `docs/validation/native-first.md`。
+
 ## 2026-12-17 · dev28 原生 MCP 与 Fab 远端验收
 
 ### 发布前重新取源
@@ -39,6 +49,8 @@ WorkBuddy 1.0.20 修订版在系统无法读取 XZ 时先检查旁边的原版 Z
 管理器报告旧专家的 16 个文件与上一次测试包一致。备份这 16 个文件及注册清单并逐项验证后，重新注册同名专家 `playablerelay-expert`。安装后的 16 个文件与正式标准包逐一匹配。新旧包版本号均为 1.0.12，正式包 SHA-256 为 `d899c36d095f64cd7fd8c4eabf5eb857c2bb97201682bd233e93f129a61a0c42`。首次打开独立验收工程时，WorkBuddy 提示选择工作区打开方式。该选项涉及脚本运行权限，交由用户决定。
 
 用户打开工作区后，用更新后的标准专家发起一次无工具名称提示的场景查询。WorkBuddy 主动检索并调用原生 FindActors，返回三项实际场景对象。回执和查询原文见仓库 `docs/validation/native-first.md`。WorkBuddy 本轮结束后再安排 ChatGPT App 验收。
+
+ChatGPT 的本地工具接口不能创建并绑定插件和工程的专用对话。可见的会话列表中没有确认适用的专用空白测试会话。未向其他对话发送消息。独立解包并按插件技能要求查询原生对象，核实真实工程及原生调用成功。该结果不计为 App 对话自主选择。
 
 ### 提示词行为复测
 

@@ -1,4 +1,4 @@
-# dev28 工程内的 Epic Unreal MCP 与 Fab
+# UE 5.9 工程内的 Epic Unreal MCP 与 Fab
 
 ## 接入方式
 
@@ -40,6 +40,45 @@
 3. 重新打包并部署到独立工程，通过 `ue_actions_schema` 检查注册结果。分别覆盖原生可用、确认缺失、拒绝执行三种情况，核对实际提供方和副作用次数。保留团队工程中的手动改动。
 
 离线合约测试位于 `tests/native_priority.py`。独立工程的实测使用 `tests/native_live.py --project <工程> --output <新证据目录>`。可选的 `--fab-keyword castle` 会请求公开商品、卖家和详情，要求返回的详情包含首项商品 ID。已知未登录的验收环境可另外指定 `--expect-fab-sign-in-required`，要求两项搜索成功且原生详情接口明确返回未登录错误。两种验收结果分开报告。
+
+## 2026-12-17 dev29 工具链候选
+
+候选提交 `fc366262ceff647e67d90f288c16118b9936440d`。[Windows 回归](https://github.com/yangskin/PlayableRelay/actions/runs/49997425602) 43 步和 [Windows Server Core 空环境部署](https://github.com/yangskin/PlayableRelay/actions/runs/49997447321) 11 步全部成功。覆盖重复构建、四种客户端、标准及轻量专家、Windows PowerShell 5.1 安装升级和复用、Git/LFS 恢复、项目 Memory、Lisp SOP 和交接。空环境从无 VS 开始，计划包含 `Microsoft.VisualStudio.Component.VC.Llvm.Clang`，实际探针为 `cl=14.52.37032 sdk=10.0.26100.0 compiled=true linked=true ran=true clang=22.1.3 clangd=true`。工程准备后按预期报告缺少引擎。空环境证据归档 SHA-256 为 `ee9d4beaac25b99aad249b44d48be7e3663c9b7f075f8a104fc1d8f9ad2b7fe6`。
+
+| 候选包 | SHA-256 |
+| --- | --- |
+| 运行时 dev29 | `734fa4649dd4ad52441f28141d78bbb03d1a0f86c810629c50462ff8cf05dca7` |
+| 初始化包 dev29 | `22ed54cb2b2da9bcab2c59e169c6f5b4c283671cbda22cbd1dce67f458a26be9` |
+| WorkBuddy 技能 1.0.21 | `26da79aafc0a010d1002b4f82af4f99431a95a651dcc0430788a1c7afed4bcc7` |
+| 标准专家 1.0.13 | `c7005418eae80f0716fee0fb83b67884878acfc3cf1159ddb29bf0482c8d29f2` |
+| 轻量专家 1.0.13 | `13463f9ac6c42f95de9a5f20f7a08b555047bbca7796fbadbed250eeba8c6017` |
+| ChatGPT 插件 1.0.21 | `0a58e20fac5b080e14736fa888687032e65de9c0530db8dace8392015268d630` |
+
+### VS 2022 已有安装的增量更新
+
+验收机原先有 MSVC 14.44、Windows SDK 和 NETFXSDK。旧版环境检查未覆盖 Clang，普通 Editor 编译可用，`GenerateClangDatabase` 则在查找 Clang x64 时退出 6。UE 5.9.0 的本机配置要求该 MSVC 版本使用 Clang 19 或以上。第一版 dev29 运行时仅请求微软 Clang 组件，安装器退出 0。补齐离线文档后的第二版运行时复用 x64 Clang 19.1.5 和同目录的 clangd。两种环境验收模式均通过。标准专家、轻量专家和 ChatGPT 插件的独立重建结果与上表一致。
+
+### dev29 真机回归
+
+全新 Game 和 SDD 使用同一份 dev29 初始化包，原 dev28 编辑器保持运行。两次均完成九项检查和 `PlayableRelay.Seed.Play`，原生工具数均为 2,357。验收端查看两份 PIE 原图，均能看到测试场景。
+
+| 阶段 | PID | PIE 运行 ID | 耗时 |
+| --- | --- | --- | --- |
+| 部署 | 15832 | `497cf79bf40547d8b34b0f508dfae8e1` | 2.817 秒 |
+| 复验 | 21428 | `a91f249f9e7a4fdd80f8f251b26f1ea8` | 2.608 秒 |
+
+部署与复验报告 SHA-256 分别为 `3189b31fe88a0eed12a88336107cc09ae9213b253067b1e4a268fb3c3d945bbc` 和 `c77d73c7c2375ccd35476e3423913b07982bd76976070ed61a35c765c85fc701`。
+
+增强后的 `tests/ue59_project_capabilities.py` 通过，连续两次生成同一工程的编译数据库，均为 25 项。两次定位使用与索引回执一致的 clangd 路径。`HasWon` 指向工程内 RelaySample.h 第 18 行，`SetActorEnableCollision` 指向引擎 Actor.h 第 1927 行。IDE 自动发现数据库，诊断日志为 `All checks completed, 0 errors`。完成原生工具发现、视口截图与游戏画面采集。回执 SHA-256 为 `6ff7f6c8e1bb4ef5c69c8d46cc5beec13b4153fa76781378358156f9ad8d6433`。
+
+原生专项 PID 24276。Fab 返回 4 个商品和 2 个卖家，详情返回 `Not signed in to Fab`，未使用扩展回退。独立回执 SHA-256 为 `193b63deca2614b4366dbcacc19c9b52f04e4dfd38b25c40655560ec25a5ea31`。私有 Git/LFS 独立恢复的提交为 `8da2fe3ef40c4d90ee773893f0c514ca82e8e26d`，地图 SHA-256 为 `1337db14ec98f2500373f81fc45505167ec611116993e009124caa0258d7c924`，脱敏证据包 SHA-256 为 `fc2ff471a5313ce48507b25909ae29112f01e452128696ae5c44ed7f1b5f34c8`。
+
+同一工程依次从标准专家和 ChatGPT 插件的技能入口运行 `verify-project`。两次均为 `ready`，九项通过，均执行 PIE。该轮 WorkBuddy 以同版初始化 ZIP 辅助解包。应用内自然语言测试单独记录。
+
+| 候选入口 | PID | PIE 运行 ID | 验证报告 SHA-256 |
+| --- | --- | --- | --- |
+| 标准专家 1.0.13 | 14920 | `a1e0e490a10a49b7a9343850c0ba8244` | `15a645f098ce9021e14fa7640d25403935c158a3bc310f23eddd4c06609890f9` |
+| ChatGPT 插件 1.0.21 | 16680 | `679f1f867aee4e0c8e19aaf2fd9b29da` | `115b8dcab41b650f4c753d6c57386403f774f76061890697f8ed6634638da2dc` |
 
 ## 2026-12-17 发布包实测
 
@@ -91,6 +130,10 @@ UE 5.9.0 CL 61469031 下两次均为 `ready`，九项通过，最终 `nextAction
 在远端 WorkBuddy 5.13.1 中更新同名私有专家，核对 16 个文件与正式标准包 1.0.12 一致。新会话仅发送一次“请看一下当前打开的关卡，列出三个实际场景对象的实例名和类型。只查看，不要修改。”
 
 客户端核对工程和编辑器，检索并读取原生定义，选择 `project.native_call` 的 `EditorToolset.LevelToolset.FindActors`，参数为 `{"filter":{}}`，权限为 `read`。回执 `success=true`、`provider=epic-unreal-mcp`、PID 19420，关卡为 `/Game/Maps/RelayStart`。返回两个 StaticMeshActor 实例 `StaticMeshActor_0`、`StaticMeshActor_1` 和一个 PlayerStart 实例 `PlayerStart_0`。该查询不在三个自动路由动作之内。验收机保留的回执 SHA-256 为 `ac1317cdb6d9d9cda44e942021ef4b28b9ded0f9feeb8b9b743affc5e44e22a5`。该结果仅覆盖 WorkBuddy 的这次自然语言查询。
+
+### ChatGPT 插件与同一工程
+
+WorkBuddy 会话完成后，远端从发布的 ChatGPT 插件 1.0.20 解包，按技能指引核对当前工程，逐一查询 schema、检索并调用 `FindActors`。回执的提供方为 `epic-unreal-mcp`，PID 19420，对象包括 `StaticMeshActor_0` 和 `StaticMeshActor_1`。证据 SHA-256 为 `d7e68f49f1667921dead614d005b90227de4f9115ffc221a7ee88f07040626dc`。本次由验收端按指引执行，只证明工程内调用通路可用。可用的远端接口没有提供新建并绑定本地插件的 ChatGPT 会话能力。未取得 ChatGPT App 自主选工具的回执。
 
 ## 2026-12-17 早期提示词调整
 
