@@ -52,7 +52,11 @@ Use the [publisher guide](marketplace.md) to choose the correct archive, check t
 
 On Windows use uv 0.13.10 and its managed Python 3.15.2 for client and expert ZIPs. Different DEFLATE implementations change the archive checksum even when all extracted files match. This build pin is independent of the installed tool and editor interpreters.
 
-The packaging input is the exact init ZIP from the [public dev28 release](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev28). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP. On Windows without XZ support, WorkBuddy retrieves the pinned original ZIP from GitHub. For offline extraction set `PLAYABLERELAY_OFFLINE=1` and put that ZIP in `%LOCALAPPDATA%/PlayableRelay/downloads/`. Every path checks SHA-256. Provisioning uses the normal dependency sources and Windows permissions.
+The packaging input is the exact init ZIP named in [release.json](playablerelay-start/release.json). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP. The 1.0.20 public build can recover the pinned ZIP from GitHub or its download cache.
+
+In the 1.0.21 WorkBuddy build, a missing or incompatible Windows tar triggers portable [XZ Utils](https://tukaani.org/xz/) setup during `provision-project` or an authorized `agent-setup`. The launcher checks the official Windows ZIP and the x64 executable against separate SHA-256 pins. It stores only `xz.exe` in `%LOCALAPPDATA%/PlayableRelay/runtimes/xz-5.8.5` and rechecks the executable on reuse. System tar and PATH stay unchanged. Plans and verification never install XZ.
+
+For offline installation, put `xz-5.8.5-windows.zip` in the installer directory and run `scripts/install-xz.ps1 -Offline -InstallerDirectory <directory>` from the imported skill. Without a usable XZ executable, the bundled reader handles this skill's single-member archive using Windows PowerShell 5.1. If policy blocks Add-Type too, provide the original init ZIP beside `init-release.json` or under `%LOCALAPPDATA%/PlayableRelay/downloads/`. Set `PLAYABLERELAY_OFFLINE=1` to prevent archive downloads. Every path checks the outer digest and original ZIP before running the initialization scripts.
 
 ```powershell
 uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py

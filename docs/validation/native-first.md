@@ -41,7 +41,45 @@
 
 离线合约测试位于 `tests/native_priority.py`。独立工程的实测使用 `tests/native_live.py --project <工程> --output <新证据目录>`。可选的 `--fab-keyword castle` 会请求公开商品、卖家和详情，要求返回的详情包含首项商品 ID。已知未登录的验收环境可另外指定 `--expect-fab-sign-in-required`，要求两项搜索成功且原生详情接口明确返回未登录错误。两种验收结果分开报告。
 
-## 2026-12-17 dev29 工具链候选
+## 2026-12-17 dev29 与 WorkBuddy 解压更新
+
+提交 `921fe3857a53cc892888edda328f7e46e3f02017` 更新 WorkBuddy 解压入口。下表为本轮包，后面的早期候选记录保留用于追溯。运行时、初始化包和 ChatGPT 插件摘要未变。
+
+| 最终候选 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| WorkBuddy 1.0.21 | 2,999,247 | `ae9c13152177a815f50012114c085caa5597300b2735beef42b7de52983fc91e` |
+| 标准专家 1.0.13 | 3,280,192 | `38aa4b5c84d520801ae62a5a5b6e4edebe2e8c5184ed4fd5285bd6922cbd586b` |
+| 轻量专家 1.0.13 | 280,120 | `3873b152fdbef751399c3314c6de4b6934112bc8b9485f7f87197832e3a86cee` |
+
+验收机实际为 bsdtar 3.5.2，对内嵌 XZ 归档退出 1。在早期内置读取器版本上，以全新 LOCALAPPDATA、隔离 PATH、无旁置 ZIP、禁止归档下载分别验证独立技能及标准专家。均得到 `planned` 和 `provision-project`，环境计划退出 0。未创建工程，未写入初始化 ZIP 缓存。独立技能工程计划 SHA-256 为 `4fb38ad4667cc011bf24db625f2c247dd1df51a0929ededb817f07b189de6c8b`，环境计划为 `faab987c1f3e3c927f602c67b9fca7e4d101a92d93a54ea71f3530e972d5ca50`。
+
+最终候选在同一 Windows 上联网安装 [XZ Utils 5.8.5](https://tukaani.org/xz/)。校验官方 Windows ZIP 和独立 x64 程序，解出原版 dev29 初始化 ZIP。另用临时入口替换系统 tar 的查找路径，模拟完全没有 tar，再次解出 SHA-256 一致的 ZIP。未改动系统可执行文件。两台机器的客户端和专家摘要相同。验收机原版客户端和专家测试均通过，覆盖缺少读取器、截断归档、摘要不匹配和保留未识别的可执行文件。
+
+[标准 Windows 回归](https://github.com/yangskin/PlayableRelay/actions/runs/50007864463) 43 步全部通过，包括独立冷启动、安装升级、解压工具校验、四种客户端、两个专家、离线安装材料、环境校验、版本历史、Memory、Lisp SOP 和交接恢复。客户端检查共 22 项。GitHub 构建归档的 SHA-256 为 `5a4665236c887f4b30020f2232e8db793a329d16de0009b1832e39f527e7953a`。
+
+[Server Core 最终验收](https://github.com/yangskin/PlayableRelay/actions/runs/50007870076) 11 步通过。对首次计划禁用归档网络访问，不挂载原始初始化 ZIP。部署自动安装 x64 Clang 22.1.3 和 clangd，完成探针。缺失 tar 的独立用例自动获取并安装 xz.exe，离线复用时写入时间未变，两个 `xz-init.zip` 均与 dev29 完全一致。证据归档 SHA-256 为 `0150586a98498a248aba2198b307d57e105a12e43e2cb42995abe89677e493d1`。
+
+官方 XZ Utils 5.8.5 Windows ZIP 的 SHA-256 为 `af1b1e7a2fab7bece9ea8d3d65e8d944de572db079253ed0ce356fa95b2e4264`，x64 程序为 `a12a6d835f7a6badc2d67969592fb195b4fca123d727eba596ce89c3a09e1e2f`。验收机从该 ZIP 离线安装成功，重复调用复用已验证的程序。
+
+### 最终标准专家的独立工程测试
+
+远端在空缓存、无旁置 ZIP 的情况下先完成离线部署，内置读取器成功。放开本次进程的归档下载后，重新运行 `provision-project`，在实际当前用户的 PlayableRelay 目录安装了 XZ Utils 5.8.5。独立离线 `verify-project` 结束后，程序 SHA-256 和写入时间未变。三轮均为 `ready`，九项通过，最终 `nextAction=null`。下表记录的是专家内嵌技能的执行结果。
+
+| 阶段 | PID | PIE 运行 ID | 报告 SHA-256 |
+| --- | --- | --- | --- |
+| 离线部署 | 21804 | `b582fc3493134f0f828efe9183f78b52` | `d9d0dc73c258eb8aebff28a5a942bbe465404e8008b3db93ae4f88167f2a9282` |
+| 联网部署 | 24076 | `74c081b338574521a53c678ff7565e07` | `40b748b3429c60fe2abc395fde7943d4cfa456b96ded851d1c1bc828a20c87aa` |
+| 离线复验 | 3852 | `80847f1e11e443cba2a8d7a65215eebb` | `36fae65ea4e8a2f3de9b9f7d56702ac01c1179d5fe9bfbb2ab56a60a17bd04ff` |
+
+同一运行时在另一独立目录运行 `tests/acceptance.ps1` 通过。覆盖 C++ 工程编译、指定源文件的编译数据库、离线 Python、种子关卡 PIE、材质版本恢复、保留手工编辑及 Git/LFS 独立恢复。验收端已查看测试截图。报告 SHA-256 为 `72af14b137ee4b522d23311e5703f8c5dce534f5d3b82959d97885c73f27164d`。
+
+### 已安装的同名私有专家
+
+在 WorkBuddy 自带的 expert-manager 中备份、校验并更新之前的同名测试专家。当前“我的专家”可见“虚幻游戏开发专家 v1.0.13”，ID 为 `playablerelay-expert`。已安装的 16 个文件与本轮标准包完全一致，内嵌技能为 1.0.21。
+
+本轮另开新任务，确认均衡模式、测试工程和更新后的专家。首次尝试发送按钮不可用。通过正常界面重试后输入框没有显示新文本，发送按钮仍禁用，界面没有给出具体错误。未发出新问题，不能据此判定 1.0.13 的对话选用情况。已取得的自然语言原生调用回执来自下文记录的 1.0.12 版本。
+
+## 2026-12-17 dev29 首轮工具链候选
 
 候选提交 `fc366262ceff647e67d90f288c16118b9936440d`。[Windows 回归](https://github.com/yangskin/PlayableRelay/actions/runs/49997425602) 43 步和 [Windows Server Core 空环境部署](https://github.com/yangskin/PlayableRelay/actions/runs/49997447321) 11 步全部成功。覆盖重复构建、四种客户端、标准及轻量专家、Windows PowerShell 5.1 安装升级和复用、Git/LFS 恢复、项目 Memory、Lisp SOP 和交接。空环境从无 VS 开始，计划包含 `Microsoft.VisualStudio.Component.VC.Llvm.Clang`，实际探针为 `cl=14.52.37032 sdk=10.0.26100.0 compiled=true linked=true ran=true clang=22.1.3 clangd=true`。工程准备后按预期报告缺少引擎。空环境证据归档 SHA-256 为 `ee9d4beaac25b99aad249b44d48be7e3663c9b7f075f8a104fc1d8f9ad2b7fe6`。
 
