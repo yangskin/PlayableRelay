@@ -2,6 +2,10 @@
 
 [各客户端 1.0.20](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.20) 内置 [0.2.0.dev28 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev28)。WorkBuddy 个人导入和市场提交使用同一份 ZIP。公开下载与平台审核分开记录。
 
+## dev29 开发候选
+
+验收用 `playablerelay-workbuddy-1.0.21.zip` 内置 dev29，SHA-256 为 `d5daeb8041ff48465d22cd7d9cd817c1e70e4a8401a3aea169d922802e72322c`。公开下载仍使用下方正式版本。
+
 ## WorkBuddy 下载与校验
 
 WorkBuddy Skill playablerelay-workbuddy-1.0.20.zip 内置 0.2.0.dev28。技能 ZIP 为 2,999,408 字节，上传文件位于 dist/marketplace，SHA-256 为 683ce88031d48aa6abd498551fe739b05b53c3e2cbed53d24923b1a6447ccb13。dist/experts 提供 1.0.12 标准包和轻量包，标准包内嵌同一份技能，轻量包在获得许可后按需使用技能。各包以各目录的 SHA256SUMS 为准。

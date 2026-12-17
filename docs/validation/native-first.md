@@ -84,7 +84,13 @@ UE 5.9.0 CL 61469031 下两次均为 `ready`，九项通过，最终 `nextAction
 | WorkBuddy 标准专家 | 13:13:23–13:15:50 | 22984 | `c1a0c93039124f3cb55c8cc9e69ae5ad` | 2.645 秒 |
 | ChatGPT 插件 | 13:16:01–13:18:15 | 11980 | `2e4073d553764595b61ca7ebe80b110b` | 2.738 秒 |
 
-原始报告 `expert-verify.json` 的 SHA-256 为 `908b65d413c5629c191c21db12c9811eea9134fffb37233aa54cca674437b129`。原始报告 `chatgpt-verify.json` 的 SHA-256 为 `dd095519d3f921ac5ff33c80c2f86ca581d287b2fbe212a3842fa5decda88162`。这两次验收只覆盖正式包的脚本入口。下方 WorkBuddy 自然语言查询使用较早的候选包，正式包在客户端对话中的工具选择须另行验证。
+原始报告 `expert-verify.json` 的 SHA-256 为 `908b65d413c5629c191c21db12c9811eea9134fffb37233aa54cca674437b129`。原始报告 `chatgpt-verify.json` 的 SHA-256 为 `dd095519d3f921ac5ff33c80c2f86ca581d287b2fbe212a3842fa5decda88162`。这两次验收只覆盖正式包的脚本入口。客户端对话中的工具选择单独验证。
+
+### 正式版专家的自然语言实测
+
+在远端 WorkBuddy 5.13.1 中更新同名私有专家，核对 16 个文件与正式标准包 1.0.12 一致。新会话仅发送一次“请看一下当前打开的关卡，列出三个实际场景对象的实例名和类型。只查看，不要修改。”
+
+客户端核对工程和编辑器，检索并读取原生定义，选择 `project.native_call` 的 `EditorToolset.LevelToolset.FindActors`，参数为 `{"filter":{}}`，权限为 `read`。回执 `success=true`、`provider=epic-unreal-mcp`、PID 19420，关卡为 `/Game/Maps/RelayStart`。返回两个 StaticMeshActor 实例 `StaticMeshActor_0`、`StaticMeshActor_1` 和一个 PlayerStart 实例 `PlayerStart_0`。该查询不在三个自动路由动作之内。验收机保留的回执 SHA-256 为 `ac1317cdb6d9d9cda44e942021ef4b28b9ded0f9feeb8b9b743affc5e44e22a5`。该结果仅覆盖 WorkBuddy 的这次自然语言查询。
 
 ## 2026-12-17 早期提示词调整
 
