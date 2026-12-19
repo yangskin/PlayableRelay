@@ -1,5 +1,4 @@
 """Exercise focused evidence checks and native inspection without launching UE."""
-import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -77,6 +76,8 @@ class Focused(unittest.IsolatedAsyncioTestCase):
     def test_entry_points(self):
         root = (ROOT / 'seed/AGENTS.md').read_text('utf-8')
         entries = list((ROOT / 'skills').glob('unreal-*/SKILL.md'))
+        print('Creator guide words:', len(root.split()))
+        print('UE entry words:', sum(len(p.read_text('utf-8').split()) for p in entries))
         self.assertLessEqual(len(root.split()), 900)
         for path in entries:
             self.assertIn('.agents/skills/' + path.parent.name + '/SKILL.md', root)

@@ -7,11 +7,11 @@ description: Design, implement or debug game rules, actions, AI, progression and
 
 For first gameplay in a new project, before source, config or asset edits read [brief decisions](references/first-game.md). Require `review-brief` to report `implementation-started` for the approved revision. Setup, samples and earlier approvals of another revision are insufficient.
 
-Write a short contract in the task record or existing spec. For example, "While the round is active, the first eligible player to reach the switch locks it until reset. A second press has no effect." Specify who can act, the preconditions, the state change, what each player observes, and what interruption or reset does. Keep unanswered design choices visible.
+State who can act, preconditions, the change, observable feedback and reset or interruption behavior. Record open design decisions.
 
 1. Trace the real trigger through its consumers. Check the map's GameMode override, selected pawn and controller classes, Blueprint overrides, component defaults, data and placed instances. Compare these with the C++ defaults. Check possession and the actual local player's input contexts.
 2. Find all writers and readers of the affected value. Capture one timeline from intent through validation, state mutation, event and display. Narrow a regression to the first incorrect value or missing transition. Fix that boundary before adding retries, delays, duplicate checks or extra cached state.
-3. Reuse the existing engine or project entry point that performs the complete operation. Trace its side effects first. For example, changing a pawn pointer alone skips possession work. Prefer the smallest change that preserves saved content, existing input and designer tuning.
+3. Reuse the operation that owns all side effects. Changing a pawn pointer alone skips possession. Preserve existing input and designer tuning.
 
 Choose one authoritative writer. If ownership is changing or uncertain read [lifetime and state](references/ownership.md). For input, sustained actions, cancellation or UI feedback see [implementation checks](references/actions.md).
 

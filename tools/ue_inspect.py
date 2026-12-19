@@ -95,7 +95,7 @@ async def inspect_live(session, call, pid, request):
     kind = request.get('kind')
     fields = {'level': {'kind'}, 'blueprint': {'kind', 'asset', 'properties'},
               'material': {'kind', 'asset', 'properties'}, 'bindings': {'kind', 'asset'}}
-    if kind not in fields or set(request) != fields[kind]:
+    if not isinstance(kind, str) or kind not in fields or set(request) != fields[kind]:
         raise ValueError('Choose level, blueprint, material or bindings and supply only its fields')
     if kind == 'level':
         level = await read('EditorToolset.LevelToolset.GetCurrentLevel')

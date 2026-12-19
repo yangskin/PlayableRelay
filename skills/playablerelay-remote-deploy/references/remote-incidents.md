@@ -1,5 +1,10 @@
 # Windows 远端部署实测问题记录
 
+## dev38 deployment preparation
+
+The first Windows QA clone of the public repository stopped with a GitHub connection reset. No environment was provisioned. Keep that attempt separate from installation and retry in the isolated QA directory with verified sources. The first application inventory used an unsupported PowerShell host. Windows PowerShell 5.1 returned the installed package and the official updater independently reported up_to_date.
+
+
 ## 2026-12-19 · dev34 和 dev35 WorkBuddy 充能玩法验收
 
 标准专家更新前已备份测试机上的旧私有版本。注册工具提示已打开的会话可能仍有缓存。新任务开始前，在 WorkBuddy 界面核对到专家 1.0.18，安装目录中的 12 个技能文件与 1.0.26 独立 ZIP 逐项匹配。初次部署和独立复验的默认 PIE 都通过，两个运行编号见[实测记录](../../../docs/validation/dev34-workbuddy.md)。

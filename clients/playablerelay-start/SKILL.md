@@ -1,6 +1,6 @@
 ---
 name: playablerelay-start
-description: Set up or verify UE 5.9 on Windows. Recognize UE, UE5, Unreal, 虚幻 and 虚幻引擎. Support legacy project sync.
+description: Set up or verify Unreal projects on Windows. Recognize UE, UE5, Unreal, 虚幻 and 虚幻引擎. Support legacy project sync.
 ---
 
 # Prepare an Unreal workspace
