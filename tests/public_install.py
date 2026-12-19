@@ -59,6 +59,7 @@ def check(work, candidate):
     assert first["version"] == json.loads((ROOT / "clients/marketplace.json").read_text(encoding="utf-8"))["version"]
     assert run("Install", "-Archive", catalog)["status"] == "reused"
     for version, tag, prior_digest in (
+        ("1.0.28", "clients-v1.0.28", "7833d7d1ef776914ae328be7a8bf0a55cf54523cf014d40e829df553fd8ffaf3"),
         ("1.0.27", "clients-v1.0.27", "bb6faec1fda0e6b79ebc1e54a7f9ba54df37ad5c63dd48b6e6a540fa425e6154"),
         ("1.0.21", "clients-v1.0.21", "234ffd0aed3effb0cf59886e938083fec10623a5b682fa82c879d37cf935bda6"),
         ("1.0.20", "clients-v1.0.20", "a956f2ee07e528d2e3e78381d1edb14e8714f3dc2105c51ade9848b5791192af"),

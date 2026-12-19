@@ -15,8 +15,8 @@ $nativeModules = Join-Path $PSHOME 'Modules'
 if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
-$digest = '7833d7d1ef776914ae328be7a8bf0a55cf54523cf014d40e829df553fd8ffaf3'
-$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.28/playablerelay-client-catalog-1.0.28.zip'
+$digest = '80df9d1621b83e75132603aaa51e60d9985dd8ec5389b8483d29f9cb2a0b8d24'
+$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.29/playablerelay-client-catalog-1.0.29.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
@@ -45,7 +45,7 @@ try {
             Codex { Join-Path $env:USERPROFILE '.agents/skills' }
             ClaudeCode { Join-Path $env:USERPROFILE '.claude/skills' }
             Copilot { Join-Path $env:USERPROFILE '.copilot/skills' }
-            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.28' }
+            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.29' }
         }
     }
     $root = [IO.Directory]::CreateDirectory($SkillsRoot).FullName
@@ -187,8 +187,13 @@ try {
             $previous127['assets/playablerelay-init-0.2.0.dev35.zip']='6d6585469c605fabc2116f71def83a02c26f0cae9bab0e3e9cd8c3cbba2d15a3'
             $previous127['release.json']='e7f62048ffc8fe124a5f270a315e2f887b9199c89430f1fa46e24c32c5e47028'
             $previous127['SKILL.md']='edd538a10b0426473502e8ef3361b463e6619886761caeaffeb97b912ff20b87'
+            $previous128=$previous127.Clone()
+            $previous128.Remove('assets/playablerelay-init-0.2.0.dev35.zip')
+            $previous128['assets/playablerelay-init-0.2.0.dev36.zip']='e4ecbadc25fd1ea311aa2762d27c0addefa91eab501ce6a752ee68264bca9c4b'
+            $previous128['release.json']='2831af499f44110a60f6932a45a9b798dbbd4b1f0c1af61b76081486839e6057'
+            $previous128['SKILL.md']='d3524bb37dd50d3e62df0baca18763727758880f3607b0012f3ffe698e8ea1af'
             $known=$false
-            foreach ($tree in @($previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
+            foreach ($tree in @($previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
                                $previous112,$previous109,$previous105,$previous104,$previous103,$previous)) {
                 if (Test-InstallerTree $destination $tree) { $known=$true; break }
             }
@@ -210,7 +215,7 @@ try {
     $owned=$false
     $skill = Join-Path $destination 'SKILL.md'
     if ($Mode -eq 'Install') {
-        [ordered]@{status=$installStatus;version='1.0.28';skillPath=$skill;sha256=$digest} | ConvertTo-Json
+        [ordered]@{status=$installStatus;version='1.0.29';skillPath=$skill;sha256=$digest} | ConvertTo-Json
         exit 0
     }
     $code = 'DEPLOYMENT_FAILED'
