@@ -1,6 +1,7 @@
 """Exercise focused evidence checks and native inspection without launching UE."""
 from pathlib import Path
 import sys
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -11,6 +12,17 @@ from sop_definition import parse_sop
 
 
 class Focused(unittest.IsolatedAsyncioTestCase):
+    def test_managed_reference_bytes(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(['git', 'init', '-q', directory], check=True)
+            (root / '.gitattributes').write_bytes((ROOT / 'offline/skills.gitattributes').read_bytes())
+            names = [p.relative_to(ROOT / 'skills').as_posix()
+                     for p in (ROOT / 'skills').glob('unreal-*/references/*.md')]
+            output = subprocess.check_output(['git', '-C', directory, 'check-attr', 'text', '--', *names],
+                                             text=True).splitlines()
+            self.assertEqual(output, [name + ': text: unset' for name in names])
+
     def test_compare(self):
         with TemporaryDirectory() as folder:
             project = Path(folder) / 'Neutral.uproject'

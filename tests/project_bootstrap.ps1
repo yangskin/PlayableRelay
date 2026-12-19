@@ -89,7 +89,7 @@ try {
         Assert-That ((Get-FileHash -LiteralPath (Join-Path $clone $map)).Hash -eq $expectedMap) 'LFS map bytes differ from package.'
         $null=Git @('lfs','fsck') $clone
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $clone ".agents/skills/$name/SKILL.md") -PathType Leaf) "Clone missing $name" }
-        $skillPaths = 'unreal-ui-assembly','unreal-gameplay','unreal-cpp' | ForEach-Object { Join-Path $game ".agents/skills/$_" }
+        $skillPaths = $expectedSkills | ForEach-Object { Join-Path $game ".agents/skills/$_" }
         foreach ($file in Get-ChildItem -LiteralPath $skillPaths -Recurse -File) {
             $relative=$file.FullName.Substring($game.Length + 1)
             Assert-That ((Get-FileHash -LiteralPath (Join-Path $clone $relative)).Hash -eq (Get-FileHash -LiteralPath $file.FullName).Hash) "Managed file changed during checkout: $relative"

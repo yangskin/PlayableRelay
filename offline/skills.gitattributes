@@ -1,9 +1,8 @@
 # The managed Unreal Skills use their release bytes for update and rollback.
 .gitattributes -text
 unreal-*/SKILL.md -text
-unreal-gameplay/references/*.md -text
+unreal-*/references/*.md -text
 unreal-project-sync/scripts/*.ps1 -text
 unreal-model-generation/scripts/*.py -text
 unreal-asset-naming/scripts/*.py -text
-unreal-ui-assembly/references/*.md -text
 unreal-ui-assembly/scripts/*.py -text
