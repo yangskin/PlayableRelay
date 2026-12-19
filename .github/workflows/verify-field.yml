@@ -1,0 +1,46 @@
+name: Verify field delivery
+on:
+  push:
+    branches: [codex/disclosure-field-1]
+permissions:
+  contents: read
+jobs:
+  field:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '7204ea04f12956da00781b85271e07cc3a024824'
+          lfs: true
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
+        with:
+          version: '0.13.10'
+          enable-cache: false
+      - shell: pwsh
+        run: |
+          uv run --locked python tools/package_remote_skill.py --field-revision 1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv run --locked python tests/workbuddy_remote_package.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $field=(Get-Item 'dist/operations/*.field.1.zip').FullName
+          if ((Get-FileHash -LiteralPath $field).Hash -ine ((Get-Content "$field.sha256" -Raw).Trim() -split '\s+')[0]) {throw 'Field ZIP digest mismatch'}
+          $pin=Get-Content clients/playablerelay-start/release.json -Raw|ConvertFrom-Json
+          $release="https://github.com/yangskin/PlayableRelay/releases/download/v$($pin.version)/$($pin.archive).sha256"
+          Invoke-WebRequest -Uri $release -OutFile published.sha256
+          $expected=((Get-Content -Raw published.sha256).Trim() -split '\s+')[0]
+          if ($expected -cne $pin.sha256) {throw 'Unexpected published digest'}
+          if ($expected -cne '333de727b1caa21775861922bd6bea0553932ed94fa1739fcaf73555c513dfff') {throw 'Unexpected init pin'}
+          $zip=[IO.Compression.ZipFile]::OpenRead($field)
+          $entry=$zip.GetEntry("playablerelay-remote-deploy/assets/$($pin.archive)")
+          $stream=$entry.Open()
+          try {$embedded=(Get-FileHash -InputStream $stream).Hash.ToLowerInvariant()}
+          finally {$stream.Dispose();$zip.Dispose()}
+          if ($embedded -cne $expected) {throw 'Published initialization bytes differ'}
+          "VERIFIED_INIT=$embedded"
+          Get-Content "$field.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlayableRelay-Field
+          path: dist/operations/*.field.1.zip*
+          if-no-files-found: error
