@@ -23,7 +23,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           uv run --locked python tests/workbuddy_remote_package.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $field=(Get-Item 'dist/operations/*.field.1.zip').FullName
+          $field=(Get-Item 'dist/operations/*-field.1.zip').FullName
           if ((Get-FileHash -LiteralPath $field).Hash -ine ((Get-Content "$field.sha256" -Raw).Trim() -split '\s+')[0]) {throw 'Field ZIP digest mismatch'}
           $pin=Get-Content clients/playablerelay-start/release.json -Raw|ConvertFrom-Json
           $release="https://github.com/yangskin/PlayableRelay/releases/download/v$($pin.version)/$($pin.archive).sha256"
@@ -42,5 +42,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PlayableRelay-Field
-          path: dist/operations/*.field.1.zip*
+          path: dist/operations/*-field.1.zip*
           if-no-files-found: error
