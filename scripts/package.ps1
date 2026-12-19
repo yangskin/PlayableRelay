@@ -94,13 +94,13 @@ function Test-RelayPackage {
         $exampleList = Get-RelayChildPath $PackageRoot ($exampleRoot + 'files.txt')
         $sources += @([IO.File]::ReadAllLines($exampleList) | ForEach-Object { $exampleRoot + $_ })
     }
-    $mapPath = Get-RelayChildPath $PackageRoot 'seed/Content/Maps/RelayStart.umap'
-    if (![IO.File]::Exists($mapPath)) { throw 'Missing offline file: seed/Content/Maps/RelayStart.umap' }
+    $mapPath = Get-RelayChildPath $PackageRoot 'seed/Content/Maps/L_Empty.umap'
+    if (![IO.File]::Exists($mapPath)) { throw 'Missing offline file: seed/Content/Maps/L_Empty.umap' }
     $stream = [IO.File]::OpenRead($mapPath)
     try {
         $magic = New-Object byte[] 4
         if ($stream.Read($magic, 0, 4) -ne 4 -or [BitConverter]::ToString($magic) -ne 'C1-83-2A-9E') {
-            throw 'Invalid UE package: seed/Content/Maps/RelayStart.umap. Extract the release ZIP or run git lfs pull in the source checkout.'
+            throw 'Invalid UE package: seed/Content/Maps/L_Empty.umap. Extract the release ZIP or run git lfs pull in the source checkout.'
         }
     } finally { $stream.Dispose() }
     if (![IO.File]::Exists($manifest)) {
@@ -326,9 +326,6 @@ function Copy-RelaySeedFile([string]$From, [string]$Target, [string]$Name, [stri
         param($temp)
         if ($module -ne 'RelaySeed' -and [IO.Path]::GetExtension($name) -in '.ini','.cs','.cpp','.h','.uproject') {
             $content=[IO.File]::ReadAllText($from).Replace('RelaySeed',$module)
-            if ($name -eq 'Config/DefaultEngine.ini') {
-                $content += "`n[CoreRedirects]`n+PackageRedirects=(OldName=`"/Script/RelaySeed`",NewName=`"/Script/$module`")`n"
-            }
             [IO.File]::WriteAllText($temp,$content)
         } else { [IO.File]::Copy($from,$temp) }
     }

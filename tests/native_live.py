@@ -48,7 +48,7 @@ async def check(project, output, keyword=None, expect_sign_in=False):
                 definition = await action('project.native_schema', {'tool':tool}, label + '-schema')
                 assert definition['schema']['annotations']['accessMode'] == 'write', definition
                 assert field in definition['schema']['inputSchema']['properties'], definition
-            exists = await native('EditorToolset.AssetToolset.Exists', {'path':'/Game/Maps/RelayStart'}, 'exists')
+            exists = await native('EditorToolset.AssetToolset.Exists', {'path':'/Game/Maps/L_Empty'}, 'exists')
             assert exists['nativeResult']['returnValue'] is True, exists
             missing = await action('project.native_call', {'tool':'Missing.Tool.DoesNotExist'}, 'missing', False)
             assert missing['error'] == 'native_tool_missing'

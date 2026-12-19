@@ -89,7 +89,8 @@ def verify(path, work):
                 assert f".agents/skills/{name}/SKILL.md".encode() in runtime.read(root + "seed/AGENTS.md")
             for reference in ("round-switch", "network-and-abilities"):
                 assert root + f"skills/unreal-gameplay/references/{reference}.md" in runtime.namelist()
-            assert root + "seed/Content/UI/WBP_RelayStatus.uasset" in runtime.namelist()
+            assert [name for name in runtime.namelist() if name.startswith(root + "seed/Content/")] == [
+                root + "seed/Content/Maps/L_Empty.umap"]
         with ZipFile(CLIENT) as client:
             assert len(names) == len(client.namelist()) + 4
             for name in client.namelist():

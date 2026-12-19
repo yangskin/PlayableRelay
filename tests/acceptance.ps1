@@ -121,7 +121,7 @@ function Install-Fixture([string] $Folder) {
     Copy-Item (Join-Path $package 'offline/check_editor.py') (Join-Path $fixed 'check_editor.py')
     Copy-Item (Join-Path $package 'offline/check_runtime.py') (Join-Path $fixed 'check_runtime.py')
     Copy-Item (Join-Path $package 'offline/editor-python.lock.json') (Join-Path $fixed 'editor-python.lock.json')
-    Copy-Item (Join-Path $package 'tools/verify_map.py') (Join-Path $fixed 'verify_map.py')
+    Copy-Item (Join-Path $PSScriptRoot 'fixtures/collect/verify_map.py') (Join-Path $fixed 'verify_map.py')
 }
 function Run-Fixture([string] $Folder, [ValidateSet('none','offline','map','red','blue','inspect')][string] $Mode, [string] $Name) {
     $fixed = Join-Path $Folder 'Saved/RelayAcceptanceFixed'
@@ -179,6 +179,21 @@ Record 'toolchain and C++ Editor target' {
     Run-Relay (@('doctor','-Project',$game) + $ueArgs)
     & (Join-Path $package 'scripts/dev-mcp.ps1') -Action Configure -Project (Join-Path $game $descriptor) -Offline -InstallerDirectory $InstallerDirectory
     if ($LASTEXITCODE -ne 0) { throw 'Configure project MCP failed before the Editor build.' }
+    # The material, input, MVVM and history tests require a populated, disposable map.
+    # Stage those test assets only after asserting the untouched creator baseline.
+    $content = @(Get-ChildItem -LiteralPath "$game/Content" -File -Recurse | Where-Object Extension -in '.umap','.uasset')
+    if ($content.Count -ne 1 -or $content[0].Name -ne 'L_Empty.umap') { throw 'Expected a blank workspace.' }
+    $fixture = Join-Path $PSScriptRoot 'fixtures/collect'
+    foreach ($folder in 'Source','Content','Design') {
+        Copy-Item -Path "$fixture/$folder/*" -Destination "$game/$folder" -Recurse -Force
+    }
+    Copy-Item -LiteralPath "$package/examples/snake-3d/$mapPath" -Destination "$game/$mapPath"
+    Copy-Item -LiteralPath "$package/examples/snake-3d/Config/DefaultEngine.ini" -Destination "$game/Config/DefaultEngine.ini" -Force
+    $definition = Get-Content "$game/$descriptor" -Raw | ConvertFrom-Json
+    $definition.Plugins += [pscustomobject]@{Name='RelayChecks';Enabled=$false}
+    [IO.File]::WriteAllText("$game/$descriptor",($definition | ConvertTo-Json -Depth 12))
+    Run-Git $game @('add','--','Content','Source','Config/DefaultEngine.ini','Design/ObjectNames.json',$descriptor)
+    Run-Git $game @('-c','user.name=LocalQA','-c','user.email=qa@localhost','commit','-m','Install the isolated collection fixture')
     Install-Fixture $game
     Build-Fixture $game
 }
@@ -220,7 +235,7 @@ Record 'offline Python in tool and editor' {
     } finally { $env:RELAY_TEST_PROBE = $previousProbe }
     Run-Fixture $game 'map' 'default-map'
 }
-Record 'PIE from the released seed' {
+Record 'PIE from the isolated collection fixture' {
     Run-Fixture $game 'none' 'first-pie'
 }
 Record 'separate material history and hand-tuned placement' {

@@ -1,5 +1,7 @@
 # Making a game with an agent
 
+New projects start on an empty level. Leave it empty during setup and verification. Do not add sample objects, gameplay, interface or input. Preserve existing projects. Only create a level preset or custom scene when requested by the creator. Check the actual Unreal New Level choices before using a preset.
+
 ## Start here on every development task or continuation
 
 Use the folder containing the exact .uproject. If the workspace is wrong or ambiguous, guide the creator to select that folder (WorkBuddy: select a local folder, ChatGPT desktop: open the folder in Codex Local, Claude Code: start there). Do not infer the project from a chat title. Read these rules even in a fresh chat.

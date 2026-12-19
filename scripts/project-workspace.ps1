@@ -290,11 +290,11 @@ try {
     $tasks=Join-Path $specFolder 'tasks.md'
     if ($Action -eq 'provision-project') {
         $specContent = if ($state.attached) { "# Project acceptance`n`nRecord the project goals and verification criteria here.`n" } elseif ($Example -eq 'none') {
-            "# Environment verification`n`nBuild the neutral seed and exercise its input, UI and restart in PIE. Record creator design separately in Design/GameBrief.md.`n"
+            "# Environment verification`n`nBuild the empty project and verify that the configured map starts in PIE. Record creator design separately in Design/GameBrief.md.`n"
         } else { [IO.File]::ReadAllText((Join-Path $projectRoot 'Design/Gameplay.md')) }
         Write-NewWorkspaceFile $spec $specContent
         $taskContent = if ($state.attached) { "# Acceptance`n`n- [ ] Run the registered project automation test.`n" } elseif ($Example -eq 'none') {
-            "# Acceptance`n`n- [ ] Click the cube to win in PIE.`n- [ ] Press R to replay and verify the target returns.`n"
+            "# Acceptance`n`n- [ ] Verify an empty startup map with no placed actors or sample interface.`n- [ ] Confirm PIE startup and record the viewport.`n"
         } else { [IO.File]::ReadAllText((Join-Path $runtime "examples/$Example/tasks.md")) }
         Write-NewWorkspaceFile $tasks $taskContent
         $binding = if (!$localSdd) { $SddSpace } elseif ($specFolder.StartsWith(($projectRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) {

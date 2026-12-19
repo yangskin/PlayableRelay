@@ -194,7 +194,7 @@ try {
     Require-Exit $create 0 'prepare without engine'
     Require-Output $create '(?m)^PREPARE_ONLY\b' 'prepare without engine'
     $descriptor = Join-Path $game 'RelaySeed.uproject'
-    $mapRelative = 'Content/Maps/RelayStart.umap'
+    $mapRelative = 'Content/Maps/L_Empty.umap'
     $map = Join-Path $game $mapRelative
     if (!(Test-Path -LiteralPath $descriptor -PathType Leaf)) { throw 'Prepared project descriptor missing.' }
     $report.firstRevision = Git @('rev-parse','--verify','HEAD')

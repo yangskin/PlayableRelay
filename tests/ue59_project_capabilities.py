@@ -73,10 +73,16 @@ async def check(project, output, probe=None):
         await invoke('list_tools', {}, 'stdio-tools')
         for query in ('capture', 'thumbnail', 'blueprint', 'material', 'niagara', 'python', 'cpp', 'import'):
             await invoke('ue_actions_search', {'query': query, 'top_k': 50}, 'search-' + query)
-        modules = json.loads(project.read_text('utf-8-sig'))['Modules']
-        sources = [project.parent / 'Source' / m['Name'] / 'Private/RelaySample.cpp'
-                   for m in modules if m['Type'] == 'Runtime']
-        sample, = [path for path in sources if path.is_file()]
+        checks = project.parent / 'Plugins/RelayChecks/Source/RelayChecks/Private/RelayChecks.cpp'
+        empty = checks.is_file() and (project.parent / 'Content/Maps/L_Empty.umap').is_file()
+        if empty:
+            sample = checks
+            assert not list((project.parent / 'Content').rglob('*.uasset'))
+            assert not list((project.parent / 'Source').rglob('RelaySample.*'))
+        else:
+            modules = json.loads(project.read_text('utf-8-sig'))['Modules']
+            sample, = [project.parent / 'Source' / m['Name'] / 'Private/RelaySample.cpp'
+                       for m in modules if m['Type'] == 'Runtime']
         cpp = sample.relative_to(project.parent).as_posix()
         index = (await action('project.prepare_cpp_index', {}))['receipt']
         database = Path(index['database'])
@@ -88,8 +94,10 @@ async def check(project, output, probe=None):
         server = Path(index['clangd'])
         assert server.is_absolute() and server.is_file() and Path(repeat['clangd']) == server
         source = (project.parent / cpp).read_text('utf-8-sig').splitlines()
-        for symbol, snippet, header in [('HasWon', 'SetCollected(HasWon())', 'RelaySample.h'),
-                                         ('SetActorEnableCollision', 'SetActorEnableCollision(false)', 'Actor.h')]:
+        definitions = [('FRelayChecksModule', 'IMPLEMENT_MODULE(FRelayChecksModule', 'RelayChecks.h'),
+                       ('HasBegunPlay', 'World->HasBegunPlay()', 'World.h')] if empty else [('HasWon', 'SetCollected(HasWon())', 'RelaySample.h'),
+                                         ('SetActorEnableCollision', 'SetActorEnableCollision(false)', 'Actor.h')]
+        for symbol, snippet, header in definitions:
             line = next(i for i, text in enumerate(source, 1) if snippet in text)
             found = (await action('project.locate_cpp_definition', {'SourceFile': cpp, 'Symbol': symbol, 'Line': line}, symbol))['receipt']
             assert Path(found['clangd']) == server, found
@@ -135,6 +143,7 @@ async def check(project, output, probe=None):
                     ('GetDefaultObject', 'BlueprintToolsets.BlueprintToolset', ('GetDefaultObject',)),
                     ('ObjectToolset', 'EditorToolset.ObjectToolset', ('GetProperties', 'SetProperties')),
                     ('FindActors', 'EditorToolset.LevelToolset', ('FindActors',)),
+                    ('GetCurrentLevel', 'EditorToolset.LevelToolset', ('GetCurrentLevel',)),
                     ('InputToolset', 'InputToolset.InputToolset', ('ApplyInput', 'IsInputApplied')),
                     ('ListTagSources', 'GameplayTagsToolset.GameplayTagsToolset', ('ListTagSources',)),
                     ('FindAttributeSetClasses', 'GASToolsets.AttributeSetToolset', ('FindAttributeSetClasses',)),
@@ -161,43 +170,56 @@ async def check(project, output, probe=None):
                 assert data['provider'] == 'epic-unreal-mcp' and data['pid'] == opened['pid']
                 return data['nativeResult']['returnValue']
 
-            # Follow the Blueprint -> CDO -> reflected property chain without editing the seed.
-            asset = {'refPath': '/Game/UI/WBP_RelayStatus.WBP_RelayStatus'}
-            defaults = await native_read('GetDefaultObject', {'blueprint': asset})
-            assert defaults['refPath'] and defaults['refPath'] != asset['refPath'], defaults
-            props = await native_read('GetProperties', {
-                'instance': {'refPath': defaults['refPath']}, 'properties': ['bIsFocusable']})
-            assert isinstance(json.loads(props)['bIsFocusable'], bool), props
-            setter = receipts['native-schema-SetProperties']['schema']
-            assert setter['annotations']['accessMode'] == 'write'
-            assert setter['inputSchema']['properties']['values']['type'] == 'string'
-            widget = {'widgetBlueprint': asset}
-            for op, arguments in (
-                    ('FindActors', {'filter': {'name': 'RelayCube', 'bLoadedOnly': True}}),
-                    ('ListTagSources', {}), ('FindAttributeSetClasses', {}),
-                    ('GetWidgets', widget), ('ListWidgetViewModels', widget), ('ListWidgetViewBindings', widget)):
-                value = await native_read(op, arguments)
-                if op == 'FindActors':
-                    assert len(value) == 1 and value[0]['label'] == 'RelayCube' and value[0]['actorPath'], value
-                elif op == 'ListTagSources':
-                    assert value and all(row['name'] and row['sourceType'] != 'Invalid' for row in value), value
-                elif op == 'FindAttributeSetClasses':
-                    # A project without GAS gameplay may legitimately have no attribute sets.
-                    assert isinstance(value, list) and all(row['className'] for row in value), value
-                elif op == 'GetWidgets':
-                    assert any(w['widgetName'] == 'StatusLabel' and w['bIsVariable'] for w in value['widgets'])
-                elif op == 'ListWidgetViewModels':
-                    expected = f'/Script/{sample.parent.parent.name}.RelayStatusViewModel'
-                    assert any(vm['refPath'] == expected for vm in value), value
-                else:
-                    assert any(b['sourcePath'] == 'RelayStatusViewModel.StatusText'
-                               and b['destinationPath'] == 'StatusLabel.Text'
-                               and b['bindingType'] == 'OneWayToDestination'
-                               and b['bEnabled'] and b['bCompile'] for b in value), value
+            if empty:
+                assert await native_read('GetCurrentLevel', {}) == '/Game/Maps/L_Empty'
+                actors = await native_read('FindActors', {'filter': {'bLoadedOnly': True}})
+                # UE creates these editor subsystems and builder brush even in an empty world.
+                allowed = {'WorldSettings', 'Brush_0', 'DefaultPhysicsVolume_0', 'BuoyancyManager_0',
+                           'GameplayDebuggerPlayerManager_0', 'ChaosDebugDrawActor', 'AbstractNavData-Default'}
+                assert all(a['actorPath'].rsplit('.', 1)[-1] in allowed for a in actors), actors
+                assert isinstance(await native_read('ListTagSources', {}), list)
+                assert isinstance(await native_read('FindAttributeSetClasses', {}), list)
+            else:
+                # Follow the Blueprint -> CDO -> reflected property chain without editing the seed.
+                asset = {'refPath': '/Game/UI/WBP_RelayStatus.WBP_RelayStatus'}
+                defaults = await native_read('GetDefaultObject', {'blueprint': asset})
+                assert defaults['refPath'] and defaults['refPath'] != asset['refPath'], defaults
+                props = await native_read('GetProperties', {
+                    'instance': {'refPath': defaults['refPath']}, 'properties': ['bIsFocusable']})
+                assert isinstance(json.loads(props)['bIsFocusable'], bool), props
+                setter = receipts['native-schema-SetProperties']['schema']
+                assert setter['annotations']['accessMode'] == 'write'
+                assert setter['inputSchema']['properties']['values']['type'] == 'string'
+                widget = {'widgetBlueprint': asset}
+                for op, arguments in (
+                        ('FindActors', {'filter': {'name': 'RelayCube', 'bLoadedOnly': True}}),
+                        ('ListTagSources', {}), ('FindAttributeSetClasses', {}),
+                        ('GetWidgets', widget), ('ListWidgetViewModels', widget), ('ListWidgetViewBindings', widget)):
+                    value = await native_read(op, arguments)
+                    if op == 'FindActors':
+                        assert len(value) == 1 and value[0]['label'] == 'RelayCube' and value[0]['actorPath'], value
+                    elif op == 'ListTagSources':
+                        assert value and all(row['name'] and row['sourceType'] != 'Invalid' for row in value), value
+                    elif op == 'FindAttributeSetClasses':
+                        # A project without GAS gameplay may legitimately have no attribute sets.
+                        assert isinstance(value, list) and all(row['className'] for row in value), value
+                    elif op == 'GetWidgets':
+                        assert any(w['widgetName'] == 'StatusLabel' and w['bIsVariable'] for w in value['widgets'])
+                    elif op == 'ListWidgetViewModels':
+                        expected = f'/Script/{sample.parent.parent.name}.RelayStatusViewModel'
+                        assert any(vm['refPath'] == expected for vm in value), value
+                    else:
+                        assert any(b['sourcePath'] == 'RelayStatusViewModel.StatusText'
+                                   and b['destinationPath'] == 'StatusLabel.Text'
+                                   and b['bindingType'] == 'OneWayToDestination'
+                                   and b['bEnabled'] and b['bCompile'] for b in value), value
             await action('capture.schema', {})
             await action('capture.worlds', {})
-            for capture, params in [('project.capture_editor_viewport', {}), ('project.capture_gameplay', {'duration': 3, 'frameRate': 4})]:
-                await action(capture, dict(params, reportDir=str(output / 'captures')))
+            captures = str(output / 'captures')
+            await action('project.capture_editor_viewport', {'reportDir': captures})
+            if not empty:
+                # Gameplay video validation requires visible contrast and motion. Keep it on the populated fixture.
+                await action('project.capture_gameplay', {'duration': 3, 'frameRate': 4, 'reportDir': captures})
         finally:
             if opened['status'] == 'started':
                 await action('editor.request_shutdown', {'expected_pid': opened['pid'], 'force': False})

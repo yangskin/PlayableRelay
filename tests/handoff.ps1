@@ -66,7 +66,7 @@ if ($TunedFixture) {
     $report.materialSha256 = (Get-FileHash -LiteralPath (Join-Path $first $material)).Hash
     $report.editorBefore = Read-Cube $first
 } else { Run-Relay @('create','-PrepareOnly','-Destination',$first) | Out-Host }
-$map = 'Content/Maps/RelayStart.umap'
+$map = if ($TunedFixture) { 'Content/Maps/RelayStart.umap' } else { 'Content/Maps/L_Empty.umap' }
 $mapDigest = (Get-FileHash -LiteralPath (Join-Path $first $map)).Hash
 $task = -join @([char]0x673a,[char]0x5173)
 $relative = ".playablerelay/memory/$task.md"

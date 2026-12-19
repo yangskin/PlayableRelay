@@ -75,8 +75,14 @@ try {
         Assert-That ($head -eq $first.gitRevision) 'Reported revision differs from local HEAD.'
         $env:GIT_LFS_SKIP_SMUDGE='1'
         try { $null=Git @('clone','-c','core.autocrlf=true','--',$remote,$clone) $base -Auth } finally { $env:GIT_LFS_SKIP_SMUDGE=$null }
-        $map='Content/Maps/RelayStart.umap'
+        $map='Content/Maps/L_Empty.umap'
         $seed=Join-Path $runtime ('seed/'+$map)
+        $assets=@(Get-ChildItem -LiteralPath "$game/Content" -File -Recurse | Where-Object Extension -in '.umap','.uasset')
+        Assert-That ($assets.Count -eq 1 -and $assets[0].Name -eq 'L_Empty.umap') 'Unexpected sample content.'
+        Assert-That (!(Test-Path -LiteralPath "$game/Content/UI/WBP_RelayStatus.uasset")) 'Unexpected default UI.'
+        Assert-That (!(Select-String -LiteralPath $tasks -Pattern 'cube|restart|click to win')) 'Unexpected sample design tasks.'
+        Assert-That (!(Select-String -LiteralPath "$game/Config/DefaultEngine.ini" -Pattern 'GlobalDefaultGameMode|RelaySample|CoreRedirects')) 'Unexpected sample logic.'
+
         $expectedMap=(Get-FileHash -LiteralPath $seed).Hash
         Assert-That ([IO.File]::ReadAllText((Join-Path $clone $map)) -match "oid sha256:$expectedMap") 'Clone did not contain expected LFS pointer.'
         $null=Git @('lfs','pull','origin') $clone -Auth

@@ -34,7 +34,7 @@ UE 5.9 的 C++ 索引需要 x64 Clang，定义定位和诊断使用 clangd。`do
 $project = 'D:\Game Projects\MyFirstGame\RelaySeed.uproject'
 .\relay.cmd doctor -Project $project
 .\relay.cmd build -Project $project
-.\relay.cmd play -Project $project -Map /Game/Maps/RelayStart
+.\relay.cmd play -Project $project -Map /Game/Maps/L_Empty
 .\relay.cmd test -Project $project -ReportDir 'D:\Game Projects\Reports'
 ```
 
@@ -46,4 +46,4 @@ $project = 'D:\Game Projects\MyFirstGame\RelaySeed.uproject'
 
 **编译工程。** `build` 调用该引擎的 UnrealBuildTool 解析工程的 Win64 Development Editor Target。含多个 Editor Target 的工程可传 `-Target` 指定名称。纯蓝图工程可复用引擎的 `UnrealEditor` Target。详细日志写入工程的 `Saved/Logs/RelayBuild-*.log`。
 
-**试玩与验收。** `play` 打开交互编辑器，在指定关卡请求 Play In Editor。省略 `-Map` 时使用工程的启动关卡。`PLAY_REQUESTED` 返回进程号。种子的 `test` 单独运行 `PlayableRelay.Seed.Play`，等待 PIE 世界开始运行、检查玩家拥有 Pawn、方块网格和可见性，并从 PIE 视口读取渲染帧。每次验收使用独立子目录保存 `automation.log`、原生 `index.json` 和 `PIE.png`。恢复后的工程也可以重跑同一测试。其他工程的游戏逻辑可用自身已有的 UE Automation 用例验收。
+**试玩与验收。** `play` 打开交互编辑器，在指定关卡请求 Play In Editor。省略 `-Map` 时使用工程的启动关卡。`PLAY_REQUESTED` 返回进程号。新工程的 `test` 运行仅限编辑器的 `PlayableRelay.Seed.Play`，核对 PIE 世界和游戏默认地图，保存视口截图。空场景允许纯色画面。不会生成角色、场景物件、界面或演示玩法。

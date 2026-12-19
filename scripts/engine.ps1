@@ -535,7 +535,7 @@ function Invoke-RelayPlay {
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
     $arguments = @('"' + $descriptor.FullName + '"')
     if ($Map) {
-        if ($Map -notmatch '^/(?!/)[\p{L}\p{N}_]+(?:/[\p{L}\p{N}_]+)+$') { throw 'Pass a UE map package name such as /Game/Maps/RelayStart.' }
+        if ($Map -notmatch '^/(?!/)[\p{L}\p{N}_]+(?:/[\p{L}\p{N}_]+)+$') { throw 'Pass a UE map package name such as /Game/Maps/L_Empty.' }
         $arguments += $Map
     }
     $arguments += '-EnablePlugins=PythonScriptPlugin'

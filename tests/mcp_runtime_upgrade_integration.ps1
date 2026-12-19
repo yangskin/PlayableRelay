@@ -55,7 +55,7 @@ $configured = Start-Process -FilePath $ps -ArgumentList $configArgs -WindowStyle
 Check ($configured.ExitCode -eq 0) 'Old project MCP configure failed.'
 $config = Join-Path $game '.codex/config.toml'
 $configHash = Digest $config
-$map = Join-Path $game 'Content/Maps/RelayStart.umap'
+$map = Join-Path $game 'Content/Maps/L_Empty.umap'
 $mapHash = Digest $map
 $extra = Join-Path $game '.playablerelay/runtime/creator-extra.txt'
 [IO.File]::WriteAllText((Extended $extra), 'creator-owned runtime extra')

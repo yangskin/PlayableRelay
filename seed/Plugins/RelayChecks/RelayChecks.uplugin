@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "PlayableRelay Editor Checks",
+  "Description": "Verifies PIE startup and records an editor viewport without changing the game.",
+  "CanContainContent": false,
+  "EnabledByDefault": true,
+  "Modules": [
+    { "Name": "RelayChecks", "Type": "Editor", "LoadingPhase": "PostEngineInit" }
+  ]
+}

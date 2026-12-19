@@ -52,7 +52,9 @@ try {
     $env:GIT_LFS_SKIP_SMUDGE=$null
     $commit=@(Git @('rev-parse','HEAD') $clone)[-1]
     if ($commit -cne $head) { throw 'Cloned HEAD differs from the verified commit.' }
-    $map='Content/Maps/RelayStart.umap'
+    $map=if (Test-Path -LiteralPath (Join-Path $project 'Content/Maps/L_Empty.umap')) {
+        'Content/Maps/L_Empty.umap'
+    } else { 'Content/Maps/RelayStart.umap' }
     $pointer=@(Git @('show',("HEAD:"+$map)) $clone) -join [Environment]::NewLine
     if ($pointer -notmatch '(?m)^oid sha256:([0-9a-f]{64})\r?$') { throw 'HEAD map is not a SHA-256 Git LFS pointer.' }
     $sha=$Matches[1]

@@ -11,14 +11,14 @@ $entry = Join-Path $bundle 'relay.cmd'
 $file = Join-Path $project 'Creator.uproject'
 $rules = Join-Path $project 'AGENTS.md'
 $config = Join-Path $project 'Config/DefaultGame.ini'
-$map = Join-Path $project 'Content/Maps/RelayStart.umap'
+$map = Join-Path $project 'Content/Maps/L_Empty.umap'
 foreach ($parent in @([IO.Path]::GetDirectoryName($config),[IO.Path]::GetDirectoryName($map))) {
     [IO.Directory]::CreateDirectory($parent) | Out-Null
 }
 [IO.File]::WriteAllText($file,'{"FileVersion":3,"EngineAssociation":"5.9","Plugins":[]}')
 [IO.File]::WriteAllText($rules,'The creator names this level First Room.')
 [IO.File]::WriteAllText($config,"[Creator]`nPlacement=65`n")
-[IO.File]::Copy((Join-Path $bundle 'seed/Content/Maps/RelayStart.umap'),$map)
+[IO.File]::Copy((Join-Path $bundle 'seed/Content/Maps/L_Empty.umap'),$map)
 $original = @{}
 foreach ($name in @($file,$rules,$config,$map)) { $original[$name] = (Get-FileHash -LiteralPath $name).Hash }
 function Git([string[]] $Arguments) {

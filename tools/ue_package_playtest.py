@@ -152,7 +152,7 @@ def package(args):
     if destination.suffix.lower() != ".zip" or destination.exists():
         raise ValueError("Choose a new ZIP path. Existing playtest versions are preserved.")
     if args.map and not re.fullmatch(r"/Game/(?:\w+/)*\w+", args.map):
-        raise ValueError("Expected a map package path such as /Game/Maps/RelayStart.")
+        raise ValueError("Expected a map package path such as /Game/Maps/L_Empty.")
     engine = args.engine.resolve(strict=True)
     version = json.loads((engine / "Engine/Build/Build.version").read_text("utf-8-sig"))
     if (version["MajorVersion"], version["MinorVersion"]) != (5, 9):

@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Category": "Games",
-  "Description": "PlayableRelay starter project",
+  "Description": "",
   "Modules": [
     { "Name": "RelaySeed", "Type": "Runtime", "LoadingPhase": "Default" }
   ],

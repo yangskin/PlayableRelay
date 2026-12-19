@@ -27,7 +27,7 @@ Windows x64 工具端使用 PlayableRelay 管理的 CPython 3.11.9。UE 5.9 正�
 工具端由 `relay.cmd tool-python` 运行本地探针。安装了引擎的工程可通过已配置的 UEEditorMCP 核对编辑器解释器。先查询 `project.snapshot_asset_state` 的 schema，再读取已保存的关卡。种子工程可以发送以下 `ue_actions_run` 请求。
 
 ```json
-{"action_id":"project.snapshot_asset_state","params":{"map":"/Game/Maps/RelayStart","include_lights":true}}
+{"action_id":"project.snapshot_asset_state","params":{"map":"/Game/Maps/L_Empty","include_lights":true}}
 ```
 
 在成功的收据中读 `result.editor_python`、`result.engine_version` 和 `result.lights`，将实际版本与 `offline/editor-python.lock.json` 核对。若地图不同，传入本工程已保存的地图包路径。维护者可用仓库的 `tests/acceptance.ps1` 在临时工程重复禁网测试，该测试通过 `project.test` 调用编辑器，并核对 `PLAYABLERELAY_OFFLINE_EDITOR_OK` 和拒绝套接字的日志标记。

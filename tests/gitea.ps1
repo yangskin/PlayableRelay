@@ -131,7 +131,7 @@ try {
             }
         } finally { $secret=$null }
     }
-    $mapRel = 'Content/Maps/RelayStart.umap'
+    $mapRel = 'Content/Maps/L_Empty.umap'
     $seed = Get-Item -LiteralPath (Join-Path $bundle ("seed/" + $mapRel))
     $mapHash = (Get-FileHash -LiteralPath $seed.FullName).Hash
     $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $bundle 'release-manifest.json') | ConvertFrom-Json

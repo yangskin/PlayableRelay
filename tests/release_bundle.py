@@ -55,7 +55,15 @@ def check_release(directory):
         assert example + "tasks.md" in manifest["files"]
         test_file = "Source/RelaySeed/Private/SeedPlayTest.cpp"
         assert b"PlayableRelay.Snake3D.Play" in bundle.read(example + test_file)
-        assert b"PlayableRelay.Seed.Play" in bundle.read("seed/" + test_file)
+        assert b"PlayableRelay.Seed.Play" in bundle.read(
+            "seed/Plugins/RelayChecks/Source/RelayChecks/Private/RelayChecks.cpp")
+        assert sorted(p for p in members if p.startswith("seed/Content/")) == ["seed/Content/Maps/L_Empty.umap"]
+        assert sorted(p for p in members if p.startswith("seed/Source/") and p.endswith((".h", ".cpp"))) == [
+            "seed/Source/RelaySeed/Private/RelaySeed.cpp"]
+        assert json.loads(bundle.read("seed/Design/ObjectNames.json"))["objects"] == []
+        ini = bundle.read("seed/Config/DefaultEngine.ini").decode().splitlines()
+        assert ini == ["[/Script/EngineSettings.GameMapsSettings]", "EditorStartupMap=/Game/Maps/L_Empty.L_Empty",
+                       "GameDefaultMap=/Game/Maps/L_Empty.L_Empty"]
         bridge = "examples/drawbridge/"
         for name in bundle.read(bridge + "files.txt").decode().splitlines():
             assert bridge + name in manifest["files"], name
@@ -101,9 +109,8 @@ def check_release(directory):
             assert plugins[name]["Enabled"] is True
             expected = ["Editor"] if name.endswith(("Toolsets", "Toolset")) else None
             assert plugins[name].get("TargetAllowList") == expected, name
-        map_data = bundle.read("seed/Content/Maps/RelayStart.umap")
+        map_data = bundle.read("seed/Content/Maps/L_Empty.umap")
         assert map_data[:4] == bytes.fromhex("c1 83 2a 9e"), "LFS map payload missing"
-        assert bundle.read("seed/Content/UI/WBP_RelayStatus.uasset")[:4] == bytes.fromhex("c1 83 2a 9e")
         assert b"\r\n" in bundle.read("relay.cmd")
     return digests
 

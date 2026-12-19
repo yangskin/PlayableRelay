@@ -68,7 +68,7 @@ try {
     $action = 'project.snapshot_asset_state'
     $schema = Read-Mcp 'ue_actions_schema' 'schema' @{action_id=$action}
     if (!$schema.success -or $schema.id -cne $action) { throw 'Expected project-bound snapshot action is unavailable.' }
-    $reply = Read-Mcp 'ue_actions_run' 'snapshot' @{action_id=$action;params=@{map='/Game/Maps/RelayStart';include_lights=$true}}
+    $reply = Read-Mcp 'ue_actions_run' 'snapshot' @{action_id=$action;params=@{map='/Game/Maps/L_Empty';include_lights=$true}}
     $receipt = $reply.receipt
     if (!$reply.success -or $receipt.status -ne 'passed' -or $receipt.project -ine $descriptor -or !$receipt.runId) { throw 'Saved-map probe returned no matching project receipt.' }
     $observed = $receipt.result

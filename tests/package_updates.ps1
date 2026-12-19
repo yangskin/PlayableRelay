@@ -28,7 +28,7 @@ try {
     [IO.File]::Delete($manifestPath)
     Expect-RelayFailure { Test-RelayPackage $pkg } '*Missing offline file: release-manifest.json*'
     [IO.File]::WriteAllBytes($manifestPath, $savedManifest)
-    $seedPath = Join-Path $pkg 'seed/Content/Maps/RelayStart.umap'
+    $seedPath = Join-Path $pkg 'seed/Content/Maps/L_Empty.umap'
     $savedMap = [IO.File]::ReadAllBytes($seedPath)
     [IO.File]::WriteAllText($seedPath, 'version https://git-lfs.github.com/spec/v1')
     Expect-RelayFailure { Test-RelayPackage $pkg } '*Invalid UE package*git lfs pull*'

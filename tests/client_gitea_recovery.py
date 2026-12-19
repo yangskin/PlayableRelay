@@ -120,7 +120,7 @@ def check(archive, evidence, engine):
         git("lfs", "fsck")
         cache = base / "recovered-lfs"
         git("-c", f"lfs.storage={cache}", "lfs", "fetch", "relay", revision)
-        oid = sha256((game / "Content/Maps/RelayStart.umap").read_bytes()).hexdigest()
+        oid = sha256((game / "Content/Maps/L_Empty.umap").read_bytes()).hexdigest()
         recovered = cache / "objects" / oid[:2] / oid[2:4] / oid
         assert sha256(recovered.read_bytes()).hexdigest() == oid
         # Stop the server after the healthy preflight, before the actual ls-remote.

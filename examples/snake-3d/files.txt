@@ -1,3 +1,5 @@
+Config/DefaultEngine.ini
+Content/Maps/RelayStart.umap
 Design/Gameplay.md
 Source/RelaySeed/Private/RelaySample.cpp
 Source/RelaySeed/Private/RelaySample.h

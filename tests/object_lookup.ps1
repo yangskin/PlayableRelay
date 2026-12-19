@@ -29,6 +29,9 @@ function Find-ObjectInSeed([string]$Name, [string]$ExpectedStatus, [int]$Count) 
 }
 & $cmd create -PrepareOnly -Destination $project
 if ($LASTEXITCODE) { throw 'Seed creation failed.' }
+# Only this lookup fixture receives the saved actors and their aliases.
+Copy-Item -LiteralPath "$release/examples/snake-3d/Content/Maps/RelayStart.umap" -Destination "$project/Content/Maps/RelayStart.umap"
+Copy-Item -LiteralPath "$PSScriptRoot/fixtures/collect/Design/ObjectNames.json" -Destination "$project/Design/ObjectNames.json" -Force
 $descriptor = Join-Path $project 'RelaySeed.uproject'
 $offlineArgs = if ($InstallerDirectory) { @('-InstallerDirectory',$InstallerDirectory,'-Offline') } else { @() }
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $release 'scripts/dev-mcp.ps1') -Action Configure -Project $descriptor @engine @offlineArgs
@@ -41,7 +44,7 @@ foreach ($action in 'project.build','project.find_object') {
     $schema = & $python -I (Join-Path $release 'tools/ue_mcp_client.py') --project $descriptor --tool ue_actions_schema --args-file $request
     if ($LASTEXITCODE -or !($schema | ConvertFrom-Json).success -or !$schema.Contains($action)) { throw "Missing $action schema: $schema" }
 }
-& git.exe -C $project add -- '.gitignore' '.playablerelay/runtime' 'Plugins/UEEditorMCP'
+& git.exe -C $project add -- 'Content/Maps/RelayStart.umap' 'Design/ObjectNames.json' '.gitignore' '.playablerelay/runtime' 'Plugins/UEEditorMCP'
 if ($LASTEXITCODE) { throw 'Staging the configured fixture baseline failed.' }
 & git.exe -C $project -c user.name=LocalQA -c user.email=qa@localhost commit -qm 'Prepare isolated editor lookup fixture'
 if ($LASTEXITCODE) { throw 'Recording the configured fixture baseline failed.' }
