@@ -16,7 +16,7 @@ The starting revision was [dev37](https://github.com/yangskin/PlayableRelay/tree
 ## Evidence and limits
 
 - [Windows source checks](https://github.com/yangskin/PlayableRelay/actions/runs/50515080783) cover linked files, focused native read contracts, refusal of wrong-PID and write schemas, and JSON report comparisons. The initial word-budget check caught a long gameplay entry. The revised entry removed redundant examples.
-- [Reproducible builds](https://github.com/yangskin/PlayableRelay/actions/runs/50514897530) checked the runtime, initialization ZIP and all 58 reusable files. An independent Windows QA host reconstructed the LFS payload and matched the runtime, initialization and ChatGPT ZIP hashes before deployment.
+- [Reproducible builds](https://github.com/yangskin/PlayableRelay/actions/runs/50515982877) checked the runtime, initialization ZIP and all 58 reusable files. An independent Windows QA host reconstructed the LFS payload and matched the first candidate digests. A Windows clone then exposed a line-ending mismatch. The rebuilt version preserves reference bytes for every managed skill. The clone test now compares all 17 directories.
 - [Memory Hub](https://github.com/yangskin/PlayableRelay/actions/runs/50515109840) exercises task synchronization with the pinned upstream and a disposable database.
 - The [project API](../project-api.md) describes request limits and evidence scope. Schema tests cannot establish live Blueprint, material or binding behavior. The neutral fixture checks the map. Use a populated fixture to check actual defaults and bindings.
 - Keep tests on clean Windows, project deployment, live UE, native client discovery and personal play separate. No model-specific token or task success rate is inferred from these runs.
