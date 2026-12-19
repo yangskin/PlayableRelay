@@ -48,7 +48,7 @@ $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file -Client $client -ProjectDirectory $project -SddSpace $sdd -Mode Deploy
 ```
 
-The installer verifies the released client catalog before it installs `playablerelay-start`. The installer reuses an identical skill and upgrades unmodified 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.9, 1.0.12 through 1.0.22, 1.0.27 and 1.0.28 installations. Existing edits produce `SKILL_CONFLICT`. A full deployment calls `plan-project`, `provision-project`, then `verify-project` in independent Windows processes. The runtime provisions missing tools, including x64 Clang, its built-in headers and clangd. Windows may request elevation.
+The installer verifies the released client catalog before it installs `playablerelay-start`. The installer reuses an identical skill and upgrades unmodified 1.0.2, 1.0.3, 1.0.4, 1.0.5, 1.0.9, 1.0.12 through 1.0.21, 1.0.27, 1.0.28 and 1.0.29 installations. Existing edits produce `SKILL_CONFLICT`. A full deployment calls `plan-project`, `provision-project`, then `verify-project` in independent Windows processes. The runtime provisions missing tools, including x64 Clang, its built-in headers and clangd. Windows may request elevation.
 
 For `engine-required`, help the creator locate their UE 5.9 installation or install it through Epic. Resume with the same project and SDD paths, adding `-EngineRoot '<installed UE 5.9 directory>'` when needed. For `restart-required`, report the required restart and resume after Windows returns. For other failures, read the JSON stage, recovery instruction and log. A partially provisioned project retains its identity on retry.
 

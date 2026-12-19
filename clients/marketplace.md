@@ -12,7 +12,7 @@
 
 [标准专家 1.0.22](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/playablerelay-workbuddy-expert-1.0.22.zip) 已内置技能。[轻量专家 1.0.22](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/playablerelay-workbuddy-expert-1.0.22-lite.zip) 需配合独立技能使用。下载后请核对[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/EXPERT-SHA256SUMS)。
 
-[playablerelay-workbuddy-1.0.30.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/playablerelay-workbuddy-1.0.30.zip) 为 2,774,726 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/SHA256SUMS) 中的 SHA-256 为 `439e5554ddaf38b24c55766cb9fb9dc4fc3c7ea62e97b035c05ae602f4ff1dc4`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
+[playablerelay-workbuddy-1.0.30.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/playablerelay-workbuddy-1.0.30.zip) 为 2,774,878 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/SHA256SUMS) 中的 SHA-256 为 `439e5554ddaf38b24c55766cb9fb9dc4fc3c7ea62e97b035c05ae602f4ff1dc4`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
 
 ## 用户怎么安装
 
@@ -60,7 +60,7 @@ Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩�
 
 1. 登录[开放平台](https://open.workbuddy.cn/)，按实际情况办理个人、企业或组织主体认证，确认发布主体与开发者名称。[入驻说明](https://open.workbuddy.cn/docs/onboarding)
 2. 创建「技能」资产，上传 WorkBuddy ZIP。平台从 `playablerelay-start/SKILL.md` 的 YAML 头读取展示信息。核对下表、使用示例和版本。若解析失败，先检查顶层目录和 UTF-8 YAML，再按平台文档排查。[技能结构与市场入口](https://open.workbuddy.cn/docs/skill#技能市场)
-3. 在客户端测试原包，核对「我的技能」中实际启用的版本为 1.0.30。旧版同名技能可能在扫描通过后继续生效。先备份旧版并确认归属，再通过客户端处理冲突。检查 `release.json` 和 `init-release.json` 指向 dev36，并核对全部发行文件。[历史问题](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-105-import-over-a-previous-installation)
+3. 在客户端测试原包，核对「我的技能」中实际启用的版本为 1.0.30。旧版同名技能可能在扫描通过后继续生效。先备份旧版并确认归属，再通过客户端处理冲突。检查 `release.json` 指向内置 XZ 包，`init-release.json` 指向 dev38，并核对全部发行文件。[历史问题](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-105-import-over-a-previous-installation)
 4. 完成平台要求的资料和能力配置，提交审核。审核通过后发布，再从市场搜索并安装，复测原句部署。记录资产链接、版本、ZIP 摘要、审核回执和实际安装结果。[平台发布流程](https://open.workbuddy.cn/docs)
 
 | 字段 | 本次填写内容 |

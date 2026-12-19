@@ -2,8 +2,7 @@
 
 ## dev38 deployment preparation
 
-The first Windows QA clone of the public repository stopped with a GitHub connection reset. No environment was provisioned. Keep that attempt separate from installation and retry in the isolated QA directory with verified sources. The first application inventory used an unsupported PowerShell host. Windows PowerShell 5.1 returned the installed package and the official updater independently reported up_to_date.
-
+The first Windows QA clone of the public repository stopped with a GitHub connection reset. No environment was provisioned. Keep that attempt separate from installation and retry in the isolated QA directory with verified sources. The official source archive and release asset API remained reachable. The first source snapshot lacked three LFS bodies after reusing verified cached files. On retry, the QA host reconstructed all 24 LFS files using their pointer sizes and SHA-256. Its independent runtime, initialization ZIP and ChatGPT plugin builds matched the Windows CI digests. The first application inventory used an unsupported PowerShell host. Windows PowerShell 5.1 returned the installed package and the official updater independently reported up_to_date.
 
 ## 2026-12-19 · dev34 和 dev35 WorkBuddy 充能玩法验收
 
