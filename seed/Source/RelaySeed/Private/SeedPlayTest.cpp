@@ -1,6 +1,11 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Editor.h"
+#include "Blueprint/UserWidget.h"
+#include "Components/TextBlock.h"
+#include "MVVMSubsystem.h"
+#include "RelayStatusViewModel.h"
+#include "View/MVVMView.h"
 #include "RelaySample.h"
 #include "InputCoreTypes.h"
 #include "GameFramework/PlayerInput.h"
@@ -17,7 +22,9 @@
 #include "Misc/Parse.h"
 #include "Tests/AutomationCommon.h"
 #include "Tests/AutomationEditorCommon.h"
-#include "UnrealClient.h"
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SViewport.h"
 
 namespace
 {
@@ -52,28 +59,31 @@ bool FCheckRelayPlay::Update()
     }
     Test->TestEqual(TEXT("Exactly one RelayCube in play world"), Cubes, 1);
 
-    FString Screenshot;
-    if (FParse::Value(FCommandLine::Get(), TEXT("RelayScreenshot="), Screenshot))
-    {
-        FViewport* Viewport = GEditor->GetPIEViewport();
-        TArray<FColor> Pixels;
-        if (!Test->TestTrue(TEXT("Read pixels from the PIE viewport"), Viewport && GetViewportScreenShot(Viewport, Pixels)))
-        {
-            return true;
-        }
-        FIntPoint Size = Viewport->GetSizeXY();
-        if (!Test->TestTrue(TEXT("Viewport has a rendered frame"), Size.X > 0 && Size.Y > 0 &&
-            Pixels.Num() == Size.X * Size.Y && Pixels.ContainsByPredicate([&Pixels](FColor C) {
-                return C.R != Pixels[0].R || C.G != Pixels[0].G || C.B != Pixels[0].B;
-            })))
-        {
-            return true;
-        }
-        for (FColor& Pixel : Pixels) { Pixel.A = 255; }
-        Test->TestTrue(TEXT("Saved PIE screenshot"),
-            FImageUtils::SaveImageByExtension(*Screenshot, FImageView(Pixels.GetData(), Size.X, Size.Y)));
-    }
     return true;
+}
+
+// The raw 3D viewport target omits UMG. Capture the composed PIE widget at each input stage.
+bool SaveRelayFrame(UWorld* World, int32 Stage)
+{
+    FString Shot;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("RelayScreenshot="), Shot)) return true;
+    auto* Client = World->GetGameViewport();
+    const TSharedPtr<SViewport> Viewport = Client ? Client->GetGameViewportWidget() : nullptr;
+    TArray<FColor> Pixels;
+    FIntVector Size(0, 0, 0);
+    if (!Viewport || !FSlateApplication::Get().TakeScreenshot(Viewport.ToSharedRef(), Pixels, Size)
+        || Size.X <= 0 || Size.Y <= 0 || Pixels.Num() != Size.X * Size.Y
+        || !Pixels.ContainsByPredicate([&Pixels](FColor C) { return C.R != Pixels[0].R
+                || C.G != Pixels[0].G || C.B != Pixels[0].B; }))
+    {
+        return false;
+    }
+    for (FColor& Pixel : Pixels) Pixel.A = 255;
+    if (Stage != 0)
+    {
+        Shot = FPaths::GetPath(Shot) / (Stage == 1 ? TEXT("Collected.png") : TEXT("Reset.png"));
+    }
+    return FImageUtils::SaveImageByExtension(*Shot, FImageView(Pixels.GetData(), Size.X, Size.Y));
 }
 
 DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(FCheckRelayInput, FAutomationTestBase*, Test);
@@ -86,6 +96,27 @@ bool FCheckRelayInput::Update()
     if (World) for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
         if (It->GetActorLabel() == TEXT("RelayCube")) { Cube = *It; break; }
     if (!Test->TestTrue(TEXT("Sample controller and cube available"), Player && Cube)) { Stage = 0; return true; }
+    UUserWidget* Status = Player->GetStatusWidget();
+    UTextBlock* Label = Status ? Cast<UTextBlock>(Status->GetWidgetFromName(TEXT("StatusLabel"))) : nullptr;
+    if (!Test->TestTrue(TEXT("Status WBP is in the player viewport"), Status && Status->IsInViewport() && Label))
+    {
+        Stage = 0;
+        return true;
+    }
+    UMVVMView* View = UMVVMSubsystem::GetViewFromUserWidget(Status);
+    const URelayStatusViewModel* Source = View
+        ? Cast<URelayStatusViewModel>(View->GetViewModel(TEXT("RelayStatusViewModel")).GetObject()) : nullptr;
+    if (!Test->TestTrue(TEXT("Status WBP has an initialized ViewModel"), Source != nullptr))
+    {
+        Stage = 0;
+        return true;
+    }
+    const FText Expected = Stage == 1
+        ? NSLOCTEXT("RelayStatus", "Collected", "Collected! You win. Press R to play again.")
+        : NSLOCTEXT("RelayStatus", "Ready", "Find and click the cube to win. Press R to restart.");
+    Test->TestTrue(FString::Printf(TEXT("ViewModel status at input stage %d"), Stage), Source->StatusText.EqualTo(Expected));
+    Test->TestTrue(FString::Printf(TEXT("Widget status at input stage %d"), Stage), Label->GetText().EqualTo(Expected));
+    Test->TestTrue(FString::Printf(TEXT("Save composed PIE frame at stage %d"), Stage), SaveRelayFrame(World, Stage));
     if (Stage == 0)
     {
         FVector2D Screen;

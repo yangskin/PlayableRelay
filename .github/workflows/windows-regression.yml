@@ -237,6 +237,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/asset_naming.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/ui_assembly.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/model_generation.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/mcp_runtime_upgrade.py

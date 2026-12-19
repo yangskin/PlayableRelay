@@ -93,9 +93,17 @@ def check_release(directory):
                      "docs/validation/agent-capture/video.mp4", "docs/validation/agent-capture/timeline.json",
                      "docs/validation/asset-visual-mcp/README.md", "docs/validation/asset-visual-mcp/reopened.png"):
             assert name in manifest["files"], name
-        assert json.loads(bundle.read("seed/RelaySeed.uproject"))["EngineAssociation"] == "5.9"
+        descriptor = json.loads(bundle.read("seed/RelaySeed.uproject"))
+        assert descriptor["EngineAssociation"] == "5.9"
+        plugins = {item["Name"]: item for item in descriptor["Plugins"]}
+        assert len(plugins) == len(descriptor["Plugins"])
+        for name in ("ModelViewViewModel", "EnhancedInput", "BlueprintToolsets", "MVVMToolset"):
+            assert plugins[name]["Enabled"] is True
+            expected = ["Editor"] if name.endswith(("Toolsets", "Toolset")) else None
+            assert plugins[name].get("TargetAllowList") == expected, name
         map_data = bundle.read("seed/Content/Maps/RelayStart.umap")
         assert map_data[:4] == bytes.fromhex("c1 83 2a 9e"), "LFS map payload missing"
+        assert bundle.read("seed/Content/UI/WBP_RelayStatus.uasset")[:4] == bytes.fromhex("c1 83 2a 9e")
         assert b"\r\n" in bundle.read("relay.cmd")
     return digests
 

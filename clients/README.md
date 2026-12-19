@@ -1,8 +1,8 @@
 # Install PlayableRelay in an agent client
 
-For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Download the [published client files and checksums](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.21) for a native import. Use the [publisher guide](marketplace.md) for marketplace submission. The WorkBuddy upload and download are identical.
+For a conversation-first installation on Windows, give the agent the [public installation guide](../INSTALL.md). It installs the released skill and runs the independent project verification. Download the [published client files and checksums](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.27) for a native import. Use the [publisher guide](marketplace.md) for marketplace submission. The WorkBuddy upload and download are identical.
 
-WorkBuddy **虚幻游戏开发 1.0.21** and the other 1.0.21 clients bundle the Windows initialization release **0.2.0.dev29**. Install one skill, open a new conversation in an empty Windows workspace and send the [README setup request](../README.md#quick-start-in-english). A plan-only request stops before installation.
+WorkBuddy **虚幻游戏开发 1.0.27** and the other 1.0.27 clients bundle the Windows initialization release **0.2.0.dev35**. Install one skill, open a new conversation in an empty Windows workspace and send the [README setup request](../README.md#quick-start-in-english). A plan-only request stops before installation.
 
 The project includes [model editing and import](../skills/unreal-model-generation/SKILL.md). Blender is optional for setup. The new import workflow handles opaque, single-material static meshes. For an older project, review upgrades for the project MCP runtime, `unreal-skills` and `asset-reimport` together. Installing the client alone does not upgrade a project.
 
@@ -14,11 +14,11 @@ For a dev16, dev17 or dev18 project, use the verified dev21 runtime's `relay.cmd
 
 | Client | File (client ZIPs in `dist/clients/`) | Install |
 | --- | --- | --- |
-| WorkBuddy expert | [Standard 1.0.13](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.21/playablerelay-workbuddy-expert-1.0.13.zip) · [Lite 1.0.13](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.21/playablerelay-workbuddy-expert-1.0.13-lite.zip) | The standard expert includes skill 1.0.21. Import the standalone skill separately for the lite expert. [Expert guide](workbuddy-expert/README.md) |
-| WorkBuddy | `playablerelay-workbuddy-1.0.21.zip` | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
-| Claude | `playablerelay-claude-skill-1.0.21.zip` | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
-| Codex and Claude Code | `playablerelay-client-catalog-1.0.21.zip` | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
-| ChatGPT | `playablerelay-chatgpt-plugin-1.0.21.zip` | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
+| WorkBuddy expert | [Standard 1.0.19](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-workbuddy-expert-1.0.19.zip) · [Lite 1.0.19](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-workbuddy-expert-1.0.19-lite.zip) | The standard expert includes skill 1.0.27. Import the standalone skill separately for the lite expert. [Expert guide](workbuddy-expert/README.md) |
+| WorkBuddy | [playablerelay-workbuddy-1.0.27.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-workbuddy-1.0.27.zip) | Open 专家·技能·连接器 → 技能 → 添加技能 → 上传技能. Select the ZIP, let the native scan finish, then complete installation. Check 我的技能 and open a new conversation. |
+| Claude | [playablerelay-claude-skill-1.0.27.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-claude-skill-1.0.27.zip) | In Customize → Skills, upload the ZIP containing the skill folder and enable it. Cloud code execution and Skills must be available in that workspace. |
+| Codex and Claude Code | [playablerelay-client-catalog-1.0.27.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-client-catalog-1.0.27.zip) | Extract into a dedicated directory that will remain available. Use the native marketplace commands below. |
+| ChatGPT | [playablerelay-chatgpt-plugin-1.0.27.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-chatgpt-plugin-1.0.27.zip) | Upload the intact plugin ZIP in a workspace with plugin-upload permission, then install it in that workspace. The archive has a root `plugin.json` and a single onboarding skill. |
 
 For a local Codex or Claude Code user, the agent can run the appropriate pair.
 
@@ -54,7 +54,7 @@ On Windows use uv 0.13.10 and its managed Python 3.15.2 for client and expert ZI
 
 The packaging input is the exact init ZIP named in [release.json](playablerelay-start/release.json). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP.
 
-In the 1.0.21 WorkBuddy build, a missing or incompatible Windows tar triggers portable [XZ Utils](https://tukaani.org/xz/) setup during `provision-project` or an authorized `agent-setup`. The launcher checks the official Windows ZIP and the x64 executable against separate SHA-256 pins. It stores only `xz.exe` in `%LOCALAPPDATA%/PlayableRelay/runtimes/xz-5.8.5` and rechecks the executable on reuse. System tar and PATH stay unchanged. Plans and verification never install XZ.
+In the 1.0.27 WorkBuddy build, a missing or incompatible Windows tar triggers portable [XZ Utils](https://tukaani.org/xz/) setup during `provision-project` or an authorized `agent-setup`. The launcher checks the official Windows ZIP and the x64 executable against separate SHA-256 pins. It stores only `xz.exe` in `%LOCALAPPDATA%/PlayableRelay/runtimes/xz-5.8.5` and rechecks the executable on reuse. System tar and PATH stay unchanged. Plans and verification never install XZ.
 
 For offline installation, put `xz-5.8.5-windows.zip` in the installer directory and run `scripts/install-xz.ps1 -Offline -InstallerDirectory <directory>` from the imported skill. Without a usable XZ executable, the bundled reader handles this skill's single-member archive using Windows PowerShell 5.1. If policy blocks Add-Type too, provide the original init ZIP beside `init-release.json` or under `%LOCALAPPDATA%/PlayableRelay/downloads/`. Set `PLAYABLERELAY_OFFLINE=1` to prevent archive downloads. Every path checks the outer digest and original ZIP before running the initialization scripts.
 

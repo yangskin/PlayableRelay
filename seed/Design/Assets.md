@@ -5,6 +5,7 @@
 | 设计用途与负责人 | 日常称呼 | 资源路径 | 可编辑来源 | 使用位置 | 验证记录 |
 | --- | --- | --- | --- | --- | --- |
 | [起始关卡](Gameplay.md) · 关卡设计 | 方块 | `/Engine/BasicShapes/Cube` | 引擎内置，保留原件 | `RelayStart` 中的 `RelayCube` | 在编辑器中核对网格和实例变换 |
+| [起始关卡](Gameplay.md) · 游戏界面 | 方块收集提示 | `/Game/UI/WBP_RelayStatus` | Designer 中的 `StatusRoot` 和 `StatusLabel` | 本地玩家的 `RelayStatusViewModel.StatusText` 单向绑定到文字 | `PlayableRelay.Seed.Play` 检查初始、收集和重置三种状态 |
 
 ## 方块实例和共享资产
 

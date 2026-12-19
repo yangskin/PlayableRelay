@@ -31,6 +31,13 @@ async def memory_guidance(project, output):
     assert settings['llm_defaults']['enabled'] is False
     skills = sorted((root / '.agents/skills').glob('*/SKILL.md'))
     runtime = root / '.playablerelay/runtime'
+    required = {'unreal-ui-assembly', 'unreal-blueprint', 'unreal-gameplay', 'unreal-cpp'}
+    assert required <= {s.parent.name for s in skills}
+    for name in required:
+        assert f'.agents/skills/{name}/SKILL.md' in rules, name
+        for path in (runtime / 'skills' / name).rglob('*'):
+            if path.is_file() and path.suffix in {'.md', '.py'}:
+                assert path.read_bytes() == (root / '.agents' / path.relative_to(runtime)).read_bytes(), path
     assert (root / 'AGENTS.md').read_bytes() == (runtime / 'seed/AGENTS.md').read_bytes()
     assert all(skill.read_bytes() == (runtime / 'skills' / skill.parent.name / 'SKILL.md').read_bytes() for skill in skills)
     record = {'server': hello.serverInfo.name, 'protocolVersion': hello.protocolVersion, 'instructions': hello.instructions,
@@ -81,7 +88,7 @@ async def check(project, output, probe=None):
         server = Path(index['clangd'])
         assert server.is_absolute() and server.is_file() and Path(repeat['clangd']) == server
         source = (project.parent / cpp).read_text('utf-8-sig').splitlines()
-        for symbol, snippet, header in [('HasWon', 'Player->HasWon()', 'RelaySample.h'),
+        for symbol, snippet, header in [('HasWon', 'SetCollected(HasWon())', 'RelaySample.h'),
                                          ('SetActorEnableCollision', 'SetActorEnableCollision(false)', 'Actor.h')]:
             line = next(i for i, text in enumerate(source, 1) if snippet in text)
             found = (await action('project.locate_cpp_definition', {'SourceFile': cpp, 'Symbol': symbol, 'Line': line}, symbol))['receipt']
@@ -112,7 +119,10 @@ async def check(project, output, probe=None):
             assert any(name.startswith('FabToolset.') for name in catalog['probes']) == (probe == 'fab-public')
         else:
             assert 'probes' not in catalog
-        opened = (await action('project.open_editor', {'Mode': 'offscreen'}))['receipt']
+        launch = {'Mode': 'offscreen'}
+        if os.getenv('UE_5_9_ROOT'):
+            launch['EngineRoot'] = os.environ['UE_5_9_ROOT']
+        opened = (await action('project.open_editor', launch))['receipt']
         try:
             identity = await action('editor.get_project_identity', {})
             identity = identity.get('data', identity)
@@ -121,8 +131,69 @@ async def check(project, output, probe=None):
             live = await probe_editor(project, True)
             assert live.get('ok') and live.get('pid') == opened['pid'], live
             receipts['live-mcp-status'] = live
-            actors = await action('editor.get_actors', {})
-            assert actors.get('data', actors)['actors']
+            for query, group, operations in (
+                    ('GetDefaultObject', 'BlueprintToolsets.BlueprintToolset', ('GetDefaultObject',)),
+                    ('ObjectToolset', 'EditorToolset.ObjectToolset', ('GetProperties', 'SetProperties')),
+                    ('FindActors', 'EditorToolset.LevelToolset', ('FindActors',)),
+                    ('InputToolset', 'InputToolset.InputToolset', ('ApplyInput', 'IsInputApplied')),
+                    ('ListTagSources', 'GameplayTagsToolset.GameplayTagsToolset', ('ListTagSources',)),
+                    ('FindAttributeSetClasses', 'GASToolsets.AttributeSetToolset', ('FindAttributeSetClasses',)),
+                    ('GetGrantedAbilities', 'GASToolsets.AbilitySystemInspectorToolset', ('GetGrantedAbilities',)),
+                    ('BehaviorTreeToolset', 'AIModuleToolset.BehaviorTreeToolset', ('GetRootGraphNode',)),
+                    ('WidgetBlueprintEditorSubsystem', 'UMGEditor.WidgetBlueprintEditorSubsystem',
+                     ('CreateWidgetBlueprint', 'CreateAndAddWidget', 'GetWidgets')),
+                    ('MVVMToolset', 'MVVMToolset.MVVMToolset',
+                     ('AddViewModelToWidget', 'CreateViewBinding', 'ListWidgetViewModels', 'ListWidgetViewBindings')),
+                    ('CompileBlueprint', 'BlueprintToolsets.BlueprintToolset', ('CompileBlueprint',))):
+                found = await action('project.native_search', {'query': query, 'limit': 100}, 'search-' + query)
+                assert found['pid'] == opened['pid'] and found['provider'] == 'epic-unreal-mcp'
+                for op in operations:
+                    tool = group + '.' + op
+                    assert tool in {row['tool'] for row in found['tools']}, tool
+                    result = await action('project.native_schema', {'tool': tool}, 'native-schema-' + op)
+                    assert result['pid'] == opened['pid'] and 'inputSchema' in result['schema']
+            async def native_read(op, arguments):
+                schema = receipts['native-schema-' + op]
+                assert schema['schema']['annotations']['accessMode'] == 'read'
+                data = await action('project.native_call', {
+                    'tool': schema['tool'], 'access': 'read', 'arguments': arguments
+                }, 'native-read-' + op)
+                assert data['provider'] == 'epic-unreal-mcp' and data['pid'] == opened['pid']
+                return data['nativeResult']['returnValue']
+
+            # Follow the Blueprint -> CDO -> reflected property chain without editing the seed.
+            asset = {'refPath': '/Game/UI/WBP_RelayStatus.WBP_RelayStatus'}
+            defaults = await native_read('GetDefaultObject', {'blueprint': asset})
+            assert defaults['refPath'] and defaults['refPath'] != asset['refPath'], defaults
+            props = await native_read('GetProperties', {
+                'instance': {'refPath': defaults['refPath']}, 'properties': ['bIsFocusable']})
+            assert isinstance(json.loads(props)['bIsFocusable'], bool), props
+            setter = receipts['native-schema-SetProperties']['schema']
+            assert setter['annotations']['accessMode'] == 'write'
+            assert setter['inputSchema']['properties']['values']['type'] == 'string'
+            widget = {'widgetBlueprint': asset}
+            for op, arguments in (
+                    ('FindActors', {'filter': {'name': 'RelayCube', 'bLoadedOnly': True}}),
+                    ('ListTagSources', {}), ('FindAttributeSetClasses', {}),
+                    ('GetWidgets', widget), ('ListWidgetViewModels', widget), ('ListWidgetViewBindings', widget)):
+                value = await native_read(op, arguments)
+                if op == 'FindActors':
+                    assert len(value) == 1 and value[0]['label'] == 'RelayCube' and value[0]['actorPath'], value
+                elif op == 'ListTagSources':
+                    assert value and all(row['name'] and row['sourceType'] != 'Invalid' for row in value), value
+                elif op == 'FindAttributeSetClasses':
+                    # A project without GAS gameplay may legitimately have no attribute sets.
+                    assert isinstance(value, list) and all(row['className'] for row in value), value
+                elif op == 'GetWidgets':
+                    assert any(w['widgetName'] == 'StatusLabel' and w['bIsVariable'] for w in value['widgets'])
+                elif op == 'ListWidgetViewModels':
+                    expected = f'/Script/{sample.parent.parent.name}.RelayStatusViewModel'
+                    assert any(vm['refPath'] == expected for vm in value), value
+                else:
+                    assert any(b['sourcePath'] == 'RelayStatusViewModel.StatusText'
+                               and b['destinationPath'] == 'StatusLabel.Text'
+                               and b['bindingType'] == 'OneWayToDestination'
+                               and b['bEnabled'] and b['bCompile'] for b in value), value
             await action('capture.schema', {})
             await action('capture.worlds', {})
             for capture, params in [('project.capture_editor_viewport', {}), ('project.capture_gameplay', {'duration': 3, 'frameRate': 4})]:

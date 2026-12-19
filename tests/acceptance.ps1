@@ -88,6 +88,20 @@ function Install-Fixture([string] $Folder) {
     if (!TestTrue(TEXT("Fixed acceptance Python plugin available"), Python != nullptr)) { return false; }
     if (!TestTrue(TEXT("Fixed acceptance fixture passed"), Python->ExecPythonCommand(TEXT("import unreal; exec(open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()) + '/RelayAcceptanceFixed/hook.py', encoding='utf-8-sig').read())")))) { return false; }
 '@
+    # Compile the exact example delivered to the project. Never inject creator-edited text.
+    $reference = 'skills/unreal-gameplay/references/round-switch.md'
+    $installed = Join-Path $resolved ".agents/$reference"
+    if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath (Join-Path $package $reference)).Hash) {
+        throw 'Installed gameplay example differs from the verified release.'
+    }
+    $blocks = [regex]::Matches([IO.File]::ReadAllText($installed), '(?ms)^```cpp\r?\n(.+?)^```\r?$')
+    if ($blocks.Count -ne 1) { throw 'Expected one C++ example in the gameplay skill.' }
+    $example = $blocks[0].Groups[1].Value
+    $checks = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'gameplay_switch.inl'))
+    $declaration = 'IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRelaySeedPlayTest,'
+    if (!$text.Contains($declaration)) { throw 'Unexpected gameplay fixture anchor.' }
+    $text = $text.Replace($declaration, ($example + "`n" + $checks + "`n" + $declaration))
+    $hook += "`n    if (!CheckRoundSwitch(*this)) { return false; }"
     [IO.File]::WriteAllText($source, $text.Replace($anchor, ($hook + "`n" + $anchor)))
     $buildText = [IO.File]::ReadAllText($build)
     $buildAnchor = '"UnrealEd", "ImageCore", "RHI"'
@@ -124,9 +138,13 @@ function Run-Fixture([string] $Folder, [ValidateSet('none','offline','map','red'
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $receipt)) { throw "Fixed fixture $Mode failed; inspect $work/$Name" }
     $result = Get-Content -Raw -Encoding UTF8 $receipt | ConvertFrom-Json
     if ($result.runId -ne $runId -or $result.mode -ne $Mode -or $result.status -ne 'passed') { throw 'Fixture receipt did not match this invocation.' }
-    if ($Mode -in @('offline','map')) {
+    if ($Mode -in @('offline','map','none')) {
         $logs = @(Get-ChildItem -LiteralPath (Join-Path $work $Name) -Filter automation.log -Recurse -File)
-        $markers = if ($Mode -eq 'offline') { @('PLAYABLERELAY_SOCKET_DENIED_OK probe=check_editor.py','PLAYABLERELAY_OFFLINE_EDITOR_OK') } else { @('PLAYABLERELAY_MAP_OK') }
+        $markers = switch ($Mode) {
+            'offline' { 'PLAYABLERELAY_SOCKET_DENIED_OK probe=check_editor.py'; 'PLAYABLERELAY_OFFLINE_EDITOR_OK' }
+            'map' { 'PLAYABLERELAY_MAP_OK' }
+            'none' { 'PLAYABLERELAY_GAMEPLAY_SWITCH_OK' }
+        }
         if ($logs.Count -ne 1) { throw 'Expected one automation log for the fixture.' }
         foreach ($marker in $markers) { if (!(Select-String -Quiet -SimpleMatch -LiteralPath $logs[0].FullName -Pattern $marker)) { throw "Missing fixture evidence $marker" } }
     }
@@ -235,7 +253,17 @@ Record 'recover independent checkout with LFS bodies' {
     if ((Run-Git $game @('rev-parse','HEAD')) -ne $report.restoredRevision) { throw 'Saved source revision changed before recovery.' }
     Run-Git $work @('clone','--no-local','--',$game,$clone)
     Run-Git $clone @('lfs','pull')
-    foreach ($file in @($mapPath,$materialPath)) {
+    $verifyFiles = @($mapPath,$materialPath)
+    foreach ($name in 'unreal-gameplay','unreal-cpp') {
+        $verifyFiles += @(Get-ChildItem -LiteralPath (Join-Path $game ".agents/skills/$name") -Recurse -File |
+            ForEach-Object { $_.FullName.Substring($game.Length + 1) })
+    }
+    if (Test-Path -LiteralPath (Join-Path $game 'Content/UI/WBP_RelayStatus.uasset')) {
+        $verifyFiles += 'Content/UI/WBP_RelayStatus.uasset'
+        $verifyFiles += @(Get-ChildItem -LiteralPath (Join-Path $game '.agents/skills/unreal-ui-assembly') -Recurse -File |
+            ForEach-Object { $_.FullName.Substring($game.Length + 1) })
+    }
+    foreach ($file in $verifyFiles) {
         $copy = Get-FileHash -LiteralPath (Join-Path $clone $file)
         if ($copy.Hash -ne (Get-FileHash -LiteralPath (Join-Path $game $file)).Hash) { throw "Recovery bytes differ: $file" }
     }

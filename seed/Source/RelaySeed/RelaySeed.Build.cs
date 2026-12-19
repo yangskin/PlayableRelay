@@ -6,9 +6,10 @@ public class RelaySeed : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
+        PublicDependencyModuleNames.AddRange(new[] { "UMG", "ModelViewViewModel", "FieldNotification" });
         if (target.bBuildEditor)
         {
-            PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "ImageCore", "RHI" });
+            PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "ImageCore", "RHI", "Slate", "SlateCore" });
         }
     }
 }

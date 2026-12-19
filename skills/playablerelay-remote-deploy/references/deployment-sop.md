@@ -61,6 +61,10 @@ When an online SDD returns `sdd-sync-required`, create or update the specificati
 
 ## Acceptance and handoff
 
+For gameplay parameter tests, compare the class default with the actual game result. On a disposable fixture, change an editable Blueprint target to a distinct test value using the project-bound native workflow. Reacquire the class default after compilation, check the saved value, then exercise the real input. Record both the state and the readable HUD at the new threshold. Restore the intended value, reopen and repeat. Keep the initial failure alongside the retest. The seed smoke test cannot prove a new mechanic.
+
+If an editor request reports a JSON parse error such as `Extra data`, check the exact request file first. An `editor_mcp_unavailable` wrapper alone does not establish a disconnected editor. Construct a PowerShell object, serialize it with `ConvertTo-Json -Depth 16 -Compress`, write UTF-8 outside the project and parse the full file before submitting it. Inspect the actual schema, editor identity, operation result and persistent state. Only correct and reissue a rejected request after establishing the original did not execute. Never replay an uncertain write through another provider.
+
 - Check that reports identify the target, project, SDD, same ZIP SHA, engine version, build, actual PIE test and screenshot. Open the screenshot to verify the intended scene rather than a black frame. Launch request, successful compilation, actual PIE and visual output require separate evidence.
 - Verify actual push to the private local Git repository, independent reclone, Git LFS object retrieval and consistency. A commit or LFS pointer alone does not establish that object contents can be recovered.
 - Verify that Memory MCP actually reads back task memory and Editor MCP connects to the intended project and queries the level. Discover tools and read action schemas in the current client first; configuration files alone do not establish availability. Record the client's supported capabilities and reviewable results.

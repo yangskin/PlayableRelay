@@ -1,0 +1,10 @@
+{
+  "status": {
+    "candidate": "Widget-2.png",
+    "reviewedSha256": "9f800e131a34929449eebb7257b2b45131c6c92d20d532415ac417ca61115b89",
+    "state": "ready",
+    "boxes": {"label": [16, 17, 302, 11]},
+    "checks": {"instruction readable": true, "cube visible": true, "no clipping": true},
+    "issues": []
+  }
+}

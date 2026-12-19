@@ -84,6 +84,12 @@ def verify(path, work):
             root = "playablerelay-init/assets/runtime/"
             assert root + "skills/unreal-asset-naming/SKILL.md" in runtime.namelist()
             assert b"unreal-asset-naming" in runtime.read(root + "seed/AGENTS.md")
+            for name in ("unreal-ui-assembly", "unreal-blueprint", "unreal-cpp", "unreal-gameplay"):
+                assert root + f"skills/{name}/SKILL.md" in runtime.namelist()
+                assert f".agents/skills/{name}/SKILL.md".encode() in runtime.read(root + "seed/AGENTS.md")
+            for reference in ("round-switch", "network-and-abilities"):
+                assert root + f"skills/unreal-gameplay/references/{reference}.md" in runtime.namelist()
+            assert root + "seed/Content/UI/WBP_RelayStatus.uasset" in runtime.namelist()
         with ZipFile(CLIENT) as client:
             assert len(names) == len(client.namelist()) + 4
             for name in client.namelist():

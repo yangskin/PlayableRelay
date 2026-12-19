@@ -8,7 +8,11 @@
   ],
   "Plugins": [
     { "Name": "AndroidFileServer", "Enabled": false },
+    { "Name": "ModelViewViewModel", "Enabled": true },
+    { "Name": "EnhancedInput", "Enabled": true },
     { "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "BlueprintToolsets", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "MVVMToolset", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "Fab", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "SceneCaptureToolset", "Enabled": true, "TargetAllowList": ["Editor"] }
   ]

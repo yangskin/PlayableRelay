@@ -11,7 +11,11 @@
 3. **边看边改**　让 AI 运行测试、截取画面，你看过效果再说哪里要调整。
 4. **保存并继续**　说「保存这一版」，以后可以找回之前的版本。换个助手，也能从项目记录里了解上次做到了哪一步。
 
+**一起设计和验证玩法**　比如「两个人同时按下开关，每回合只有第一个人能触发，重生后不能重复领奖」。[Gameplay 技能](skills/unreal-gameplay/SKILL.md)会先理清谁能触发、谁记录结果、何时重置，再配合 [C++ 技能](skills/unreal-cpp/SKILL.md)和蓝图实现规则，验证重复操作、延迟请求和玩家看到的反馈。[本地规则测试](docs/validation/dev34-gameplay.md) · [WorkBuddy 远端充能玩法实测与截图](docs/validation/dev34-workbuddy.md)
+
 **按设计用途管理资源**　比如「把这张长椅放进花园，先看项目里有没有能复用的模型」。工程根目录的 [AGENTS.md](seed/AGENTS.md) 会引导助手先读[资源命名与管理规范](skills/unreal-asset-naming/SKILL.md)，沿用团队约定，检查重名和引用，并把资源路径、源文件、使用位置和验证结果记到设计文档里。
+
+**和 AI 一起改界面**　新工程默认开启 UMG MVVM。你可以在 Widget Blueprint 的 Designer 里调整按钮、文字和布局。AI 用 C++ 实现逻辑和 ViewModel，在蓝图里绑定数据与事件。指定参考图时，[界面拼接 Skill](skills/unreal-ui-assembly/SKILL.md) 会配合[蓝图 Skill](skills/unreal-blueprint/SKILL.md) 在实际运行画面中逐轮截图、对照和修正。接入已有项目时保留原有插件选择。[界面验收记录](docs/validation/dev33-ui.md)
 
 [模型编辑与导入工具](docs/validation/assetcustoms-dev18.md)支持在本机处理 GLB、FBX 和贴图。新的自动导入流程适用于单一不透明材质的静态模型。Blender 及建模连接工具按需安装。使用本地素材无需购买云端生成服务。
 
@@ -27,9 +31,13 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 标准专家 1.0.13](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.21/playablerelay-workbuddy-expert-1.0.13.zip)，已内置技能 1.0.21。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.21/playablerelay-workbuddy-expert-1.0.13-lite.zip)时，请另行导入下方的独立技能。
+[下载 WorkBuddy 标准专家 1.0.19](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-workbuddy-expert-1.0.19.zip)，已内置技能 1.0.27。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-workbuddy-expert-1.0.19-lite.zip)时，请另行导入下方的独立技能。
 
-[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（公开版 1.0.21）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.21/playablerelay-workbuddy-1.0.21.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。在空工作区打开新对话，发送这句话。
+仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.27）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/playablerelay-workbuddy-1.0.27.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
+
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.27/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev35](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev35/playablerelay-init-0.2.0.dev35.zip)
+
+安装后在空工作区打开新对话，发送这句话。
 
 > 帮我搭好 UE 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。
 
@@ -40,7 +48,7 @@
 
 首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.21/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.21 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.27/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.27 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
@@ -56,7 +64,7 @@
 
 开发前工程会检查 Memory 和 UEEditor 的项目连接，读取此前决定。修改完成后，Agent 应写入原因、证据和遗留事项，再通过独立连接读回。检查编辑器工具无需启动 UE。操作场景前还需确认正在运行的编辑器属于本工程。旧工程须单独评估运行时和工程技能更新。
 
-dev29 会检查并按需补装 Clang x64 和 clangd。WorkBuddy 在系统 tar 缺失或不支持 XZ 时，可为当前用户安装 XZ Utils。部署时自动连接当前编辑器的 Epic Unreal MCP，核对 Fab 工具目录。日常开发先查原生工具，只有官方缺少所需能力时才用 UEEditorMCP 扩展。可查阅[调用方式与验收范围](docs/validation/native-first.md)。
+dev35 会检查并按需补装 Clang x64 和 clangd。WorkBuddy 在系统 tar 缺失或不支持 XZ 时，可为当前用户安装 XZ Utils。部署时自动连接当前编辑器的 Epic Unreal MCP，核对 Fab 工具目录。日常开发先查原生工具，只有官方缺少所需能力时才用 UEEditorMCP 扩展。可查阅[调用方式与验收范围](docs/validation/native-first.md)。
 
 [UE 5.9 正式版与 Fab 验收记录](docs/validation/ue59-release.md)涵盖两台机器上的工程部署和原生 MCP 实测。部署无需登录 Fab。
 
@@ -66,13 +74,15 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.21/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.21 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.27/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.27 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.21)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.27)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
+
+New UE 5.9 projects enable UMG MVVM. Use [Gameplay](skills/unreal-gameplay/SKILL.md) and [C++](skills/unreal-cpp/SKILL.md) for rules and state, [Blueprint](skills/unreal-blueprint/SKILL.md) for tuning and bindings, and [Widget Blueprint](skills/unreal-ui-assembly/SKILL.md) for editable layouts. The [WorkBuddy playtest](docs/validation/dev34-workbuddy.md) shows charge, win and reset in the editor.
 
 ## How setup works
 
@@ -85,7 +95,7 @@ A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred
 For a separate request to implement gameplay, write or coauthor at least one page with the creator in `Design/GameBrief.md`. Review the vision, player actions, scope and acceptance expectations. The agent calls `review-brief -ProjectDirectory <project>` and presents the exact SHA-256. On the creator's explicit confirmation of that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <SHA-256> -CreatorStatement <confirmation>`. Only after the creator explicitly says to begin, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same SHA-256> -CreatorStatement <begin statement>`. Re-review and reconfirm if the file changes.
 After that separate approval, develop the game. The agent handles automated validation and delivers a playable build, launch instructions and controls; the player plays personally. Record voluntary player feedback with its version in the player's intended meaning. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`, not a substitute for the creator's brief.
 
-Deployment checks for x64 Clang and clangd and installs missing components. WorkBuddy can install XZ Utils for the current user if Windows tar is missing or lacks XZ support. The dev29 release uses Epic Unreal MCP first through the project stdio binding, with Fab in the same editor. Use named UEEditorMCP extensions only for missing capabilities. Shell commands for UE are client aliases for this channel; report missing or unavailable actions rather than bypassing it. Git, offline environment and Memory use their own entry points. Project Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. [Project API](docs/project-api.md) · [Task memory](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
+Deployment checks for x64 Clang and clangd and installs missing components. WorkBuddy can install XZ Utils for the current user if Windows tar is missing or lacks XZ support. The dev35 release uses Epic Unreal MCP first through the project stdio binding, with Fab in the same editor. Use named UEEditorMCP extensions only for missing capabilities. Shell commands for UE are client aliases for this channel; report missing or unavailable actions rather than bypassing it. Git, offline environment and Memory use their own entry points. Project Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. [Project API](docs/project-api.md) · [Task memory](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
 
 ## Environment, existing projects and recovery
 

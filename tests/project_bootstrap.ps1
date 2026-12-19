@@ -55,7 +55,13 @@ try {
         $tasks=Join-Path (Split-Path -Parent $first.specification) 'tasks.md'
         Assert-That (Test-Path -LiteralPath $tasks -PathType Leaf) 'Missing SDD acceptance tasks.'
         $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-fab','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport','unreal-memory','unreal-visual-review','unreal-project-sync','unreal-model-generation','unreal-asset-naming'
+        $expectedSkills += 'unreal-ui-assembly','unreal-gameplay'
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $game ".agents/skills/$name/SKILL.md") -PathType Leaf) "Missing $name" }
+        $descriptor = Get-Content -Raw -LiteralPath (Get-ChildItem -LiteralPath $game -Filter '*.uproject').FullName | ConvertFrom-Json
+        foreach ($name in 'ModelViewViewModel','EnhancedInput') {
+            $plugin = @($descriptor.Plugins | Where-Object Name -eq $name)
+            Assert-That ($plugin.Count -eq 1 -and $plugin[0].Enabled -eq $true -and !$plugin[0].TargetAllowList) "Missing runtime plugin $name"
+        }
         $memoryHits=@(Get-ChildItem -LiteralPath (Join-Path $game 'memory-bank') -File -Recurse | Select-String -SimpleMatch $first.memoryRecordId)
         Assert-That ($memoryHits.Count -gt 0) 'Memory ID not found in saved records.'
         $personalJournal = 'memory-bank/archive/record-packs/journal/personal-fixture/week/record.md'
@@ -68,7 +74,7 @@ try {
         $head=@(Git @('rev-parse','HEAD') $game)[-1]
         Assert-That ($head -eq $first.gitRevision) 'Reported revision differs from local HEAD.'
         $env:GIT_LFS_SKIP_SMUDGE='1'
-        try { $null=Git @('clone','--',$remote,$clone) $base -Auth } finally { $env:GIT_LFS_SKIP_SMUDGE=$null }
+        try { $null=Git @('clone','-c','core.autocrlf=true','--',$remote,$clone) $base -Auth } finally { $env:GIT_LFS_SKIP_SMUDGE=$null }
         $map='Content/Maps/RelayStart.umap'
         $seed=Join-Path $runtime ('seed/'+$map)
         $expectedMap=(Get-FileHash -LiteralPath $seed).Hash
@@ -77,6 +83,11 @@ try {
         Assert-That ((Get-FileHash -LiteralPath (Join-Path $clone $map)).Hash -eq $expectedMap) 'LFS map bytes differ from package.'
         $null=Git @('lfs','fsck') $clone
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $clone ".agents/skills/$name/SKILL.md") -PathType Leaf) "Clone missing $name" }
+        $skillPaths = 'unreal-ui-assembly','unreal-gameplay','unreal-cpp' | ForEach-Object { Join-Path $game ".agents/skills/$_" }
+        foreach ($file in Get-ChildItem -LiteralPath $skillPaths -Recurse -File) {
+            $relative=$file.FullName.Substring($game.Length + 1)
+            Assert-That ((Get-FileHash -LiteralPath (Join-Path $clone $relative)).Hash -eq (Get-FileHash -LiteralPath $file.FullName).Hash) "Managed file changed during checkout: $relative"
+        }
         $verifyOutput=@(& (Join-Path $clone '.playablerelay/runtime/relay.cmd') verify 2>&1)
         Assert-That ($LASTEXITCODE -eq 0) "Clone runtime verify failed: $verifyOutput"
         $tracked=@(Git @('ls-files') $clone)

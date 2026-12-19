@@ -1,0 +1,9 @@
+{
+  "status": {
+    "reference": "Widget-0.png",
+    "sha256": "b7a5944ffe52849697f9bb35d748d8cc8cb8cd6394c39f9d0ad3645a19cc1b86",
+    "state": "ready",
+    "boxes": {"label": [16, 17, 302, 11]},
+    "checks": ["instruction readable", "cube visible", "no clipping"]
+  }
+}

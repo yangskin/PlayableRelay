@@ -5,6 +5,8 @@ description: Compare Unreal viewport or PIE captures with an approved design, an
 
 # Review an Unreal capture
 
+For an implementation against an approved UI reference, follow [UI assembly](../unreal-ui-assembly/SKILL.md) and its [reference loop](../unreal-ui-assembly/references/reference-loop.md) through recapture. A comparison-only request does not authorize edits.
+
 Follow the [native-first editor workflow](../unreal-editor/SKILL.md). Use Epic tools first. Use the extension actions below only when the native catalog lacks the requested capability.
 
 Identify the approved reference, intended change and acceptance criterion. Record the map, camera, viewport size, aspect ratio, exposure, input, simulation time and project revision. For UMG, check the owning widget, anchors, DPI scale, text overflow, focus and input method.

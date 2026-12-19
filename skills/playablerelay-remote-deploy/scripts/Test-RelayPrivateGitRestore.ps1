@@ -64,6 +64,19 @@ try {
     $null=Git @('lfs','fsck') $clone
     if ((Get-Item -LiteralPath $mapPath).Length -ne $length -or (Get-FileHash -LiteralPath $mapPath -Algorithm SHA256).Hash -ine $sha) { throw 'Restored map bytes differ from the HEAD LFS pointer.' }
     $names=@('unreal-blueprint','unreal-cpp','unreal-editor','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation')
+    if (Test-Path -LiteralPath (Join-Path $project '.playablerelay/runtime/skills/unreal-gameplay/SKILL.md')) {
+        $names += 'unreal-gameplay'
+    }
+    if (Test-Path -LiteralPath (Join-Path $project '.playablerelay/runtime/skills/unreal-ui-assembly/SKILL.md')) {
+        $names += 'unreal-ui-assembly'
+        $widget='Content/UI/WBP_RelayStatus.uasset'
+        if (Test-Path -LiteralPath (Join-Path $project $widget)) {
+            $record=@(Git @('show',("HEAD:"+$widget)) $clone) -join [Environment]::NewLine
+            if ($record -notmatch '(?m)^oid sha256:([0-9a-f]{64})\r?$') { throw 'Expected a Git LFS pointer for the status WBP.' }
+            $summary.widgetSha256=$Matches[1]
+            if ((Get-FileHash -LiteralPath (Join-Path $clone $widget)).Hash -ine $summary.widgetSha256) { throw 'Restored WBP digest mismatch.' }
+        }
+    }
     foreach($name in $names) {
         if (!(Test-Path -LiteralPath (Join-Path $clone ".agents/skills/$name/SKILL.md") -PathType Leaf)) { throw "Cloned project is missing skill: $name" }
     }

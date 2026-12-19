@@ -1,7 +1,9 @@
 #include "RelaySample.h"
 #include "Components/InputComponent.h"
-#include "Engine/Canvas.h"
-#include "Engine/Engine.h"
+#include "Blueprint/UserWidget.h"
+#include "MVVMSubsystem.h"
+#include "RelayStatusViewModel.h"
+#include "View/MVVMView.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -10,7 +12,12 @@
 ARelaySampleGameMode::ARelaySampleGameMode()
 {
     PlayerControllerClass = ARelaySampleController::StaticClass();
-    HUDClass = ARelaySampleHUD::StaticClass();
+}
+
+ARelaySampleController::ARelaySampleController()
+{
+    // Defer loading until all MVVM modules and project redirects are ready.
+    StatusClass = FSoftObjectPath(TEXT("/Game/UI/WBP_RelayStatus.WBP_RelayStatus_C"));
 }
 
 void ARelaySampleController::BeginPlay()
@@ -20,6 +27,23 @@ void ARelaySampleController::BeginPlay()
     for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
     {
         if (It->GetActorNameOrLabel() == TEXT("RelayCube")) { Target = *It; break; }
+    }
+    if (!IsLocalController()) return;
+    UClass* Screen = StatusClass.LoadSynchronous();
+    if (!Screen) return;
+    StatusWidget = CreateWidget<UUserWidget>(this, Screen);
+    if (!StatusWidget) return;
+    StatusWidget->AddToPlayerScreen();
+    if (UMVVMView* View = UMVVMSubsystem::GetViewFromUserWidget(StatusWidget))
+    {
+        const FName SourceName(TEXT("RelayStatusViewModel"));
+        Status = Cast<URelayStatusViewModel>(View->GetViewModel(SourceName).GetObject());
+        if (!Status)
+        {
+            auto* Instance = NewObject<URelayStatusViewModel>(StatusWidget);
+            if (View->SetViewModel(SourceName, Instance)) Status = Instance;
+        }
+        if (Status) Status->SetCollected(HasWon());
     }
 }
 
@@ -39,6 +63,7 @@ void ARelaySampleController::Collect()
         bWon = true;
         Target->SetActorHiddenInGame(true);
         Target->SetActorEnableCollision(false);
+        if (Status) Status->SetCollected(HasWon());
     }
 }
 
@@ -48,15 +73,5 @@ void ARelaySampleController::RestartSample()
     bWon = false;
     Target->SetActorHiddenInGame(false);
     Target->SetActorEnableCollision(true);
-}
-
-void ARelaySampleHUD::DrawHUD()
-{
-    Super::DrawHUD();
-    const ARelaySampleController* Player = Cast<ARelaySampleController>(GetOwningPlayerController());
-    if (!Player || !Canvas || !GEngine) return;
-    const FString Text = Player->HasWon()
-        ? TEXT("Collected! You win. Press R to play again.")
-        : TEXT("Find and click the cube to win. Press R to restart.");
-    DrawText(Text, FLinearColor::White, 24.f, 24.f, GEngine->GetMediumFont(), 1.0f, false);
+    if (Status) Status->SetCollected(HasWon());
 }
