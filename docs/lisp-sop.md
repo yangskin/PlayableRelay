@@ -1,6 +1,6 @@
 # 通过 Memory MCP 接续 Lisp SOP
 
-在已初始化的工程中，向 Agent 说“按吊桥试玩 SOP 完成这一版，记录下一位 Agent 能接续的进度”。Agent 从工程内的 `.playablerelay/runtime/relay.cmd` 调用以下动作。用户无需安装 Lisp，也无需提供 LLM 密钥。
+日常验收和编辑器试玩默认不打包。执行或接续 SOP 前先检查步骤，只有明确要求打包、发布游戏或交付独立试玩版时才运行 `windows-playtest` 或含 `package-playtest` 的流程。Agent 从工程内的 `.playablerelay/runtime/relay.cmd` 调用以下动作。用户无需安装 Lisp，也无需提供 LLM 密钥。
 
 SOP 中的 UE 步骤通过工程 UEEditor MCP stdio 通道执行命名工作流；`relay.cmd` 是客户端别名，记忆读写仍由 Memory MCP 处理。先读取安装版本的动作 schema；缺动作、连接或安全关闭能力时保留失败与恢复信息，不能通过直接启动编辑器脚本绕过。迁移中以实际测试与返回为准。
 
@@ -11,6 +11,8 @@ SOP 中的 UE 步骤通过工程 UEEditor MCP stdio 通道执行命名工作流�
 | `sop-status` | `-Project <描述文件> -Name <任务标识>` | 从 Memory MCP 读取已完成步骤、证据引用和下一步 |
 
 续跑时对同一工程、同一任务执行 `sop-run`，可省略 `-SopFile`。脚本从记忆中取回原定义，核对已完成步骤的文件摘要，然后从下一步继续。某一步执行失败后，`sop-status` 的 `lastFailure` 给出步骤、尝试次数、错误码、原因和恢复方法。任务标识使用小写英文字母、数字和连字符。同一任务绑定开始时的 Git 提交，仅提交工程记忆后仍可接续。修改玩法、资产或 SOP 后，保存新提交并用新任务名运行。
+
+以下是明确要求交付独立 Windows 试玩包时的示例。
 
 ```lisp
 (sop bridge-playtest 1

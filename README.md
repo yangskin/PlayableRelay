@@ -2,6 +2,8 @@
 
 一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。
 
+**日常开发默认不打包。** 修改后按需编译、运行针对性测试或在编辑器里试玩（PIE）。保存、同步和普通验收都不会触发打包。只有明确要求打包、发布游戏或交付独立试玩版时，才烘焙并打包游戏。
+
 **新工程从空关卡开始。** 编辑器和游戏都打开 `L_Empty`，没有地面、方块、预置灯光、示例玩法、界面或按键。首次试玩出现空白画面是正常的。可以说「用 UE 新建关卡里的基础预设建一个新关卡」，或描述需要的场景。只有收到要求后才创建内容。升级工具会保留已有项目的关卡。[空模板验收记录](docs/validation/dev36-empty.md)
 
 ## 用它能做什么？
@@ -33,11 +35,11 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 标准专家 1.0.20](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.28/playablerelay-workbuddy-expert-1.0.20.zip)，已内置技能 1.0.28。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.28/playablerelay-workbuddy-expert-1.0.20-lite.zip)时，请另行导入下方的独立技能。
+[下载 WorkBuddy 标准专家 1.0.21](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.29/playablerelay-workbuddy-expert-1.0.21.zip)，已内置技能 1.0.29。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.29/playablerelay-workbuddy-expert-1.0.21-lite.zip)时，请另行导入下方的独立技能。
 
-仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.28）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.28/playablerelay-workbuddy-1.0.28.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
+仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.29）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.29/playablerelay-workbuddy-1.0.29.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
 
-[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.28/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.28/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev36](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev36/playablerelay-init-0.2.0.dev36.zip)
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.29/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.29/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev37](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev37/playablerelay-init-0.2.0.dev37.zip)
 
 安装后在空工作区打开新对话，发送这句话。
 
@@ -50,7 +52,7 @@
 
 首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.28/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.28 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.29/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.29 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
@@ -76,11 +78,11 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.28/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.28 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.29/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.29 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.28)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.29)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 
@@ -95,7 +97,7 @@ A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred
 3. When independent verification returns `ready`, give the creator the project directory, .uproject path and verified checks. Open that directory for later work. The agent can use the project's English task table, skills and scripts when the creator asks **“帮我保存并同步”**.
 
 For a separate request to implement gameplay, write or coauthor at least one page with the creator in `Design/GameBrief.md`. Review the vision, player actions, scope and acceptance expectations. The agent calls `review-brief -ProjectDirectory <project>` and presents the exact SHA-256. On the creator's explicit confirmation of that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <SHA-256> -CreatorStatement <confirmation>`. Only after the creator explicitly says to begin, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same SHA-256> -CreatorStatement <begin statement>`. Re-review and reconfirm if the file changes.
-After that separate approval, develop the game. The agent handles automated validation and delivers a playable build, launch instructions and controls; the player plays personally. Record voluntary player feedback with its version in the player's intended meaning. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`, not a substitute for the creator's brief.
+After that separate approval, develop the game. Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Include launch instructions and controls with a requested build. Record voluntary player feedback with its version in the player's intended meaning. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`, not a substitute for the creator's brief.
 
 Deployment checks for x64 Clang and clangd and installs missing components. WorkBuddy can install XZ Utils for the current user if Windows tar is missing or lacks XZ support. The dev36 release uses Epic Unreal MCP first through the project stdio binding, with Fab in the same editor. Use named UEEditorMCP extensions only for missing capabilities. Shell commands for UE are client aliases for this channel; report missing or unavailable actions rather than bypassing it. Git, offline environment and Memory use their own entry points. Project Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. [Project API](docs/project-api.md) · [Task memory](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
 
@@ -115,4 +117,4 @@ For a dedicated C++ toolchain installed by this release, review `plan-remove-bui
 
 ## Maintaining and validating the repository
 
-Read [AGENTS.md](AGENTS.md), the [phase-one acceptance record](docs/phase-one.md), relevant project API and current CI workflows before changing implementation. Build the release with `uv run --locked python tools/package.py` after retrieving Git LFS assets. Use the candidate ZIP in the relevant `tests/environment.ps1`, `tests/history.ps1`, `tests/handoff.ps1`, `tests/object_lookup.ps1` and `tests/acceptance.ps1` checks as appropriate; engine checks need an independent UE 5.9 project and actual engine evidence. Newcomer installation, editor compilation, PIE and visual results are distinct checks. Report actual outputs and gaps. [Remote deployment](skills/playablerelay-remote-deploy/SKILL.md) · [Deployment SOP](skills/playablerelay-remote-deploy/references/deployment-sop.md)
+Read [AGENTS.md](AGENTS.md), the [phase-one acceptance record](docs/phase-one.md), relevant project API and current CI workflows before changing implementation. Pushes and pull requests run source checks. Full archive checks run on publication or manual request. For an explicit distribution request, build the release with `uv run --locked python tools/package.py` after retrieving Git LFS assets. Use the candidate ZIP in the relevant `tests/environment.ps1`, `tests/history.ps1`, `tests/handoff.ps1`, `tests/object_lookup.ps1` and `tests/acceptance.ps1` checks as appropriate; engine checks need an independent UE 5.9 project and actual engine evidence. Newcomer installation, editor compilation, PIE and visual results are distinct checks. Report actual outputs and gaps. [Remote deployment](skills/playablerelay-remote-deploy/SKILL.md) · [Deployment SOP](skills/playablerelay-remote-deploy/references/deployment-sop.md)

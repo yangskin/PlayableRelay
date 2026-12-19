@@ -31,7 +31,7 @@ Open this directory, which contains the `.uproject`. Match the creator's request
 | Edit materials or effects | [Materials](.agents/skills/unreal-material/SKILL.md), [Niagara](.agents/skills/unreal-niagara/SKILL.md) |
 | Generate a 3D model, organize PBR textures, convert GLB or FBX, or use AssetCustoms | [Model generation](.agents/skills/unreal-model-generation/SKILL.md) |
 | Import, export or reimport assets, inspect thumbnails or capture evidence | [Asset import](.agents/skills/unreal-asset-reimport/SKILL.md), [Visual review](.agents/skills/unreal-visual-review/SKILL.md) |
-| Validate a change or prepare a playable version | [Validation](.agents/skills/unreal-validation/SKILL.md) |
+| Verify a change, playtest in the editor or prepare a requested standalone build | [Validation](.agents/skills/unreal-validation/SKILL.md) |
 | Inspect or repair the deployed environment | [Deployment](.playablerelay/skills/playablerelay-deploy/SKILL.md) |
 
 ## Game UI shared with the creator
@@ -52,9 +52,11 @@ Before creating or reorganizing assets, follow the asset naming skill. Check the
 
 Read `Design/Gameplay.md` for gameplay, `Design/Names.md` and `Design/ObjectNames.json` for localized actor aliases, and `Design/Tools.md` for queries and play. For duplicate names, list candidates with map, instance path and position.
 
-On handoff, read the current task, decisions and outstanding work from project Memory MCP. For a Lisp SOP task ID run `relay.cmd sop-status -Project "<project>" -Name "<id>"`, then resume with `sop-run`. Local Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. For older Markdown handoffs use `relay.cmd handoff -Project "<project>"`, adding `-Name "<task>"` to read one. Verify manually tuned values before editing. [Lisp SOP](.playablerelay/runtime/docs/lisp-sop.md)
+On handoff, read the current task, decisions and outstanding work from project Memory MCP. For a Lisp SOP task ID run `relay.cmd sop-status -Project "<project>" -Name "<id>"`, then check the remaining steps against the requested scope before resuming with `sop-run`. Local Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. For older Markdown handoffs use `relay.cmd handoff -Project "<project>"`, adding `-Name "<task>"` to read one. Verify manually tuned values before editing. [Lisp SOP](.playablerelay/runtime/docs/lisp-sop.md)
 
-When asked to save, before changing confirmed work, or after a coherent change, check that editor adjustments are saved to disk and save relevant files on the current personal mainline using a creator-friendly description. Create a branch when the creator explicitly requests parallel alternatives. The agent records compilation, automated PIE assertions and screenshots as development validation and delivers a playable version, launch instructions and controls. The player plays personally; record voluntarily offered feedback in the player's words with its version.
+When asked to save, before changing confirmed work, or after a coherent change, check that editor adjustments are saved to disk and save relevant files on the current personal mainline using a creator-friendly description. Create a branch when the creator explicitly requests parallel alternatives.
+
+Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Use `package-playtest` or the `windows-playtest` SOP only for that request. For an editor playtest give the map and controls. For a standalone build include the version, location and launch steps. Record actual checks and any gaps separately from voluntary feedback in the player's own words for that version.
 
 For partial recovery, map the requested object to its level, material or code file and restore only relevant files while preserving positions, parameters and references. If two properties share an asset, read the old value in a separate restored copy and change only that property in the current project. Explain and confirm the scope before whole-project recovery.
 

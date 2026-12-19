@@ -1,7 +1,7 @@
 {
   "name": "playablerelay-expert",
-  "version": "1.0.20",
-  "description": "Help creators use Unreal Engine on Windows, from authorized skill installation and design to verified playable builds.",
+  "version": "1.0.21",
+  "description": "Help creators use Unreal Engine on Windows, from authorized skill installation and design to in-editor testing and optional standalone delivery.",
   "author": {
     "name": "PlayableRelay",
     "email": "31725852+yangskin@users.noreply.github.com"

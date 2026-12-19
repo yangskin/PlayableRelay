@@ -2,6 +2,7 @@ name: Windows release regression
 
 on:
   push:
+    branches: ['**']
   pull_request:
   release:
     types: [published]
@@ -177,8 +178,54 @@ jobs:
             standalone-evidence/replay/**/*.png
             standalone-evidence/replay/**/result.json
           if-no-files-found: warn
-  release:
+  source:
     if: github.event_name != 'workflow_dispatch' || (inputs.playtest_asset_id == '' && !inputs.cold_scaffold)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit reusable Unreal skills
+        run: python tests/reusable_skill_audit.py
+      - name: Verify creator brief decisions
+        run: python tests/creator_brief.py
+      - name: Check project-bound workflow contracts
+        run: |
+          python tests/workflow_schema.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_editor_tools.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_catalog_retry.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/native_priority.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/actor_handoff.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/asset_host_contract.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/asset_naming.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/ui_assembly.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/model_generation.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/mcp_runtime_upgrade.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/static_mesh_reimport_contract.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/bridge_art_animation_backend.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/dev_mcp_workflow_short.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/dev_mcp_workflow_long.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\tests\editor_workflow_contract.ps1
+  release:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.playtest_asset_id == '' && !inputs.cold_scaffold)
     runs-on: windows-latest
     defaults:
       run:
@@ -219,39 +266,6 @@ jobs:
         env:
           PLAYABLERELAY_GITHUB_TOKEN: ${{ github.token }}
         run: .\tests\bootstrap_github.ps1
-      - name: Verify creator brief decisions
-        run: python tests/creator_brief.py
-      - name: Check project-bound workflow contracts
-        run: |
-          python tests/workflow_schema.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/native_editor_tools.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/native_catalog_retry.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/native_priority.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/actor_handoff.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/asset_host_contract.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/asset_naming.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/ui_assembly.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/model_generation.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/mcp_runtime_upgrade.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/static_mesh_reimport_contract.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/bridge_art_animation_backend.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/dev_mcp_workflow_short.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/dev_mcp_workflow_long.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          .\tests\editor_workflow_contract.ps1
       - name: Decode the engine viewport recording and check its gameplay log
         run: |
           $media = (.\relay.cmd prepare-media-tools) | ConvertFrom-Json

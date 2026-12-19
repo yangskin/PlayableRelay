@@ -7,7 +7,9 @@ description: Collect project-bound build, Unreal Automation, PIE, visual or perf
 
 Follow the [native-first editor workflow](../unreal-editor/SKILL.md). Use Epic tools first. Use the extension actions below only when the native catalog lacks the requested capability.
 
-Choose checks for the requested behavior. Record the project revision, engine, map, actual test name, assertions, logs and evidence paths. Query the schemas of the bound MCP. Run the project’s own suite through `project.test`, using its exact `TestName` when supported. Inspect the terminal result and report. Separate build success, runtime assertions and player feedback.
+Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Inspect SOP steps before running or resuming them. Use `windows-playtest` or any SOP containing `package-playtest` only for such a request.
+
+Choose checks for the requested behavior. Record the project revision, engine, map, actual test name, assertions, logs and evidence paths. Query the schemas of the bound MCP. Run relevant project tests through `project.test`, using its exact `TestName` when supported. Inspect the terminal result and report. Separate build success, runtime assertions and player feedback.
 
 Use `project.capture_editor_viewport` for the editor and `project.capture_gameplay` for PIE. Check the actual UE viewport source, decoded video or PNG content, matching logs, and any inputs in that run. Compare frames at a reproducible camera, time and state. For performance record hardware, resolution, sample interval and frame-time distribution. Identify measured Game, Render and GPU data separately.
 

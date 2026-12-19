@@ -142,7 +142,7 @@ Use the project sync skill for scoped saves and transfers. Save relevant editor 
 
 Complete the project Memory write and readback above before any requested commit or handoff. Include only relevant shared records with the change. Keep personal notes, context tokens, credentials and machine-specific settings private.
 
-Report what changed, how to verify it and what remains uncertain. Identify any silent fallback left in the result, its trigger, impact and location. For a playable delivery, give the tested version, build location, launch steps and controls. Let the player play personally. Preserve voluntary feedback in their own words against that version.
+Report what changed, how to verify it and what remains uncertain. Identify any silent fallback left in the result, its trigger, impact and location. Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Check SOP steps before running them. Reserve `package-playtest` and `windows-playtest` for those explicit requests. For editor playtests give the map and controls. For standalone delivery also give the tested version, build location and launch steps. Let the player play personally. Preserve voluntary feedback in their own words against that version.
 
 ## P111 的经验如何用于当前项目
 
