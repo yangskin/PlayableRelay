@@ -296,6 +296,9 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
             assert bundle.testzip() is None
             assert [n for n in bundle.namelist() if n.endswith("SKILL.md")] == [f"{prefix}/SKILL.md"]
             skill = bundle.read(f"{prefix}/SKILL.md").decode()
+            assert "references/legacy-sync.md" in skill
+            assert bundle.read(f"{prefix}/references/legacy-sync.md") == (
+                ROOT / "clients/playablerelay-start/references/legacy-sync.md").read_bytes()
             assert skill.startswith("---\n") and f"name: {SKILL}\n" in skill
             if kind == "workbuddy":
                 bundle.extractall(work / "workbuddy")

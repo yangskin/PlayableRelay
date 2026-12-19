@@ -46,18 +46,12 @@ def verify(path, work):
         assert all(meta[k] == config[k] for k in ("displayName", "profession"))
         review = (SOURCE.parent / "workbuddy-expert-review.md").read_text(encoding="utf-8")
         assert review[review.index("### Role and scope"):review.index("## P111 ")].strip() in body
-        memory = body.split("### Recover decisions and protect creative control", 1)[1].split("### Engineering decisions", 1)[0]
-        for step in ("task-begin", "task-resume", "task-finish", "verified=true", ".playablerelay/runtime/relay.cmd task-memory", "Before the first edit", "operation: task_context",
-                     '"operation":"latest_memories"', "omit the new `task_id` from cross-task recall",
-                     "After any completed development change", "operation: record", "operation: get",
-                     "even when no Git commit or explicit handoff is requested"):
-            assert step in memory, f"Missing expert Memory step in {path.name}: {step}"
-        engineering = body.split("### Engineering decisions\n", 1)[1].split("### Execute and verify", 1)[0]
-        for rule in ("Investigate statically first", "one authoritative owner and one write path",
-                     "Use C++ for algorithms", "Use Blueprints only where", "restore any temporary test value",
-                     "Name variables by meaning and units", "brief comments", "Remove superseded paths",
-                     "smallest sufficient checks", "Preserve mandatory project checks"):
-            assert rule in engineering, f"Missing expert rule in {path.name}: {rule}"
+        for rule in ("task-begin", "task-resume", "task-finish", "verified=true", "creator_reason_verified=true",
+                     "task-memory", "task_context", "latest_memories", "context_token", "task_id",
+                     "project_shared", "read it back", "AGENTS.md", "unreal-gameplay", "unreal-asset-naming",
+                     "Designer", "FieldNotify", "project.native_schema", "Skip packaging by default"):
+            assert rule in body, f"Missing expert rule in {path.name}: {rule}"
+        assert len(body.split()) <= 800
         readme = z.read(base + "README.md").decode()
         assert readme.startswith("# 虚幻游戏开发专家\n") and INTRO in readme
         assert CLIENT_SHA in body and CLIENT.name in body and CLIENT.name in readme

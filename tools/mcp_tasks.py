@@ -37,7 +37,7 @@ async def memory(call, op, **args):
     return data
 
 
-async def editor(project, live):
+async def editor(project, live, inspect=None):
     descriptor = json.loads(extended_path(project).read_text('utf-8-sig'))
     if any(p.get('Name') == 'UEEditorMCP' and not p.get('Enabled', True)
            for p in descriptor.get('Plugins', [])):
@@ -65,7 +65,11 @@ async def editor(project, live):
         native = await ue.call(session, 'ue_actions_run', {'action_id': native_id, 'params': {}})
         if not native.get('success') or native.get('pid') != identity['pid']:
             raise RuntimeError('Epic MCP is not verified for this editor: ' + str(native))
-        return {'ok': True, 'live_editor': 'verified', 'pid': identity['pid'], 'nativeMcp': native}
+        result = {'ok': True, 'live_editor': 'verified', 'pid': identity['pid'], 'nativeMcp': native}
+        if inspect is not None:
+            from ue_inspect import inspect_live
+            result['inspection'] = await inspect_live(session, ue.call, identity['pid'], inspect)
+        return result
 
 
 def failure(exc):
@@ -77,9 +81,9 @@ def failure(exc):
                      if denied else 'Check the selected project, local runtime and server configuration. Retry the failed operation.')}
 
 
-async def probe_editor(project, live):
+async def probe_editor(project, live, inspect=None):
     try:
-        return await asyncio.wait_for(editor(project, live), timeout=115 if live else 35)
+        return await asyncio.wait_for(editor(project, live, inspect), timeout=115 if live else 35)
     except Exception as exc:
         return failure(exc)
 
@@ -118,6 +122,10 @@ async def start(project, args, action):
                                 include_scopes=['project_shared'], **token)
             rows = hits['results'] + rows
         history = {}
+        records = {}
+        if args.get('view', 'full') not in ('compact', 'full'):
+            raise ValueError('Choose compact or full history')
+        compact = args.get('view') == 'compact'
         seen = set()
         for row in rows:
             rid = required(row, 'id')
@@ -126,14 +134,21 @@ async def start(project, args, action):
             seen.add(rid)
             content = await task_memory.record_body(call, required(row, 'path'), rid, **token)
             if not task_memory.is_readiness_record(project, rid, content):
-                history[rid] = content
+                if compact:
+                    records[rid] = [row['path'], sha256(content.encode()).hexdigest()]
+                    preview = re.sub(r'^RelayDecision[0-9a-f]{32}\s*', '', content)
+                    history[rid] = {'preview': preview[:240], 'truncated': len(preview) > 240}
+                else:
+                    history[rid] = content
             if len(history) >= 5:
                 break
         read_only = 'creator_reason' not in args
         with state_file(project, handle).open('x', encoding='utf-8') as out:
-            json.dump(dict(keys, project=str(project), creator_reason=creator_reason, read_only=read_only), out)
+            json.dump(dict(keys, project=str(project), creator_reason=creator_reason,
+                           read_only=read_only, records=records), out)
         return {'ok': True, 'handle': handle, 'task_id': keys['task_id'], 'history': history,
-                'brief': ctx.get('task_brief'), 'creator_reason': creator_reason, 'read_only': read_only}
+                'brief': None if compact else ctx.get('task_brief'),
+                'creator_reason': creator_reason, 'read_only': read_only}
 
 
 @contextmanager
@@ -158,6 +173,7 @@ async def complete(project, args, checkpoint, state):
     handle = required(args, 'handle')
     if os.path.normcase(state.pop('project')) != os.path.normcase(str(project)):
         raise ValueError('Task belongs to a different checkout')
+    state.pop('records', None)
     creator_reason = state.pop('creator_reason', None)
     if state.pop('read_only', False):
         raise ValueError('This handle is for read-only recall. For development, run task-begin or task-resume '
@@ -190,13 +206,30 @@ async def complete(project, args, checkpoint, state):
 async def run(action, project, args):
     if not isinstance(args, dict) or project.suffix.lower() != '.uproject' or not project.is_file():
         raise ValueError('Expected one .uproject and a JSON object')
+    if action == 'compare-evidence':
+        from ue_inspect import compare_evidence
+        return compare_evidence(project, args)
+    if action == 'task-read':
+        rid = required(args, 'id')
+        with transaction_lock(project, args) as state:
+            if os.path.normcase(state['project']) != os.path.normcase(str(project)) or rid not in state.get('records', {}):
+                raise ValueError('Select a record from this compact task in this checkout')
+            path, digest = state['records'][rid]
+            async with task_memory.connect(project, require_record_read=True) as call:
+                body = await asyncio.wait_for(task_memory.record_body(
+                    call, path, rid, context_token=state['context_token']), 60)
+            if sha256(body.encode()).hexdigest() != digest:
+                raise RuntimeError('Record changed. Refresh with task-resume.')
+            return {'ok': True, 'id': rid, 'content': body}
     if action in ('task-finish', 'task-checkpoint'):
         with transaction_lock(project, args) as state:
             return await asyncio.wait_for(complete(project, args, action == 'task-checkpoint', state), 120)
     status = action == 'mcp-status'
     live = args.get('check_editor') is True
     # Probe separately: losing the editor must not prevent Memory recovery.
-    editor_state = await probe_editor(project, live)
+    if 'inspect' in args and not (status and live and isinstance(args['inspect'], dict)):
+        raise ValueError('Use inspect with mcp-status and check_editor=true')
+    editor_state = await probe_editor(project, live, args.get('inspect'))
     try:
         mem = await asyncio.wait_for(start(project, args, action), 120)
     except Exception as exc:
@@ -208,7 +241,8 @@ async def run(action, project, args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['mcp-status', 'task-begin', 'task-resume', 'task-checkpoint', 'task-finish'])
+    parser.add_argument('action', choices=['mcp-status', 'task-begin', 'task-resume', 'task-read',
+                                           'task-checkpoint', 'task-finish', 'compare-evidence'])
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--args-file', type=Path)
     options = parser.parse_args()

@@ -22,7 +22,11 @@ async def memory_guidance(project, output):
             hello = await session.initialize()
             rules = (root / 'AGENTS.md').read_text('utf-8-sig')
             terms = ['task_context', 'context_token', 'task_id', 'memory_write(operation="record"', 'read the record back']
-            assert all(term in hello.instructions and term in rules for term in terms)
+            memory = root / '.agents/skills/unreal-memory'
+            protocol = (memory / 'references/protocol.md').read_text('utf-8')
+            assert 'references/protocol.md' in (memory / 'SKILL.md').read_text('utf-8')
+            assert all(term in hello.instructions and term in protocol for term in terms)
+            assert all(action in rules for action in ('task-begin', 'task-read', 'task-resume', 'task-finish'))
             response = await session.call_tool('memory_read', {'operation': 'task_context',
                 'user_goal': 'Review the installed UE 5.9 development environment'})
             context = json.loads(response.content[0].text)
@@ -139,6 +143,10 @@ async def check(project, output, probe=None):
             live = await probe_editor(project, True)
             assert live.get('ok') and live.get('pid') == opened['pid'], live
             receipts['live-mcp-status'] = live
+            if empty:
+                level = await probe_editor(project, True, {'kind': 'level'})
+                assert level['inspection']['level'] == '/Game/Maps/L_Empty', level
+                receipts['live-compact-level'] = level
             for query, group, operations in (
                     ('GetDefaultObject', 'BlueprintToolsets.BlueprintToolset', ('GetDefaultObject',)),
                     ('ObjectToolset', 'EditorToolset.ObjectToolset', ('GetProperties', 'SetProperties')),

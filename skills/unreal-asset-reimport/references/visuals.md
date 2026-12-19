@@ -1,0 +1,3 @@
+## PlayableRelay asset visual actions
+
+Read each action schema on the project's UEEditor MCP. Start a static mesh import with `editor.import_static_mesh` and poll `editor.get_asset_import_status` with the returned operation ID. Check the triangle count and render a preview with `editor.render_asset_preview`. To apply a custom PNG, use `editor.set_asset_thumbnail`, then `editor.export_asset_thumbnail`. Verify persistence by reopening the project and comparing the two exported images. Import replaces an existing asset only when explicitly requested. If an action is unavailable, return the action name, installed plugin version and recovery step.

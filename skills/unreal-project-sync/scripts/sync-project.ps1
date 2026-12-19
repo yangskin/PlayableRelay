@@ -8,7 +8,7 @@ $env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
 $code = 'invalid_request'
 try {
     $saving = $Action -cin 'save-project-changes','save-and-push'
-    if (!$saving -and $Action -cnotin 'push-project','pull-project','clone-project') { throw 'Choose a supported project history action.' }
+    if (!$saving -and $Action -cnotin 'preview','push-project','pull-project','clone-project') { throw 'Choose a supported project history action.' }
     if (($Action -eq 'clone-project') -ne [bool]$Destination) { throw 'Supply Destination only for clone-project.' }
     $files = @()
     if ($saving) {
@@ -24,6 +24,25 @@ try {
     $code = 'project_tools_missing'
     $project = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../..'))
     $runtime = Join-Path $project '.playablerelay/runtime'
+    if ($Action -ceq 'preview') {
+        # No fetch, credential lookup, staging, editor save or service startup.
+        $changes = @(& git --no-optional-locks -C $project -c core.quotepath=false status --porcelain=v2 --branch --untracked-files=all)
+        if ($LASTEXITCODE) { throw 'Cannot inspect this Git checkout.' }
+        $files = @($changes | Where-Object { !$_.StartsWith('# ') })
+        $tracking = @($changes | Where-Object { $_.StartsWith('# branch.') })
+        $outgoing = @()
+        if ($tracking -match '^# branch\.ab ') {
+            $outgoing = @(& git -C $project log -5 --format='%h %s' '@{upstream}..HEAD')
+            if ($LASTEXITCODE) { throw 'Cannot read cached upstream history.' }
+        }
+        $lfs = & git -C $project lfs version 2>$null
+        $lfsAvailable = $LASTEXITCODE -eq 0
+        [ordered]@{schema=1;action=$Action;status='preview';scope='local_and_cached_tracking_only'
+            tracking=$tracking;gitLfsAvailable=$lfsAvailable;changeCount=$files.Count
+            changes=@($files | Select-Object -First 12);truncated=($files.Count -gt 12)
+            recentOutgoing=$outgoing} | ConvertTo-Json -Depth 4
+        exit 0
+    }
     . (Join-Path $PSScriptRoot 'git-service.ps1')
     . (Join-Path $PSScriptRoot 'git-transfer.ps1')
     $result = Invoke-ClientProjectTransfer $project $runtime $Action -Files $files -Message $Message -EditorSaved:$EditorSaved -Destination $Destination

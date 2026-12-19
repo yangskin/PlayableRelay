@@ -191,6 +191,14 @@ class MemoryIntegration(unittest.TestCase):
             resumed = recall['history']
             self.assertNotIn(setup_id, resumed)
             self.assertTrue(remembered.items() <= resumed.items())
+            compact = transaction('task-resume', {'user_goal': 'Find an earlier decision', 'view': 'compact'})['memory']
+            self.assertTrue(compact['read_only'])
+            self.assertIsNone(compact['brief'])
+            rid = next(iter(remembered))
+            self.assertLessEqual(len(compact['history'][rid]['preview']), 240)
+            retrieve = {'handle': compact['handle'], 'id': rid}
+            self.assertEqual(transaction('task-read', retrieve)['content'], remembered[rid])
+            transaction('task-read', dict(retrieve, id='unlisted'), expected=1)
             print('MEMORY_WEEKLY_RECALL_OK actual setup, two isolated decisions, paged Unicode, idempotent retry')
             # Simulate a protected Git metadata directory without changing ACLs.
             # A non-directory at the lock root makes attempts to create locks fail.

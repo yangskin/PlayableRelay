@@ -116,3 +116,13 @@ For a single definition use `project.locate_cpp_definition` with a project-relat
 编辑器启动时由 Windows 分配环回端口。插件把端口和 PID 写入当前检出目录的 `.playablerelay/mcp/editor-endpoint.json`。使用 `project.open_editor` 并核对 `editor.get_project_identity`。工程内 `.playablerelay/mcp/stdio.json` 是通用客户端绑定。Configure 同时导出 Claude、Cursor 和 CodeBuddy 格式，保留已有定制配置。WorkBuddy 可在连接器中导入通用绑定，并通过原生技能上传入口安装候选包的 `clients/playablerelay-workbuddy-<version>.zip`。
 
 `project.install_template_assets` 接受 `Template`，例如 `TP_FirstPersonBP`、`TP_TopDownBP` 或 `TP_VehicleAdvBP`。它读取本机 UE 5.9 模板及其基础共享包，返回实际复制、复用的数量和地图列表。仍可调用 `project.install_platforming_template_assets` 获取跑酷变体。
+
+## Focused receipts
+
+Use the project relay with `-Project` and `-ArgsFile`. These options are additive. Existing clients retain full task results.
+
+- Add `"view":"compact"` to task-begin or task-resume to receive up to five history previews of at most 240 characters each, with truncation flags and no brief. Only the local handle stores the allowed record locations and hashes. Use task-read with handle and id to retrieve one complete unchanged record through project Memory. Refresh a changed record with task-resume. A preview does not establish the original reason.
+- For live mcp-status set check_editor to true and pass inspect with kind level, blueprint, material or bindings. Use a full asset object path except for level. For blueprint and material include 1–12 reflected properties. Every native read checks the live PID, provider and schema. A truncated view needs full native inspection before editing. Readback cannot prove the visible or runtime effect.
+- compare-evidence takes before and after project-relative JSON reports up to 16 MiB and checks, a list of 1–32 path arrays wrapped as objects with optional expected values. A path contains literal keys or nonnegative indices. Missing paths fail. With no expected value, compare for equality including JSON types. The receipt lists up to four mismatches and both report hashes. This only checks selected fields.
+
+For a clean committed revision the bundled `workflows/editor-regression.lisp` runs build and test without producing a game package.

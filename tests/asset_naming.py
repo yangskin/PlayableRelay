@@ -29,8 +29,9 @@ def test(skill):
 
         defaults = run("--list")
         assert len(defaults["prefixes"]) >= 30
+        assert "scripts/check_asset_name.py --list" in guide
         for kind, prefix in defaults["prefixes"].items():
-            assert f"`{prefix}_`" in guide, kind
+            assert prefix.isascii() and prefix.isupper(), kind
             role = "_BaseColor" if kind == "texture" else ""
             run("--kind", kind, "--package", f"{folder}/{prefix}_GardenBench_Oak_01{role}")
         for key, path in bundle_paths(folder).items():

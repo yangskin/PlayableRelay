@@ -1,0 +1,7 @@
+# New project folders and texture roles
+
+Keep the texture role last, for example `T_GardenBench_Oak_01_BaseColor`, `_Normal`, `_ORM`, `_Emissive`, `_Opacity` or `_Mask`. ORM packs occlusion, roughness and metallic into red, green and blue respectively. Preserve existing channel layouts and approved short suffixes. For AssetCustoms, pass the unprefixed stem `GardenBench` in a new folder ending in `GardenBench`. Its plan generates `SM_GardenBench`, `M_GardenBench` and three textures with the full BaseColor, Normal and ORM suffixes. Compare the actual plan with the design before applying it.
+
+- Treat `/Game` as the project's Content mount. For new projects choose a short stable project root. Group by feature and owner, for example `/Game/Studio/Garden/Props/GardenBench/SM_GardenBench`. Keep private materials and textures beside their mesh. Promote a reusable dependency into Shared only after identifying its consumers. Keep dependencies from shared content back into a single feature out of the design.
+- Use Core for framework assets, Data for shared rules, Characters for character families, UI for shared widgets, Maps for playable levels and Tests for isolated fixtures. Keep test content out of production references. Create only folders the project needs.
+- Keep vendor originals and plugin content in their own roots. Preserve provenance, rights and editable source files outside cooked Content in the team's source-art location. Put owned derivatives under the responsible feature. Preserve existing mount points, maps and externally managed actor packages.

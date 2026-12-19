@@ -3,7 +3,7 @@ param(
     [Parameter(Position=0)]
     [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
                  'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
-                 'plan-project','provision-project','verify-project','review-brief','confirm-brief','start-implementation','sop-validate','sop-run','sop-status','mcp-status','task-begin','task-resume','task-checkpoint','task-finish','task-memory','discover-editor-tools',
+                 'plan-project','provision-project','verify-project','review-brief','confirm-brief','start-implementation','sop-validate','sop-run','sop-status','mcp-status','task-begin','task-resume','task-read','compare-evidence','task-checkpoint','task-finish','task-memory','discover-editor-tools',
                  'record-actor-properties','compare-actor-properties','plan-remove-environment','remove-environment','plan-remove-build-tools','remove-build-tools',
                  'plan-mcp-runtime','update-mcp-runtime','rollback-mcp-runtime',
                  'prepare-media-tools','editor-mcp','capture-gameplay','capture-editor-viewport','import-mesh','render-asset-preview','set-asset-thumbnail','export-asset-thumbnail')]
@@ -192,7 +192,7 @@ try {
         Write-Output 'relay.cmd package-playtest -Project FILE -Revision GIT_REV -Destination NEW.zip [-ControlsFile PROJECT_RELATIVE_MD] [-Map /Game/Maps/Level]'
         Write-Output 'relay.cmd sop-validate -SopFile FILE.lisp | sop-run -Project FILE -Name TASK [-SopFile FILE.lisp] | sop-status -Project FILE -Name TASK'
         Write-Output 'relay.cmd record-actor-properties -Project FILE -Name TASK -ArgsFile REQUEST.json | compare-actor-properties -Project FILE -Name TASK'
-        Write-Output 'relay.cmd mcp-status|task-begin|task-resume|task-checkpoint|task-finish -Project FILE [-ArgsFile REQUEST.json]'
+        Write-Output 'relay.cmd mcp-status|task-begin|task-resume|task-read|compare-evidence|task-checkpoint|task-finish -Project FILE [-ArgsFile REQUEST.json]'
         Write-Output 'relay.cmd task-memory -Project FILE -MemoryTool memory_read|memory_write|memory_task_sync -ArgsFile REQUEST.json'
         Write-Output 'relay.cmd discover-editor-tools -Project FILE [-EngineRoot DIR] [-ReportPath JSON] [-Probe local|fab-public]'
         Write-Output 'relay.cmd prepare-media-tools [-Offline -InstallerDirectory DIR]'
@@ -298,7 +298,7 @@ try {
         if ($result.status -eq 'restart-required') { exit 2 }
         exit 0
     }
-    if ($Action -in 'sop-validate','sop-run','sop-status','mcp-status','task-begin','task-resume','task-checkpoint','task-finish','task-memory','record-actor-properties','compare-actor-properties') {
+    if ($Action -in 'sop-validate','sop-run','sop-status','mcp-status','task-begin','task-resume','task-read','compare-evidence','task-checkpoint','task-finish','task-memory','record-actor-properties','compare-actor-properties') {
         $version = (Read-RelayJson (Join-Path $packageRoot 'offline/tool-python.lock.json')).standalone_archive.version
         $toolPython = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
         if (![IO.File]::Exists($toolPython)) {
@@ -314,7 +314,7 @@ try {
             $arguments = @($mode,'--project',(Resolve-RelayProject $Project),'--task',$Name)
             if ($ArgsFile) { $arguments += @('--request',$ArgsFile) }
             & $toolPython -I (Join-Path $packageRoot 'tools/ue_actor_handoff.py') @arguments
-        } elseif ($Action -in ('mcp-status','task-begin','task-resume','task-checkpoint','task-finish')) {
+        } elseif ($Action -in ('mcp-status','task-begin','task-resume','task-read','compare-evidence','task-checkpoint','task-finish')) {
             $arguments = @($Action, '--project', (Resolve-RelayProject $Project))
             if ($ArgsFile) { $arguments += @('--args-file', $ArgsFile) }
             & $toolPython -I (Join-Path $packageRoot 'tools/mcp_tasks.py') @arguments
@@ -429,6 +429,7 @@ try {
                     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
                     finally { $sha.Dispose() }
                     $stockGuides = @(
+                        'e74197353d7fad00e1b231b0896599984e835f01dacce925436c8827fcaf4ee0',
                         '69ec5d91598a8c9659e18fb14757e96d03f2ba9488dddbdf1679b753d9a8156c',
                         '366f19a28b9e622c18c18d756b01108ed17c6e4ae33c44646c7b6ec2ceb84e1e',
                         '2d8b9150dbfb75653e159f3678128ec3539fa741b11e3f77cc2b9e332632bd2d',

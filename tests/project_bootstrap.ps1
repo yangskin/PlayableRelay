@@ -139,6 +139,10 @@ try {
         $null=& (Join-Path $runtime 'relay.cmd') git-service -ServiceAction stop
         Assert-That (!$LASTEXITCODE -and !(Get-RelayGiteaState).Running) 'QA service was not stopped'
         $sync=Join-Path $clone '.agents/skills/unreal-project-sync/scripts/sync-project.ps1'
+        $beforePreview=@(Git @('status','--porcelain') $clone)
+        $preview=& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $sync -Action preview | ConvertFrom-Json
+        Assert-That (!$LASTEXITCODE -and $preview.status -eq 'preview' -and $preview.gitLfsAvailable -and $preview.changeCount -ge 2) 'Local sync preview missing changes'
+        Assert-That (($beforePreview -join "`n") -ceq (@(Git @('status','--porcelain') $clone) -join "`n")) 'Preview changed working tree or staging'
         $receipt=& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $sync -Action save-and-push -PathsFile $scopeFile -Message 'Save the two design changes' | ConvertFrom-Json
         Assert-That (!$LASTEXITCODE -and $receipt.status -eq 'pushed' -and $receipt.gitServiceRecovery.outcome -eq 'restarted') 'Project-local cold transfer failed'
         $bareTip=(@(Git @('ls-remote','origin',"refs/heads/$branch") $clone -Auth)[-1] -split '\s+')[0]

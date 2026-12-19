@@ -190,7 +190,10 @@ jobs:
         with:
           python-version: '3.11'
       - name: Audit reusable Unreal skills
-        run: python tests/reusable_skill_audit.py
+        run: |
+          python tests/reusable_skill_audit.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/focused_receipts.py
       - name: Verify creator brief decisions
         run: python tests/creator_brief.py
       - name: Check project-bound workflow contracts

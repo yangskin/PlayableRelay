@@ -15,6 +15,29 @@ FORBIDDEN = re.compile(r'p111|crash!?crash!?|\bBLK\b|\bLJC\b|\bdonor\b|\bdrawbri
 PRIVATE = re.compile(r'\.codebuddy[\\/]skills|DeepSeekHarness|/Game/P\d{3}|[a-z]:[\\/]|https?://|\.uproject\b|RelaySeed|WBP_RelayStatus', re.I)
 PORTABLE = {'unreal-ui-assembly', 'unreal-blueprint', 'unreal-cpp', 'unreal-gameplay'}
 EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
+    'skills/unreal-asset-naming/references/locations.md',
+    'skills/unreal-asset-reimport/references/slots.md',
+    'skills/unreal-asset-reimport/references/snapshot.md',
+    'skills/unreal-asset-reimport/references/visuals.md',
+    'skills/unreal-blueprint/references/defaults.md',
+    'skills/unreal-blueprint/references/graphs.md',
+    'skills/unreal-blueprint/references/widgets.md',
+    'skills/unreal-cpp/references/diagnostics.md',
+    'skills/unreal-cpp/references/lifetime.md',
+    'skills/unreal-cpp/references/navigation.md',
+    'skills/unreal-cpp/references/reflection.md',
+    'skills/unreal-editor/references/diagnostics.md',
+    'skills/unreal-editor/references/levels.md',
+    'skills/unreal-gameplay/references/actions.md',
+    'skills/unreal-gameplay/references/first-game.md',
+    'skills/unreal-gameplay/references/ownership.md',
+    'skills/unreal-memory/references/protocol.md',
+    'skills/unreal-model-generation/references/assetcustoms.md',
+    'skills/unreal-model-generation/references/blender.md',
+    'skills/unreal-model-generation/references/cloud.md',
+    'skills/unreal-model-generation/references/conversion.md',
+    'skills/unreal-project-sync/references/restore.md',
+    'skills/unreal-ui-assembly/references/bindings.md',
     'skills/unreal-asset-naming/scripts/check_asset_name.py',
     'skills/unreal-gameplay/references/round-switch.md',
     'skills/unreal-gameplay/references/network-and-abilities.md',
@@ -50,6 +73,7 @@ def main():
     for name in ('seed/AGENTS.md', 'skills/playablerelay-init/SKILL.md', 'skills/playablerelay-deploy/SKILL.md',
                  'tools/dev_mcp_launcher.py', 'tools/dev_mcp_verify.py'):
         assert not re.search(r'[\u3400-\u9fff]', (ROOT / name).read_text('utf-8')), f'Untranslated bootstrap guidance: {name}'
+    reached = set()
     for path in paths:
         content = path.read_text(encoding='utf-8')
         if path.suffix == '.md':
@@ -59,16 +83,21 @@ def main():
         rel = path.relative_to(ROOT)
         if rel.parts[1] in PORTABLE:
             assert not PRIVATE.search(content), f'Non-portable instructions: {rel}'
+        if rel.parts[1] in SKILLS:
             if path.suffix == '.md':
-                for target, anchor in re.findall(r'\]\(([^)#]+\.md)(?:#([^)]+))?\)', content):
+                for target, anchor in re.findall(r'\]\((?!https?://)([^)#]+\.md)(?:#([^)]+))?\)', content):
                     linked = (path.parent / target).resolve().relative_to(ROOT).as_posix()
                     assert linked in EXPECTED, f'Unpackaged skill link in {rel}: {target}'
+                    if path.name == 'SKILL.md':
+                        reached.add(linked)
                     if anchor:
                         headings = re.findall(r'^#+ (.+)$', (ROOT / linked).read_text('utf-8'), re.M)
                         assert anchor in {h.lower().replace(' ', '-') for h in headings}, (rel, target, anchor)
             if args.project:
                 installed = args.project / '.agents' / rel
                 assert installed.read_bytes() == path.read_bytes(), installed
+    missing = {f for f in EXPECTED if '/references/' in f} - reached
+    assert not missing, f'Unreachable references: {missing}'
     if args.archive:
         with ZipFile(args.archive) as archive:
             sync_modules = {f'skills/unreal-project-sync/scripts/{name}':

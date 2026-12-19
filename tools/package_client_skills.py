@@ -144,7 +144,7 @@ def build_clients(init_archive, output):
         raise ValueError("Client pin, archive name and embedded runtime version must agree.")
     output.mkdir(parents=True, exist_ok=True)
     native = {name: (SOURCE / name).read_bytes()
-              for name in ("SKILL.md", "release.json", "scripts/start-project.ps1", "scripts/git-service.ps1",
+              for name in ("SKILL.md", "references/legacy-sync.md", "release.json", "scripts/start-project.ps1", "scripts/git-service.ps1",
                            "scripts/git-transfer.ps1")}
     native["scripts/acquire.ps1"] = (ROOT / "skills/playablerelay-bootstrap/scripts/acquire.ps1").read_bytes()
     native["scripts/fetch-release.ps1"] = (ROOT / "offline/fetch-release.ps1").read_bytes()
