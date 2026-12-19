@@ -1,5 +1,17 @@
 # Windows 远端部署实测问题记录
 
+## dev38 field verification
+
+The first cross-clone mismatch is fixed. [Windows regression](https://github.com/yangskin/PlayableRelay/actions/runs/50516154080) repeated the private push, independent clone and byte comparison across all 17 Unreal skill directories. The release and client workflows repeated those checks against the published downloads.
+
+On the Windows QA host the first capability probe used Python 3.15 with the project's 3.11 native dependencies. The probe failed before it could establish editor coverage. Run the probe with the project tool Python 3.11.9 and the matching installed MCP packages. This retry passed. Keep the launcher's independent verify receipt and the capability probe separate.
+
+WorkBuddy 5.13.1 exposed the private expert manager through My Experts. No dedicated ZIP picker was visible in the tested view. After an input error, read back the conversation before submitting. The manager initially inspected the archive and stopped. A second instruction requested the actual private upgrade. The previous 1.0.19 registration and files were backed up. The 17 installed files matched the published 1.0.22 standard expert. Installation alone gives no evidence of new-session behavior.
+
+Opening the independent project brought up a trust choice. Normal mode can run project scripts. The client stopped before the task was sent and the operator was asked to review the exact directory.
+
+The three restored-project readbacks passed. The console rendered part of the localized binding label incorrectly. Reading the original receipt as UTF-8 recovered `StatusLabel.文本` without replacement characters. Compare the source and destination fields and check the saved JSON before diagnosing corrupted project data.
+
 ## dev38 deployment preparation
 
 The [first Windows project clone](https://github.com/yangskin/PlayableRelay/actions/runs/50515109859) changed the bytes of the C++ diagnostics reference. The previous attributes only protected Gameplay and UI reference directories. Apply the reference rule across all managed Unreal skills and compare every installed skill in the independent checkout. Discard pre-fix candidate digests.
