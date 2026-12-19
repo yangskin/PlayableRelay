@@ -10,6 +10,12 @@ WorkBuddy 5.13.1 exposed the private expert manager through My Experts. No dedic
 
 Opening the independent project brought up a trust choice. Normal mode can run project scripts. The client stopped before the task was sent and the operator was asked to review the exact directory.
 
+The operator confirmed the exact fixture and opened it in normal mode. A fresh Balanced session using private expert 1.0.22 recovered the previous QA context and wrote one requested design note. Independent readback verified its hash and the verbatim creator reason in shared Memory. Compare against a baseline taken immediately before the session. This project already had an untracked input file, an earlier note and changes in the shared journal.
+
+In a fresh, read-only conversation the expert found the exact reason and path without changing Design, the shared journal, Git status or HEAD. Its explanation also drew on an earlier QA task. When reviewing a handoff, score the quoted reason separately from contextual inferences and verify that each reason belongs to the right change.
+
+The UI summary named recall commands but did not show the first request arguments. Keep independent compact verification separate from the expert's own tool usage. Preserve the original UTF-8 files when reviewing localized output.
+
 The three restored-project readbacks passed. The console rendered part of the localized binding label incorrectly. Reading the original receipt as UTF-8 recovered `StatusLabel.文本` without replacement characters. Compare the source and destination fields and check the saved JSON before diagnosing corrupted project data.
 
 ## dev38 deployment preparation

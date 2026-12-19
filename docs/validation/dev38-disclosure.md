@@ -34,7 +34,7 @@ Release [0733daa](https://github.com/yangskin/PlayableRelay/commit/0733daa47bd0c
 | UE 5.9 | Both seed play sessions and native reads passed. Independent verification returned ready with no next action. The project capability probe passed under the managed Python 3.11.9 interpreter after the incompatible Python 3.15 attempt. |
 | Installed project | 58 files across 17 skills passed the audit. Asset naming, compact history, verified decision write, resume, record readback and a non-committing preview passed. |
 | WorkBuddy 5.13.1 | The built-in expert manager privately upgraded the standard expert from 1.0.19 to 1.0.22. All 17 files matched the published expert archive. The old registration and files were backed up. |
-| WorkBuddy project task | Pending at the workspace trust prompt. The new expert has yet to demonstrate cross-client recall, scoped document editing or recording a reason in a new conversation. |
+| WorkBuddy project task | After operator confirmation, [two new sessions](#workbuddy-cross-client-follow-up) demonstrated cross-client recall, a scoped edit, reason retention and read-only retrieval. The second answer added an unsupported inference about the creator’s purpose. |
 
 ## UE 5.9.0 recovery
 
@@ -62,3 +62,17 @@ The recovered populated fixture returned all three additional inspections throug
 | Material | `CubeColor.Parent` resolved to `/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial`. |
 
 These reads demonstrate the stored properties and binding structure. Visual quality and live widget updates require separate evidence.
+
+## WorkBuddy cross-client follow-up
+
+The operator opened the independent project in normal mode. A fresh session used the privately installed 1.0.22 expert and the client mode labelled “均衡” (Balanced, displayed identifier `hy4`). The prompt asked about the previous change and its reason, then requested a one-sentence note under Design. It supplied a reason and ruled out a commit, packaging and scene edits. It named no tool, skill or workflow.
+
+The first response correctly distinguished the prior QA purpose from a creator reason that was absent in the older record. The only new project document was `Design/BlueprintEditPrecheck.md`. Its complete text was “以后改蓝图前先确认是类默认值还是场景实例” followed by a newline. The 61-byte file had SHA-256 `191f1a730df01b43c67f037df3085aace2d6e13031005f8571801cbc7118cb5c`.
+
+A separate process used compact `task-resume` and `task-read` to retrieve the shared decision. It contained the exact reason “因为我怕误改其他门” and the matching document path and digest. The reason was absent from the document itself. The observed changes were confined to the new note and the shared journal. The earlier QA note and Git HEAD stayed unchanged. No scene edit, editor action or packaging step appeared in the observed activity.
+
+A second, fresh conversation asked for the reason in the creator's own words and the document location. Neither the reason nor the filename appeared in this prompt. The answer retrieved both correctly. The client also associated this note with the previous QA exercise. That interpretation goes beyond the new creator reason. File hashes under Design and the shared journal, Git status and HEAD matched the second baseline after the reply. No new shared decision appeared. Neither run included a full file-by-file hash of the entire workspace.
+
+The first session showed project and Memory guidance, history review, a task transaction and verification. The second showed `unreal-memory/SKILL.md` and a read-only review. The client summary mentioned `task-resume` and `task-read`. The available receipts do not establish the client's own initial `view` arguments or a successful client-side `task-read`. Only the independent compact readback has complete receipts. These two sessions cannot establish token savings or success rates across models.
+
+Remote `summary.json` SHA-256 was `b9fcbe7d642bd3c7ee3a58b966d71306ed2d70147668f44f780afd709409b394`. The report and session evidence stay on the QA machine.
