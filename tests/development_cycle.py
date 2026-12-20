@@ -1,5 +1,7 @@
 """Windows CI contracts for interrupted builds, stale evidence and gameplay verdicts."""
 from pathlib import Path
+import asyncio
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import sys
@@ -85,6 +87,32 @@ with TemporaryDirectory() as root:
 spec = dict(map='/Game/Test',profile='normal',category='LogGame',duration=5,initial={'alive':True},
             always={'speed':120},steps=[{'score':1},{'score':2}],inputs=[{'at':0,'key':'W','event':'press'}])
 play.validate(spec)
+with TemporaryDirectory() as root:
+    root = Path(root).resolve()
+    project = root/'Game.uproject'
+    project.write_text('{}')
+    scenarios = root/'Design/Playtests'
+    scenarios.mkdir(parents=True)
+    (scenarios/'move.json').write_text(json.dumps(spec))
+    dev.save(project,'build',id='current-build')
+    opts = SimpleNamespace(project=project,spec=spec,scenario='move',scenario_hash=play.load(project,'move')[1])
+    run = dict(editorPid=3)
+    async def probe(session, name, params):
+        if name == 'editor.get_project_identity':
+            return dict(project_file=str(project),pid=3,editor_map=spec['map'])
+        assert name=='project.snapshot_asset_state' and params['map']==spec['map']
+        return {'receipt':{'result':{'dirty_packages':[]}}}
+    with patch.object(play,'current',return_value='current'):
+        for stage in ('before','after'):
+            asyncio.run(play.verify_scope(probe,None,opts,run,stage))
+        assert run['scope']['build']=='current-build'
+        (scenarios/'move.json').write_text(json.dumps(dict(spec,duration=9)))
+        try:
+            asyncio.run(play.verify_scope(probe,None,opts,run,'after'))
+        except ValueError as exc:
+            assert 'inputs changed' in str(exc)
+        else:
+            raise AssertionError('A mid-run scenario edit must invalidate play')
 def event(**fields):
     return {'category':'LogGame','message':'RelayState '+json.dumps(dict({'speed':120},**fields))}
 record = dict(inputs=[{}], clockConfirmed=True)

@@ -1,0 +1,35 @@
+name: Candidate digests
+on:
+  push:
+    branches: [codex/dev39-verified-play]
+permissions:
+  contents: read
+jobs:
+  pins:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
+        with:
+          version: '0.13.10'
+      - name: Produce immutable runtime and client hashes for the maintainer
+        shell: pwsh
+        run: |
+          python tools/package.py
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $pin = Get-Content -Raw clients/playablerelay-start/release.json | ConvertFrom-Json
+          $archive = Join-Path 'dist/skills' $pin.archive
+          $pin.sha256 = (Get-FileHash $archive).Hash.ToLowerInvariant()
+          python -c "import pathlib,re; p=pathlib.Path('clients/playablerelay-start/release.json'); p.write_bytes(re.sub(rb'[a-f0-9]{64}',b'$($pin.sha256)',p.read_bytes()))"
+          uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py --init-archive $archive
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          Get-ChildItem dist/skills/*.zip,dist/clients/*.zip | ForEach-Object { "$($_.Name) $($_.Length) $((Get-FileHash $_).Hash)" } | Tee-Object hashes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-pins
+          path: hashes.txt

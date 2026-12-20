@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+from pathlib import Path
 import re
 
 from ue_project_state import current, fingerprint, read
