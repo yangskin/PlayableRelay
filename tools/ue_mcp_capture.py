@@ -434,6 +434,25 @@ async def capture(opts, run, record):
                 record['viewMetadata'] = {k:v for k,v in result.get('returnValue',{}).items() if k!='image'}
             else:
                 state = await action(session,'editor.get_pie_state',{})
+                if opts.check_start or opts.spec:
+                    if state.get('state') and state['state']!='Stopped':
+                        await checks.epic(action,session,identity['pid'],STOP,access='write')
+                        await checks.epic(action,session,identity['pid'],STOP,{},'write')
+                        until = time.monotonic()+25
+                        while True:
+                            state = await action(session,'editor.get_pie_state',{})
+                            if state.get('state')=='Stopped':
+                                break
+                            require(time.monotonic()<until,'pie_stop_pending','Inspect the current editor.')
+                            await asyncio.sleep(.2)
+                        record['stoppedPreviousPIE'] = True
+                    require(state.get('state')=='Stopped','pie_unknown','Check PIE state before saving.')
+                    await call(session,'ue_actions_schema',{'action_id':'editor.checkpoint_packages'})
+                    saved = await action(session,'editor.checkpoint_packages',{'expected_pid':identity['pid'],'map':record['map']})
+                    saved = saved.get('data',saved)
+                    require(saved.get('pid')==identity['pid'] and saved.get('map')==record['map'] and saved.get('clean'),
+                            'save_unconfirmed','Inspect editor packages before fresh PIE.')
+                    record['checkpoint'] = saved
                 require(state.get('state')=='Stopped','active_pie','Preserve the existing session. Start a fresh run later.')
                 if opts.check_start:
                     require(development.current(opts.project,identity['pid'])=='current',

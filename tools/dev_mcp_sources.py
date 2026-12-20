@@ -168,11 +168,13 @@ def plugin(source, destination, revision):
             stream.write('\nclass FRelayAssetAction' + declaration.replace('get_project_identity', 'relay_asset_run'))
             if revision.endswith(':project-port-v2'):
                 stream.write('\nclass FRelayPIERuntimeAction' + declaration.replace('get_project_identity','relay_pie_runtime'))
+                stream.write('\nclass FRelayCheckpointAction' + declaration.replace('get_project_identity','relay_checkpoint_packages'))
         bridge = module / 'Private/MCPBridge.cpp'
         code = bridge.read_text('utf-8-sig')
         anchor = 'ActionHandlers.Add(TEXT("get_project_identity")'
         if revision.endswith(':project-port-v2'):
             code = code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_pie_runtime"), MakeShared<FRelayPIERuntimeAction>());\n\t' + anchor)
+            code = code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_checkpoint_packages"), MakeShared<FRelayCheckpointAction>());\n\t' + anchor)
         if code.count(anchor) != 1:
             raise ValueError('Unknown native identity registration.')
         bridge.write_bytes(code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_asset_run"), MakeShared<FRelayAssetAction>());\n\t' + anchor).encode())

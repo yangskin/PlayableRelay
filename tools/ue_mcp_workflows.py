@@ -64,7 +64,7 @@ def powershell_runtime(project):
 WORKFLOWS = {
     'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
-    'build': ('Build and resume a clean managed editor. Check development_status on interruption.', ('EngineRoot','Target','Restart','EnvironmentChange')),
+    'build': ('Stop PIE, save, build and resume the bound editor. Check development_status on interruption.', ('EngineRoot','Target','Restart','EnvironmentChange')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode','Map')),
@@ -402,9 +402,9 @@ def register(server, project):
         return result
 
     def invoke(name, args):
-        if name == 'project.native_status':
+        if name in ('project.native_status','project.native_search','project.native_schema','project.native_call'):
             from ue_native_mcp import dispatch
-            return dispatch(server, project, 'status', args)
+            return dispatch(server, project, name.removeprefix('project.native_'), args)
         result = server._execute_action(name, args)
         if result.get('success') and isinstance(result.get('data'), dict):
             return dict(result['data'], success=True)
@@ -436,11 +436,26 @@ def register(server, project):
     def lifecycle(op, params):
         try:
             if op=='close':
-                return development.close_editor(project,params,partial(run_workflow,project),invoke)
+                return development.close_editor(project,params,invoke)
             with development.operation(project, op, uuid4().hex):
                 if op=='open':
                     return open_locked(params)
-                if development.processes(project):
+                rows = development.processes(project)
+                if len(rows)==1 and rows[0]['role']=='editor' and op=='test':
+                    closed = development.shutdown(project,rows[0],invoke,'auto')
+                    if not closed.get('success'):
+                        return closed
+                    result = run_workflow(project,op,params)
+                    result['editor'] = closed['receipt']
+                    if result.get('success') and not development.processes(project):
+                        resume = closed['receipt']['resume']
+                        opened = open_locked(dict(Map=resume['map'], Mode=resume['mode'],
+                                                  **{k:v for k,v in params.items() if k=='EngineRoot'}))
+                        result['resumed'] = opened.get('receipt') or opened.get('error')
+                        if not opened.get('success'):
+                            return development.blocked('tested_editor_pending','Check the existing launch.',test=result)
+                    return result
+                if rows:
                     return development.blocked('project_busy','Inspect existing project processes first.')
                 return run_workflow(project, op, params)
         except (OSError, RuntimeError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
@@ -474,13 +489,18 @@ def register(server, project):
     server.get_registry().register(ActionDef(id='editor.get_pie_runtime',command='relay_pie_runtime',
         tags=('editor','pie','read'),description='Sample a single PIE world, mode, local controller and possession together.',
         input_schema={'type':'object','properties':{},'additionalProperties':False},risk='low'))
+    server.get_registry().register(ActionDef(id='editor.checkpoint_packages',command='relay_checkpoint_packages',
+        tags=('editor','save'),description='Checkpoint dirty project maps and packages in one idle editor operation.',
+        input_schema={'type':'object','properties':{'expected_pid':{'type':'integer','minimum':1},
+            'map':{'type':'string','minLength':1}},'required':['expected_pid','map'],'additionalProperties':False},
+        risk='moderate',capabilities=('write',)))
     server.register_host_action(ActionDef(id='project.check_game_start',command='project_check_game_start',
         tags=('project','pie'),description='Check a fresh single-player PIE start and stop it. No scenario needed.',
         input_schema={'type':'object','properties':{'Map':{'type':'string'},'EngineRoot':{'type':'string'},
             'GameMode':{'type':'string','description':'Expected class path for an intentional level override.'}},
             'additionalProperties':False},risk='moderate'),game_start)
     server.register_host_action(ActionDef(id='project.close_editor', command='project_close_editor',
-        tags=('project','editor'),description='Close only the named clean, idle editor owned by this project. Never force.',
+        tags=('project','editor'),description='Stop PIE, checkpoint project edits and close the matching editor PID.',
         input_schema={'type':'object','properties':{'pid':{'type':'integer','minimum':1}},'required':['pid'],
                       'additionalProperties':False},risk='moderate'),partial(lifecycle,'close'))
     server.register_host_action(ActionDef(id='project.development_status', command='project_development_status',
@@ -524,7 +544,8 @@ def register(server, project):
         if action == 'discover-editor-tools':
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'build':
-            schema['properties']['Restart'].update(enum=['offscreen','never','owned'])
+            schema['properties']['Restart'].update(enum=['auto','offscreen','never','owned'], default='auto',
+                description='Auto includes editors opened outside the framework after project and PID verification.')
             schema['properties']['EnvironmentChange'].update(minLength=8,maxLength=240,
                 description='Only after resolving an external failure. State what changed. Never retry an uncertain operation.')
         if action == 'open-editor':

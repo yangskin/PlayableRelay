@@ -229,12 +229,14 @@ async def check(project, output, probe=None):
                 # Neutral fixtures intentionally have the engine default mode. Sample actual PIE without
                 # implying there is a playable game or accepting an undisclosed project override.
                 await invoke('ue_actions_schema', {'action_id':'editor.get_pie_runtime'},'schema-pie-runtime')
+                await invoke('ue_actions_schema', {'action_id':'editor.checkpoint_packages'},'schema-checkpoint')
                 await invoke('ue_actions_schema', {'action_id':'project.check_game_start'},'schema-game-start')
                 startup = await call(session,'ue_actions_run',{'action_id':'project.check_game_start','params':{}})
                 receipts['neutral-startup'] = startup
                 save()
                 probe = startup.get('receipt',{})
                 assert probe.get('editorPid')==opened['pid'] and probe.get('image'), startup
+                assert probe['checkpoint']['clean'] and probe['checkpoint']['pid']==opened['pid'], probe
                 actual = probe['entry']['actual']
                 assert actual['map']==identity['editor_map'] and actual['begun'] and actual['controller'], actual
                 assert actual['gameMode'] and 'pawn' in actual and 'possessed' in actual
@@ -244,7 +246,7 @@ async def check(project, output, probe=None):
                 await action('project.capture_gameplay', {'duration': 3, 'frameRate': 4, 'reportDir': captures})
         finally:
             if opened['status'] == 'started':
-                await action('editor.request_shutdown', {'expected_pid': opened['pid'], 'force': False})
+                await action('project.close_editor', {'pid': opened['pid']})
     print('UE59_PROJECT_CAPABILITIES_OK', output)
 
 

@@ -294,8 +294,8 @@ def rebuild(project, params, workflow, invoke, reopen):
     if not isinstance(params,dict) or not all(isinstance(v,str) for v in params.values()):
         return blocked('invalid_workflow_arguments', 'Use named build options.')
     params = dict(params)
-    policy = params.pop('Restart', 'offscreen')
-    if policy not in ('never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target', 'EnvironmentChange'}:
+    policy = params.pop('Restart', 'auto')
+    if policy not in ('auto', 'never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target', 'EnvironmentChange'}:
         return blocked('invalid_workflow_arguments', 'Read project.build schema.')
     if params.get('Target') and not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',params['Target']):
         return blocked('invalid_target','Use an Editor target name.')
@@ -325,7 +325,7 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
                            receipt=previous['summary'])
     resume = read(project, 'resume')
     if rows:
-        closed = shutdown(project, rows[0], workflow, invoke, policy, remember=True)
+        closed = shutdown(project, rows[0], invoke, policy, remember=True)
         if not closed.get('success'):
             return closed
         resume = closed['receipt']['resume']
@@ -358,6 +358,8 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
         raise ValueError('Unexpected project build log path')
     detail = log.read_text('utf-8-sig', errors='replace') if log.is_file() else output
     summary = {'id':token, 'log':str(log), 'ok':result['success']}
+    if rows:
+        summary['editor'] = closed['receipt']
     if not result['success']:
         summary.update(diagnose(detail))
         issues = summary['issues']
@@ -412,36 +414,69 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
     return dict(success=True, exitCode=0, action='build', receipt=summary, stdout='BUILT log=' + str(log))
 
 
-def shutdown(project, row, workflow, invoke, policy, *, remember=False):
+def stop_play(pid, invoke):
+    """Resolve Epic's tool and check its response on the same bound editor."""
+    tool = 'EditorToolset.EditorAppToolset.StopPIE'
+    def native(op, **params):
+        result = invoke('project.native_'+op, params)
+        if result.get('success') and result.get('provider')=='epic-unreal-mcp' and result.get('pid')==pid:
+            return result
+        return {}
+    if tool not in {r['tool'] for r in native('search', query='StopPIE').get('tools',[])}:
+        return False
+    schema = native('schema', tool=tool).get('schema', {})
+    if schema.get('annotations',{}).get('accessMode')!='write':
+        return False
+    reply = native('call', tool=tool, arguments={}, access='write')
+    if reply.get('tool')!=tool or reply.get('access')!='write' or 'nativeResult' not in reply:
+        return False
+    until = time.monotonic()+25
+    while time.monotonic()<until:
+        if invoke('editor.get_pie_state',{}).get('state')=='Stopped':
+            return True
+        time.sleep(.25)
+    return False
+
+
+def shutdown(project, row, invoke, policy, *, remember=False):
     pid = row['pid']
     if (policy == 'never' or (policy == 'offscreen' and not row['offscreen'])
-            or read(project, 'owner').get('identity') != owner(row)):
+            or (policy != 'auto' and read(project, 'owner').get('identity') != owner(row))):
         bound = [Path(p).name for p in row['loaded'] if Path(p).is_relative_to(project.parent)]
         return blocked('editor_active', 'Leave user sessions intact. Resolve the open editor first.',
                        pid=pid, loadedProjectModules=bound[:8])
-    identity = invoke('editor.get_project_identity', {})
-    if (not identity.get('success') or identity.get('pid') != pid
-            or Path(identity.get('project_file') or '').resolve() != project
-            or invoke('project.native_status', {}).get('pid') != pid):
-        return blocked('identity_unknown', 'Confirm both project listeners.', pid=pid)
-    if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
-        return blocked('pie_active_or_unknown', 'Finish the active play session first.', pid=pid)
-    level = identity.get('editor_map')
-    if not level or not re.fullmatch('/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+',level):
-        return blocked('map_unknown', 'Save or resolve the current map.', pid=pid)
-    # Epic per-object IsDirty cannot prove the absence of other unsaved packages.
-    snap = workflow('snapshot-asset-state', {'map':level, 'include_lights':True})
-    dirty = snap.get('receipt', {}).get('result', {}).get('dirty_packages')
-    if not snap.get('success') or dirty != []:
-        return blocked('unsaved_or_unknown', 'Review unsaved packages before closing.', packages=dirty, pid=pid)
-    resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=level)
-    if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
-        return blocked('pie_active_or_unknown', 'Check the active session.')
-    if remember:
-        save(project, 'resume', **resume)
     if read(project,'closing').get('identity') == owner(row):
         return blocked('exit_pending', 'Shutdown already requested. Inspect the original editor.', pid=pid)
-    save(project, 'closing', identity=owner(row))
+    identity = invoke('editor.get_project_identity', {})
+    if (not identity.get('success') or identity.get('pid') != pid
+            or Path(identity.get('project_file') or '').resolve() != project):
+        return blocked('identity_unknown', 'Inspect the project listener and active process.', pid=pid)
+    native = invoke('project.native_status', {})
+    if native.get('pid') not in (None, pid):
+        return blocked('identity_changed', 'Inspect the project and Epic listeners.', pid=pid)
+    state = invoke('editor.get_pie_state', {}).get('state')
+    if not state or (state != 'Stopped' and not stop_play(pid, invoke)):
+        return blocked('pie_stop_unconfirmed', 'Check PIE state and the native StopPIE receipt.', pid=pid)
+    level = identity.get('editor_map')
+    if not level:
+        return blocked('map_unknown', 'Inspect the bound map and save destination.', pid=pid)
+    check = invoke('editor.checkpoint_packages', {'expected_pid':pid, 'map':level})
+    if (not check.get('success') or check.get('pid')!=pid or not check.get('clean')
+            or not check.get('map') or not re.fullmatch(r'/Game/(?:\w+/)*\w+',check['map'])):
+        return blocked('save_unconfirmed', 'Editor retained. Inspect package paths and write permissions.',
+                       pid=pid, detail=check.get('message') or check.get('error'))
+    resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=check['map'])
+    latest = processes(project)
+    if (len(latest)!=1 or owner(latest[0])!=owner(row)
+            or invoke('editor.get_pie_state', {}).get('state')!='Stopped'):
+        return blocked('session_changed','Inspect the current editor session before continuing.')
+    recovery = dict(resume=resume, stoppedPIE=state!='Stopped', saved=check.get('saved',0),
+                    adopted=read(project, 'owner').get('identity')!=owner(row))
+    if check.get('backup'):
+        recovery['backup'] = check['backup']
+    if remember:
+        save(project, 'resume', **resume)
+    save(project, 'closing', identity=owner(row), **recovery)
     reply = invoke('editor.request_shutdown', {'expected_pid':pid, 'force':False})
     if not reply.get('success'):
         return blocked('shutdown_unconfirmed', 'Inspect the existing editor. Do not repeat shutdown.', pid=pid)
@@ -454,14 +489,14 @@ def shutdown(project, row, workflow, invoke, policy, *, remember=False):
     save(project, 'owner')
     if not remember:
         save(project, 'resume')
-    return dict(success=True, receipt=dict(status='closed', pid=pid, resume=resume))
+    return dict(success=True, receipt=dict(status='closed', pid=pid, **recovery))
 
 
-def close_editor(project, params, workflow, invoke):
+def close_editor(project, params, invoke):
     if not isinstance(params, dict) or set(params) != {'pid'} or type(params['pid']) is not int:
-        return blocked('invalid_pid','Supply the exact managed editor PID.')
+        return blocked('invalid_pid','Supply the exact project editor PID.')
     with operation(project, 'close', uuid4().hex):
         rows = processes(project)
         if len(rows)!=1 or rows[0]['pid']!=params['pid'] or rows[0].get('role')!='editor':
             return blocked('editor_identity_mismatch','Check project.development_status before closing.')
-        return shutdown(project, rows[0], workflow, invoke, 'owned')
+        return shutdown(project, rows[0], invoke, 'auto')

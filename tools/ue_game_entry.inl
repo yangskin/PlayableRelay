@@ -2,6 +2,76 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/Engine.h"
+#include "FileHelpers.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
+#include "HAL/FileManager.h"
+
+// SaveAsset cannot enumerate dirty maps and external packages or recheck the set
+// in the same editor operation. No caller-supplied filesystem paths are accepted.
+TSharedPtr<FJsonObject> FRelayCheckpointAction::ExecuteInternal(const TSharedPtr<FJsonObject>& Params, FMCPEditorContext& Context)
+{
+    const uint32 Pid = FPlatformProcess::GetCurrentProcessId();
+    uint32 ExpectedPid = 0;
+    FString Level;
+    if (!GEditor || !IsInGameThread() || GEditor->PlayWorld || IsGarbageCollecting() || GIsSavingPackage ||
+        !Params->TryGetNumberField(TEXT("expected_pid"), ExpectedPid) || Pid != ExpectedPid ||
+        !Params->TryGetStringField(TEXT("map"), Level))
+        return CreateErrorResponse(TEXT("Require a matching idle editor"));
+    UWorld* World = GEditor->GetEditorWorldContext().World();
+    if (!IsValid(World) || World->GetOutermost()->GetName() != Level)
+        return CreateErrorResponse(TEXT("Editor map changed"));
+
+    auto Dirty = []()
+    {
+        TArray<UPackage*> Maps, Content;
+        UEditorLoadingAndSavingUtils::GetDirtyMapPackages(Maps);
+        UEditorLoadingAndSavingUtils::GetDirtyContentPackages(Content);
+        for (UPackage* Package : Content)
+            Maps.AddUnique(Package);
+        return Maps;
+    };
+    const TArray<UPackage*> Pending = Dirty();
+    TArray<FString> Files;
+    const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir());
+    const FString Backup = FPaths::ProjectSavedDir() / TEXT("PlayableRelay/Development/Checkpoints") / FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    IFileManager& Manager = IFileManager::Get();
+    for (UPackage* Package : Pending)
+    {
+        FString Filename;
+        if (!IsValid(Package) || !Package->GetName().StartsWith(TEXT("/Game/")) ||
+            Package->HasAnyPackageFlags(PKG_PlayInEditor) ||
+            !FPackageName::TryConvertLongPackageNameToFilename(Package->GetName(), Filename,
+                 Package->ContainsMap() ? FPackageName::GetMapPackageExtension() : FPackageName::GetAssetPackageExtension()))
+            return CreateErrorResponse(TEXT("Cannot checkpoint a transient or non-project package"));
+        Filename = FPaths::ConvertRelativePathToFull(Filename);
+        if (!FPaths::IsUnderDirectory(Filename, Root))
+            return CreateErrorResponse(TEXT("Package outside project content"));
+        Files.Add(Filename);
+        if (Manager.FileExists(*Filename))
+        {
+            const FString Copy = Backup / Filename.Mid(Root.Len());
+            if (!Manager.MakeDirectory(*FPaths::GetPath(Copy), true) ||
+                Manager.Copy(*Copy, *Filename, false) != COPY_OK)
+                return CreateErrorResponse(TEXT("Could not preserve the previous file before saving"));
+        }
+    }
+    if (Pending.Num() && !UEditorLoadingAndSavingUtils::SavePackages(Pending, true))
+        return CreateErrorResponse(TEXT("Project save failed. Editor retained"));
+    if (Dirty().Num() || GEditor->PlayWorld)
+        return CreateErrorResponse(TEXT("Editor changed while saving"));
+    for (const FString& File : Files)
+        if (Manager.FileSize(*File) <= 0)
+            return CreateErrorResponse(TEXT("Package file missing after save"));
+    TSharedPtr<FJsonObject> Data = MakeShared<FJsonObject>();
+    Data->SetNumberField(TEXT("pid"), Pid);
+    Data->SetStringField(TEXT("map"), Level);
+    Data->SetNumberField(TEXT("saved"), Pending.Num());
+    Data->SetBoolField(TEXT("clean"), true);
+    if (Manager.DirectoryExists(*Backup))
+        Data->SetStringField(TEXT("backup"), FPaths::ConvertRelativePathToFull(Backup));
+    return CreateSuccessResponse(Data);
+}
 
 // One game-thread sample. Separate reflected object reads can span a level transition.
 TSharedPtr<FJsonObject> FRelayPIERuntimeAction::ExecuteInternal(const TSharedPtr<FJsonObject>& Params, FMCPEditorContext& Context)

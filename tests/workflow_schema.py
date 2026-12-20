@@ -74,6 +74,8 @@ with tempfile.TemporaryDirectory() as temp:
     verify = server.actions['project.verify_gameplay']
     assert 'project.development_status' in server.actions
     assert 'editor.get_pie_runtime' in server.actions
+    assert server.actions['editor.checkpoint_packages'].input_schema['required']==['expected_pid','map']
+    assert server.actions['project.build'].input_schema['properties']['Restart']['default']=='auto'
     assert server.actions['project.close_editor'].input_schema['required']==['pid']
     start = server.actions['project.check_game_start']
     assert start.input_schema['additionalProperties'] is False

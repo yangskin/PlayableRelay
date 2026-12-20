@@ -73,7 +73,7 @@ with TemporaryDirectory() as tmp:
         project.write_text('{"updated":true}')
         assert attempt(runner=lambda *_:dict(success=False,error='workflow_timeout'))['error']=='build_timeout'
         assert attempt()['error']=='unchanged_build_failure'
-        assert dev.close_editor(project,{'pid':42},None,None)['error']=='editor_identity_mismatch'
+        assert dev.close_editor(project,{'pid':42},None)['error']=='editor_identity_mismatch'
         def incomplete(*args):
             return dict(success=True, stdout='BUILDING project=demo log='+str(log))
         project.write_text('{}')
@@ -129,17 +129,52 @@ with TemporaryDirectory() as root:
         assert dev.current(project,42,[editor])=='current'
         assert dev.current(project,42,[dict(editor,start='1')])=='editor_predates_build'
         assert dev.current(project,42,[dict(editor,loaded=[])])=='loaded_modules_unconfirmed'
+        editor.update(role='editor',offscreen=False)
+        calls = []
+        playing = True
+        def invoke(name,params):
+            global playing
+            calls.append(name)
+            tool = 'EditorToolset.EditorAppToolset.StopPIE'
+            if name=='project.native_call':
+                assert params==dict(tool=tool,access='write',arguments={})
+                playing=False
+            if name=='editor.request_shutdown':
+                assert not playing and params==dict(expected_pid=42,force=False)
+            if name=='editor.checkpoint_packages':
+                assert not playing and params==dict(expected_pid=42,map='/Game/Test')
+                return dict(success=True,pid=42,map='/Game/Test',clean=True,saved=2,backup='copy')
+            return dict(success=True,pid=42,editor_map='/Game/Test',project_file=str(project),
+                        state='Playing' if playing else 'Stopped',provider='epic-unreal-mcp',tools=[dict(tool=tool)],
+                        schema=dict(annotations=dict(accessMode='write')),tool=tool,access='write',nativeResult={})
         with patch.object(dev,'processes',return_value=[editor]):
-            assert build()['error']=='editor_active'
-            dev.save(project,'owner',identity=dev.owner(editor))
-            def invoke(name,params):
-                assert name!='editor.request_shutdown'
-                return dict(success=True,pid=42,editor_map='/Game/Test',project_file=str(project),state='Stopped')
-            dirty=lambda *a: dict(success=True,receipt=dict(result=dict(dirty_packages=['/Game/Work'])))
-            assert dev.rebuild(project,{},dirty,invoke,no_action)['error']=='unsaved_or_unknown'
-            with patch.object(dev,'processes',return_value=[dict(editor,role='editor')]):
-                assert dev.close_editor(project,{'pid':41},dirty,invoke)['error']=='editor_identity_mismatch'
-                assert dev.close_editor(project,{'pid':42},dirty,invoke)['error']=='unsaved_or_unknown'
+            for policy in ('never','owned','offscreen'):
+                assert dev.rebuild(project,{'Restart':policy},no_action,invoke,no_action)['error']=='editor_active'
+            assert dev.close_editor(project,{'pid':41},invoke)['error']=='editor_identity_mismatch'
+            assert not calls
+            def denied(name, params):
+                if name=='project.native_call':
+                    return dict(success=False)
+                return invoke(name,params)
+            assert dev.rebuild(project,{},no_action,denied,no_action)['error']=='pie_stop_unconfirmed'
+            assert 'editor.checkpoint_packages' not in calls and 'editor.request_shutdown' not in calls
+            def unsaved(name,params):
+                if name=='editor.checkpoint_packages':
+                    return dict(success=False,error='read only')
+                return invoke(name,params)
+            playing=False
+            assert dev.close_editor(project,{'pid':42},unsaved)['error']=='save_unconfirmed'
+            assert 'editor.request_shutdown' not in calls
+        playing=True
+        calls.clear()
+        with patch.object(dev,'processes',side_effect=[[editor],[editor],[]]):
+            closed = dev.close_editor(project,{'pid':42},invoke)
+            assert closed['success'] and closed['receipt']['adopted'] and closed['receipt']['stoppedPIE']
+            assert closed['receipt']['saved']==2 and closed['receipt']['backup']=='copy'
+            assert calls.index('project.native_call')<calls.index('editor.checkpoint_packages')<calls.index('editor.request_shutdown')
+        with patch.object(dev,'processes',side_effect=[[editor],[dict(editor,start='7')]]):
+            assert dev.close_editor(project,{'pid':42},invoke)['error']=='session_changed'
+            assert calls.count('editor.request_shutdown')==1
         dev.save(project,'play',build=dev.read(project,'build')['id'],assets=dev.fingerprint(project,True),verdict='passed')
         assert dev.status(project)['lastPlay']=='passed'
         cpp.write_text('c')
