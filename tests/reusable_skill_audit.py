@@ -39,6 +39,7 @@ EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
     'skills/unreal-project-sync/references/restore.md',
     'skills/unreal-ui-assembly/references/bindings.md',
     'skills/unreal-asset-naming/scripts/check_asset_name.py',
+    'skills/unreal-validation/references/play.md',
     'skills/unreal-gameplay/references/round-switch.md',
     'skills/unreal-gameplay/references/network-and-abilities.md',
     'skills/unreal-ui-assembly/references/reference-loop.md',

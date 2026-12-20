@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "clients/workbuddy-expert"
 OUTPUT = ROOT / "dist/experts"
-CLIENT = ROOT / "dist/clients/playablerelay-workbuddy-1.0.30.zip"
+CLIENT = ROOT / "dist/clients/playablerelay-workbuddy-1.0.31.zip"
 CLIENT_SHA = "2cedc48941aa1995c286a8944d1e465562c3aa862b6b3c4e23c9e259ad6370cc"
 CONFIG = ".codebuddy-plugin/plugin.json"
 

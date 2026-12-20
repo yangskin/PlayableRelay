@@ -25,7 +25,7 @@ function Get-OpeningProjectEditor([string] $ProjectFile) {
 try {
     $request = Get-Content -LiteralPath $RequestPath -Encoding UTF8 -Raw | ConvertFrom-Json
     if (!$request -or $request -isnot [pscustomobject]) { throw 'Expected a JSON object.' }
-    if ($Action -in 'asset-workflow','open-editor','install-platforming-template-assets','install-template-assets') {
+    if ($Action -in 'build','asset-workflow','open-editor','install-platforming-template-assets','install-template-assets') {
         $bound = (Get-Item -LiteralPath $Project -ErrorAction Stop).FullName.ToUpperInvariant()
         $hasher = [Security.Cryptography.SHA256]::Create()
         try { $key = [BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($bound))).Replace('-','') }
@@ -68,7 +68,7 @@ try {
         'prepare-cpp-index'=@('EngineRoot','Target');
         'test'=@('EngineRoot','ReportDir','TestName'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
         'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
-        'discover-editor-tools'=@('EngineRoot','ReportPath','Probe'); 'open-editor'=@('EngineRoot','Mode')
+        'discover-editor-tools'=@('EngineRoot','ReportPath','Probe'); 'open-editor'=@('EngineRoot','Mode','Map')
         'install-platforming-template-assets'=@('EngineRoot'); 'install-template-assets'=@('EngineRoot','Template')
     }
     $params = @{}
@@ -150,6 +150,10 @@ try {
                 $nativePort = $reservation.LocalEndpoint.Port
             } finally { $reservation.Stop() }
             $editorArgs = @(('"' + $descriptor + '"'),'-NoLiveCoding','-ModelContextProtocolStartServer',"-ModelContextProtocolPort=$nativePort")
+            if ($params.Map) {
+                if ($params.Map -cnotmatch '^/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+$') { throw 'Expected a saved /Game map.' }
+                $editorArgs = @($editorArgs[0], $params.Map) + $editorArgs[1..($editorArgs.Count-1)]
+            }
             if ($mode -eq 'offscreen') { $editorArgs += @('-RenderOffscreen','-unattended','-nosplash','-nosound') }
             if (![Environment]::UserInteractive) { throw 'No interactive Windows desktop is available; open the project in a signed-in desktop session and retry.' }
             $launchTime = [DateTime]::Now
@@ -178,7 +182,10 @@ try {
                 throw 'The editor listener was not ready within 180 seconds. Inspect Saved/Logs and retry project.open_editor on the same project.'
             }
         }
-        'build' { if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
+        'build' {
+            $held = @(Get-OpeningProjectEditor $descriptor)
+            if ($held.Count) { throw "Bound editor active. Inspect PID $($held.ProcessId -join ',') before linking." }
+            if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
         'generate-cpp-database' { New-RelayCppDatabase @argsUE -SourceFile $params.SourceFile -Target $params.Target }
         'prepare-cpp-index' { New-RelayCppDatabase @argsUE -ProjectIndex -Target $params.Target }
         'play' { if ($params.Map) { $argsUE.Map=$params.Map }; Invoke-RelayPlay @argsUE }

@@ -16,7 +16,7 @@ if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
 $digest = '25d51b06e46773b6f8f4b994c5b00c7c9bfcae4cbf6cbff4778cb88e3704af40'
-$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.30/playablerelay-client-catalog-1.0.30.zip'
+$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.31/playablerelay-client-catalog-1.0.31.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
@@ -45,7 +45,7 @@ try {
             Codex { Join-Path $env:USERPROFILE '.agents/skills' }
             ClaudeCode { Join-Path $env:USERPROFILE '.claude/skills' }
             Copilot { Join-Path $env:USERPROFILE '.copilot/skills' }
-            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.30' }
+            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.31' }
         }
     }
     $root = [IO.Directory]::CreateDirectory($SkillsRoot).FullName
@@ -220,7 +220,7 @@ try {
     $owned=$false
     $skill = Join-Path $destination 'SKILL.md'
     if ($Mode -eq 'Install') {
-        [ordered]@{status=$installStatus;version='1.0.30';skillPath=$skill;sha256=$digest} | ConvertTo-Json
+        [ordered]@{status=$installStatus;version='1.0.31';skillPath=$skill;sha256=$digest} | ConvertTo-Json
         exit 0
     }
     $code = 'DEPLOYMENT_FAILED'

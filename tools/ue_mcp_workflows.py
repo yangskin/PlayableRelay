@@ -14,6 +14,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ue_asset_contract
+import ue_project_state as development
 
 
 def extended_path(path):
@@ -61,10 +62,10 @@ def powershell_runtime(project):
 WORKFLOWS = {
     'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
-    'build': ('Build the bound project Editor target.', ('EngineRoot','Target')),
+    'build': ('Build, diagnose and resume a clean managed offscreen editor.', ('EngineRoot','Target','Restart')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
-    'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode')),
+    'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode','Map')),
     'play': ('Launch this project in its playable mode.', ('EngineRoot','Map')),
     'test': ('Run the preset PIE check, or one fully qualified automation test by TestName, and return the engine report.', ('EngineRoot','ReportDir','TestName')),
     'find-object': ('Find named instances in the saved map, including ambiguous matches.', ('EngineRoot','Name','Map','ReportDir')),
@@ -120,7 +121,17 @@ def run_actor_handoff(project, mode, params):
 
 
 def run_capture(project, action, params):
+    verify = action == 'verify-gameplay'
+    if verify:
+        if (not isinstance(params, dict) or not isinstance(params.get('scenario'), str)
+                or not re.fullmatch('[A-Za-z0-9_-]{1,64}', params['scenario'])
+                or set(params) - {'scenario', 'route'} or type(params.get('route',0)) is not int
+                or not 0 <= params.get('route',0) <= 8):
+            return {'success':False, 'error':'invalid_scenario'}
+        action = 'capture-gameplay'
     allowed = set(CAPTURE_PROPERTIES) if action == 'capture-gameplay' else {'map', 'reportDir'}
+    if verify:
+        allowed = {'scenario','route'}
     if not isinstance(params, dict) or set(params) - allowed:
         return {'success': False, 'error': 'invalid_workflow_arguments', 'allowed': sorted(allowed)}
     if any(not isinstance(params[k], str) for k in ('map', 'reportDir') if k in params):
@@ -153,7 +164,7 @@ def run_capture(project, action, params):
         root, manifest = stack.enter_context(powershell_runtime(project))
         io_root = extended_path(root)
         for rel in ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
-                    'tools/ue_mcp_client.py', 'offline/prepare-media-tools.ps1'):
+                    'tools/ue_mcp_client.py', 'tools/ue_project_state.py', 'tools/ue_play_checks.py', 'offline/prepare-media-tools.ps1'):
             if manifest.get('files', {}).get(rel) != sha256((io_root / rel).read_bytes()).hexdigest():
                 raise ValueError(f'Installed runtime differs from the release manifest: {rel}')
         powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
@@ -165,7 +176,7 @@ def run_capture(project, action, params):
                 command.extend([flag, str(params[key])])
         with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
             request = Path(f.name)
-            json.dump({k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents') if k in params}, f)
+            json.dump({k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route') if k in params}, f)
         try:
             if action == 'capture-gameplay':
                 command.extend(['-ArgsFile', str(request)])
@@ -184,7 +195,12 @@ def run_capture(project, action, params):
         success = proc.returncode == 0 and receipt is not None and receipt.get('status') == 'passed'
         result = {'success': success, 'action': action, 'exitCode': proc.returncode}
         if receipt is not None:
-            result['receipt'] = receipt
+            if verify:
+                result['action'] = 'verify-gameplay'
+                result['receipt'] = {k:receipt[k] for k in ('status','report','runId','acceptance','capture','error','message') if k in receipt}
+                result['success'] = success and receipt.get('acceptance',{}).get('verdict') == 'passed'
+            else:
+                result['receipt'] = receipt
         diagnostic = proc.stderr.strip()
         if not receipt:
             diagnostic = (diagnostic + '\n' + proc.stdout.strip()).strip()
@@ -319,7 +335,37 @@ def register(server, project):
                     or Path(identity.get('project_file') or '').resolve() != project):
                 return {'success': False, 'exitCode': 1, 'error': 'editor_identity_mismatch',
                         'message': 'The listener did not identify the bound project and process.'}
+            if receipt.get('status') == 'started':
+                rows = development.processes(project)
+                if len(rows) == 1 and rows[0]['pid'] == receipt['pid']:
+                    development.save(project, 'owner', identity=development.owner(rows[0]))
         return result
+
+    def invoke(name, args):
+        if name == 'project.native_status':
+            from ue_native_mcp import dispatch
+            return dispatch(server, project, 'status', args)
+        result = server._execute_action(name, args)
+        if result.get('success') and isinstance(result.get('data'), dict):
+            return dict(result['data'], success=True)
+        return result
+
+    def build(params):
+        try:
+            return development.rebuild(project, params, partial(run_workflow, project),
+                                       invoke, open_editor)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+            return development.blocked('build_state_unknown', str(exc)[:350])
+
+    def status(params):
+        try:
+            return development.status(project)
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+            return development.blocked('state_unknown', str(exc)[:350])
+
+    server.register_host_action(ActionDef(id='project.development_status', command='project_development_status',
+        tags=('project','build'), description='Inspect build freshness, process ownership and last operation/play.',
+        input_schema={'type':'object','properties':{},'additionalProperties':False}, risk='low'), status)
 
     task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
     cpp_fields = {k: {'type': 'string'} for k in ('SourceFile', 'EngineRoot', 'Target')}
@@ -357,6 +403,8 @@ def register(server, project):
         schema = {'type':'object', 'properties':{f:{'type':'string'} for f in fields}, 'additionalProperties':False}
         if action == 'discover-editor-tools':
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
+        if action == 'build':
+            schema['properties']['Restart'].update(enum=['offscreen','never','owned'])
         if action == 'open-editor':
             schema['properties']['Mode']['enum'] = ['window','offscreen']
         if action == 'install-template-assets':
@@ -372,7 +420,13 @@ def register(server, project):
             schema['required'] = ['Revision','Destination']
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),
                                description=summary, input_schema=schema, risk='moderate')
-        server.register_host_action(definition, open_editor if action == 'open-editor' else partial(run_workflow, project, action))
+        server.register_host_action(definition, {'open-editor':open_editor, 'build':build}.get(action, partial(run_workflow, project, action)))
+    server.register_host_action(ActionDef(id='project.verify_gameplay', command='project_verify_gameplay',
+        tags=('project','capture'), description='Verify a fresh PIE run from Design/Playtests/<scenario>.json.',
+        input_schema={'type':'object','properties':{'scenario':{'type':'string','pattern':'^[A-Za-z0-9_-]{1,64}$'},
+            'route':{'type':'integer','minimum':0,'maximum':8}}, 'required':['scenario'],'additionalProperties':False},
+        risk='moderate'), partial(run_capture, project, 'verify-gameplay'))
+
     for action in ('capture-gameplay', 'capture-editor-viewport'):
         name = action.replace('-', '_')
         fields = CAPTURE_PROPERTIES if action == 'capture-gameplay' else {k: CAPTURE_PROPERTIES[k] for k in ('map', 'reportDir')}

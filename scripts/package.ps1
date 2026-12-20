@@ -25,6 +25,7 @@ function Get-RelayCapabilityMap {
             'skills/unreal-model-generation/references/conversion.md',
             'skills/unreal-project-sync/references/restore.md',
             'skills/unreal-ui-assembly/references/bindings.md',
+            'skills/unreal-validation/references/play.md',
             'skills/unreal-gameplay/SKILL.md', 'skills/unreal-gameplay/references/round-switch.md',
             'skills/unreal-gameplay/references/network-and-abilities.md',
             'skills/unreal-ui-assembly/SKILL.md', 'skills/unreal-ui-assembly/references/reference-loop.md',
@@ -106,7 +107,7 @@ function Test-RelayPackage {
         'seed/AGENTS.md', 'offline/fetch-release.ps1', 'tools/verify_map.py', 'tools/ue_find_object.py',
         'tools/ue_package_playtest.py', 'tools/ue_list_editor_tools.py', 'tools/ue_native_mcp.py', 'tools/ue_playtest_prerequisites.ps1',
         'scripts/visuals.ps1','tools/ue_asset_request.py','tools/ue_mcp_workflows.py','tools/ue_mcp_client.py','tools/project_mcp_session.py','scripts/editor-workflow.ps1',
-        'tools/ue_asset_contract.py','tools/ue_asset_process.py','tools/ue_mcp_capture.py','tools/mcp_runtime_upgrade.py',
+        'tools/ue_asset_contract.py','tools/ue_asset_process.py','tools/ue_mcp_capture.py','tools/ue_project_state.py','tools/ue_play_checks.py','tools/mcp_runtime_upgrade.py',
         'offline/prepare-media-tools.ps1','offline/media-tools.lock.json')
     foreach ($group in (Get-RelayCapabilityMap).Values) { $sources += $group }
     $seedList = Join-Path $PackageRoot 'seed-files.txt'

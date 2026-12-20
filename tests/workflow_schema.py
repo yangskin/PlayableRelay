@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert not capture.handler({'inputs': [{'at': -0.5, 'key': 'E', 'event': 'press'}]})['success']
     runtime = project.parent / '.playablerelay/runtime'
     files = ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
-             'tools/ue_mcp_client.py', 'offline/prepare-media-tools.ps1')
+             'tools/ue_mcp_client.py', 'tools/ue_project_state.py', 'tools/ue_play_checks.py', 'offline/prepare-media-tools.ps1')
     for file in files:
         path = runtime / file
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as temp:
     def fake_workflow(command, **kwargs):
         assert '-NonInteractive' in command and kwargs['stdin'] == workflows.subprocess.DEVNULL
         return types.SimpleNamespace(returncode=0, stdout='ok')
-    with patch.dict('os.environ', {'SystemRoot': 'C:/Windows'}), patch.object(workflows.subprocess, 'run', fake_workflow):
+    with patch.dict('os.environ', {'SystemRoot': 'C:/Windows'}), patch.object(workflows.subprocess, 'run', fake_workflow), patch.object(workflows.development, 'processes', return_value=[]):
         assert server.actions['project.build'].handler({})['success']
     pending = {'status':'failed','error':'editor_start_pending','pid':4242,'message':'Listener warming','recovery':'Retry on the same project'}
     result = types.SimpleNamespace(returncode=1,stdout=json.dumps(pending))

@@ -1,0 +1,23 @@
+# Observable PIE scenarios
+
+Use project.development_status after interruption. Build current source with project.build. Open the saved map in the bound editor. Preserve existing PIE and pending edits. Use project.verify_gameplay with scenario "gate" for Design/Playtests/gate.json. Only use this when the game's own log exposes observable state. Otherwise capture media and report the specific evidence and gaps. Never change game rules to pass.
+
+```json
+{
+  "map": "/Game/Maps/Courtyard", "category": "LogGarden",
+  "duration": 6, "frameRate": 4, "profile": "normal",
+  "initial": {"playing": true}, "always": {"assisted": false, "speed": 120},
+  "steps": [{"moved": true}, {"checkpoint": "gate"}],
+  "inputs": [{"at": 0, "key": "W", "event": "press"},
+             {"at": 2, "key": "W", "event": "release"}]
+}
+```
+
+The game emits a line beginning with `RelayState ` followed by a flat JSON object in that category on ready and on meaningful changes. Include every invariant in every sample, derived from live values. For example `RelayState {"playing":true,"assisted":false,"speed":120}`. Verify real displacement, score changes, failure and victory from authoritative state. Use separate scenarios for separate outcomes. For restart add reloadKey and assert loss, reset and a subsequent interaction in order. No key is sent twice to recover an uncertain input. Physical mouse movement needs separate proof.
+
+- Use checks with entries like `{"blueprint":"/Game/Units/BP_Guard.BP_Guard","expect":{"Speed":120}}` and one entry per placed instance with instance instead of blueprint. Compare the live value in always. Inspect the game class and consumers separately.
+- routes lists required checkpoint names observed during play. explore lists alternative input arrays. Request route 1 through 8 for a specific alternative. The default is route 0. Missing visits do not prove a point is unreachable.
+- Set profile to assisted for any debug help. This can never yield a normal pass. Do not infer unobserved rules from an assertion.
+- baseline takes a prior default capture run ID on the same map. Compare first, middle and last frames at matching views. Brightness and contrast flags are prompts for review. Check shader warnings and HUD by eye.
+
+Read the compact verdict first. Open the indicated receipt only for diagnostics, exact observations, visual review or handoff.

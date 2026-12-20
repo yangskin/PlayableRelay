@@ -198,6 +198,8 @@ jobs:
         run: python tests/creator_brief.py
       - name: Check project-bound workflow contracts
         run: |
+          python tests/development_cycle.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/workflow_schema.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/native_editor_tools.py

@@ -17,6 +17,8 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ue_mcp_client import call, connect
+import ue_project_state as development
+import ue_play_checks as checks
 from project_mcp_session import extended_path
 
 
@@ -136,11 +138,22 @@ def verify_video(opts, run, video, samples):
         keys.append({'file':target.name,'frame':i,'sha256':sha256(target.read_bytes()).hexdigest()})
     return {'codec':stream['codec_name'],'width':stream['width'],'height':stream['height'],'frames':frames,
             'durationSeconds':duration,'maxFrameTimingErrorSeconds':round(drift,6),'changedSceneChannels':max(changes),
-            'scenePixelChangesObserved':max(changes)>0,'keyframes':keys}
+            'visual':checks.visual(regions), 'scenePixelChangesObserved':max(changes)>0,'keyframes':keys}
 
 
 def read_sequence(opts):
     request = json.loads(extended_path(opts.args_file).read_text(encoding='utf-8-sig')) if opts.args_file else {}
+    opts.spec = None
+    if isinstance(request,dict) and 'scenario' in request:
+        require(set(request) <= {'scenario','route'} and opts.action=='capture-gameplay','invalid_request','Invalid play request')
+        opts.scenario = request['scenario']
+        opts.spec,opts.scenario_hash = checks.load(opts.project, opts.scenario)
+        opts.duration = opts.spec['duration']
+        opts.fps = opts.spec.get('frameRate',4)
+        choices = [opts.spec['inputs'], *opts.spec.get('explore',[])]
+        opts.route = request.get('route',0)
+        require(type(opts.route) is int and 0 <= opts.route < len(choices),'invalid_request','Unknown route.')
+        request = {'inputs':choices[opts.route], 'logCategories':[opts.spec['category']]}
     require(isinstance(request,dict) and not (request.keys()-{'inputs','logCategories','expectedLogEvents'}),'invalid_request','Expected inputs, logCategories and/or expectedLogEvents.')
     inputs = request.get('inputs',[])
     categories = request.get('logCategories',[])
@@ -158,6 +171,18 @@ def read_sequence(opts):
         isinstance(event,dict) and set(event)=={'category','contains'} and event['category'] in categories
         and isinstance(event['contains'],str) and 0<len(event['contains'])<=256 for event in expected),
         'invalid_request','Expected ordered messages with category and contains in the requested log categories.')
+    if opts.spec:
+        held = set()
+        for step in inputs:
+            key = step['key']
+            require(key.isidentifier() and not key.startswith('Mouse') and
+                    ((key in held) == (step['event']=='release')),
+                    'unsupported_input','Use balanced keyboard presses. Physical mouse deltas are unverified.')
+            if step['event']=='press':
+                held.add(key)
+            else:
+                held.remove(key)
+        require(not held,'unsupported_input','Release every key.')
     return inputs,list(dict.fromkeys(['LogMCP',*categories])),expected
 
 
@@ -224,6 +249,22 @@ def encode_in_directory(opts, run, frames):
     return {'file':video.name,'sha256':sha256(video.read_bytes()).hexdigest(),**result}
 
 
+START = 'EditorToolset.EditorAppToolset.StartPIE'
+STOP = 'EditorToolset.EditorAppToolset.StopPIE'
+
+
+async def ready_world(session, record):
+    until = time.monotonic()+30
+    while time.monotonic()<until:
+        listing = await native(session,'capture.worlds',{},record['runId'])
+        worlds = [row for row in world_entries(listing) if row.get('worldType')=='PIE']
+        require(len(worlds)<=1, 'ambiguous_pie', 'Choose a single player PIE session.')
+        if worlds and worlds[0].get('canCapture',worlds[0].get('bCanCapture')):
+            return worlds[0]
+        await asyncio.sleep(.08)
+    raise CaptureError('pie_world_unavailable','No single capturable PIE world.')
+
+
 async def record_game(session, opts, run, record, world, inputs, evidence):
     directory = run/'frames'
     directory.mkdir()
@@ -235,26 +276,45 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
     next_input = 0
     next_frame = start
     last_marker = start-2
-    next_log = start
+    next_log = start+0.6
+    record['inputs'] = events
+    record['reloads'] = []
+    clock = None
+    last_ack = start
+    game_elapsed = 0
+    reload_pending = False
+    record['clockConfirmed'] = False
     try:
         while time.monotonic()<deadline or next_input<len(inputs):
             now = time.monotonic()
-            if next_input<len(inputs) and start+inputs[next_input]['at']<=now:
+            elapsed = game_elapsed + (now-last_ack) if clock is not None else now-start
+            if frames and next_input<len(inputs) and elapsed>=inputs[next_input]['at'] and not reload_pending:
+                require(now < deadline+2, 'input_deadline','Input deadline missed. Review timing.')
                 step = inputs[next_input]
                 next_input += 1
+                if step['event']=='press':
+                    held.add(step['key'])
                 reply = await action(session,'editor.send_pie_key',{'key':step['key'],'event':step['event'],'_evidence_id':record['runId']})
                 events.append({'secondsFromStartAck':round(time.monotonic()-start,3),'key':step['key'],
                                'event':step['event'],'handled':reply.get('handled'),'world':reply.get('world')})
-                if step['event']=='press':
-                    held.add(step['key'])
-                else:
+                events[-1].update(gameSeconds=round(elapsed,3), scheduled=step['at'])
+                if step['event']=='release':
                     held.discard(step['key'])
+                elif step['key']==(opts.spec or {}).get('reloadKey'):
+                    # A map transition can reuse the same path. Never repeat the press.
+                    reload_pending = True
+                    await asyncio.sleep(.25)
+                    next_frame = time.monotonic()
                 continue
-            if now>=next_log:
+            require(now < deadline+2, 'input_deadline','No current world clock for pending inputs.')
+            if now>=next_log and not reload_pending:
                 await collect_logs(session,evidence)
                 next_log = now+0.8
                 continue
-            if now<deadline and now>=next_frame:
+            if (now<deadline or reload_pending) and now>=next_frame:
+                if frames and (reload_pending or inputs):
+                    world = (await ready_world(session, record))['world']
+                    now = time.monotonic()
                 images = []
                 evidence_id = record['runId'] if now-last_marker>=2 else None
                 if evidence_id:
@@ -265,13 +325,30 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                 if frames:
                     require((info['width'],info['height'])==(frames[0]['width'],frames[0]['height']),
                             'viewport_resized','Keep the PIE viewport at one size while recording.')
+                stamp = frame.get('returnValue',{}).get('metadata',{}).get('worldTimeSeconds')
+                if isinstance(stamp,(float,int)):
+                    if clock is not None:
+                        changed = world != frames[-1]['world'] or stamp < clock
+                        if changed:
+                            record['reloads'].append({'frame':len(frames),'before':clock,'after':stamp})
+                            reload_pending = False
+                        else:
+                            game_elapsed += stamp-clock
+                            if stamp>clock:
+                                record['clockConfirmed'] = True
+                    clock = stamp
+                    last_ack = time.monotonic()
+                if reload_pending:
+                    require(time.monotonic()-start-events[-1]['secondsFromStartAck']<5,
+                            'reload_unconfirmed','World generation did not change. Check before sending more input.')
+                info.update(world=world,worldTimeSeconds=stamp)
                 frames.append({**info,'file':'frames/'+path.name,'requestSeconds':round(now-start,6),
                                'ackSeconds':round(time.monotonic()-start,6)})
                 next_frame = now+1/opts.fps
                 continue
-            wake = min(next_frame,deadline)
-            if next_input<len(inputs):
-                wake = min(wake,start+inputs[next_input]['at'])
+            wake = next_frame
+            if next_input<len(inputs) and not reload_pending:
+                wake = min(wake,now+max(.01,inputs[next_input]['at']-elapsed))
             await asyncio.sleep(max(0,wake-time.monotonic()))
     finally:
         for key in held:
@@ -292,9 +369,14 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
 async def capture(opts, run, record):
     inputs,categories,expected = read_sequence(opts)
     evidence = {category:{} for category in categories}
+    record['acceptance'] = {'verdict':'inconclusive' if opts.spec else 'not_requested'}
+    if opts.spec:
+        record.update(scenario=opts.scenario, route=opts.route, profile=opts.spec['profile'])
+        opts.map = opts.spec['map']
     require(2<=opts.duration<=90 and 1<=opts.fps<=30,'invalid_request','Use a duration of 2–90 seconds and 1–30 fps.')
     async with connect(opts.project) as session:
         identity = await action(session,'editor.get_project_identity',{})
+        require(Path(identity['project_file']).resolve()==opts.project,'project_mismatch','Unexpected live project.')
         record['editorPid'] = identity['pid']
         record['engine'] = identity['engine_version']
         record['map'] = identity.get('editor_map')
@@ -311,19 +393,19 @@ async def capture(opts, run, record):
                 record['viewMetadata'] = {k:v for k,v in result.get('returnValue',{}).items() if k!='image'}
             else:
                 state = await action(session,'editor.get_pie_state',{})
-                if state.get('state')=='Stopped':
-                    await action(session,'editor.start_pie',{'mode':'SelectedViewport','_evidence_id':record['runId']})
-                    opened = True
-                until = time.monotonic()+45
-                worlds = []
-                while not worlds and time.monotonic()<until:
-                    listing = await native(session,'capture.worlds',{},record['runId'])
-                    worlds = [node for node in world_entries(listing) if node.get('worldType')=='PIE' and node.get('canCapture',node.get('bCanCapture'))]
-                    if not worlds:
-                        await asyncio.sleep(.3)
-                require(len(worlds)==1,'pie_world_unavailable','Expected one renderable PIE world in the bound project.')
-                record['world'] = worlds[0]
-                frames = await record_game(session,opts,run,record,worlds[0]['world'],inputs,evidence)
+                require(state.get('state')=='Stopped','active_pie','Preserve the existing session. Start a fresh run later.')
+                for tool in (START,STOP):
+                    await checks.epic(action,session,identity['pid'],tool,access='write')
+                if opts.spec:
+                    await checks.verify_scope(action,session,opts,record,'before')
+                await native(session,'capture.worlds',{},record['runId'])
+                state = await action(session,'editor.get_pie_state',{})
+                require(state.get('state')=='Stopped','active_pie','Concurrent session detected.')
+                await checks.epic(action,session,identity['pid'],START,{'options':{
+                    'bSimulate':False,'playMode':'PlayMode_InEditorFloating','warmupSeconds':0}},'write')
+                opened = True
+                record['world'] = await ready_world(session,record)
+                frames = await record_game(session,opts,run,record,record['world']['world'],inputs,evidence)
         finally:
             primary_error = sys.exc_info()[1]
             try:
@@ -352,15 +434,27 @@ async def capture(opts, run, record):
             finally:
                 if opened:
                     try:
-                        record['pieStop'] = await action(session,'editor.stop_pie',{})
+                        live = await action(session,'editor.get_project_identity',{})
+                        require(live.get('pid')==identity['pid'],'editor_changed','Do not stop another process.')
+                        record['pieStop'] = await checks.epic(action,session,identity['pid'],STOP,{},'write')
+                        until = time.monotonic()+20
+                        while (await action(session,'editor.get_pie_state',{})).get('state') != 'Stopped':
+                            require(time.monotonic()<until,'pie_stop_pending','Check the existing PIE.')
+                            await asyncio.sleep(.2)
                     except Exception as stop_error:
                         record['pieStopError'] = str(stop_error)
                         if primary_error is None:
                             raise
 
+        if opts.spec:
+            await checks.verify_scope(action,session,opts,record,'after')
     if frames:
         record['video'] = encode_frames(opts,run,frames)
+    record['capture'] = 'passed'
     check_expected_events(events,expected)
+    if opts.spec:
+        checks.compare(opts.project,opts.spec,record)
+        record['acceptance'] = checks.assess(opts.spec,events,record)
 
 
 def world_entries(node):
@@ -387,14 +481,22 @@ def main():
     parser.add_argument('--ffmpeg')
     parser.add_argument('--ffprobe')
     opts=parser.parse_args()
+    opts.project=opts.project.resolve(strict=True)
     run_id=uuid4().hex
     run=extended_path(opts.report_dir or opts.project.resolve().parent/'Saved/PlayableRelay/Captures')/run_id
     record={'schema':1,'provider':'ue-editor-mcp','source':'Epic SceneCaptureToolset','status':'failed',
             'action':opts.action,'runId':run_id,'startedUtc':utc(),'report':str(run/'receipt.json')}
     try:
         run.mkdir(parents=True)
-        asyncio.run(capture(opts,run,record))
-        record['status']='passed'
+        with development.operation(opts.project,'capture',run_id):
+            try:
+                asyncio.run(capture(opts,run,record))
+                record['status']='passed'
+            finally:
+                if getattr(opts,'spec',None):
+                    development.save(opts.project,'play',report=record['report'],
+                                     verdict=record.get('acceptance',{}).get('verdict','inconclusive'),
+                                     **record.get('scope',{}))
     except Exception as exc:
         while getattr(exc,'exceptions',None):
             exc=exc.exceptions[0]

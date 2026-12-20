@@ -449,6 +449,7 @@ function Invoke-RelayBuild {
     $ubt = Join-Path $Engine.Root 'Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'
     $logs = [IO.Directory]::CreateDirectory((Join-Path $descriptor.DirectoryName 'Saved/Logs'))
     $log = Join-Path $logs.FullName ('RelayBuild-' + [guid]::NewGuid().ToString('N') + '.log')
+    Write-Output "RELAY_ENGINE=$($Engine.Root)"
     Write-Output "BUILDING project=$($descriptor.FullName) selector=$selector log=$log"
     for ($attempt=0; $attempt -lt 3; $attempt++) {
         & $runner $ubt $selector Win64 Development "-Project=$($descriptor.FullName)" -WaitMutex -NoHotReloadFromIDE "-Log=$log" |
