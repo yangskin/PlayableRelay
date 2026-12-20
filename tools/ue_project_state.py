@@ -438,6 +438,17 @@ def stop_play(pid, invoke):
     return False
 
 
+@contextmanager
+def watch_exit(pid):
+    """Pin the original Windows process before requesting exit. No terminate access."""
+    import _winapi
+    handle = _winapi.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    try:
+        yield lambda ms: _winapi.WaitForSingleObject(handle, ms)==_winapi.WAIT_OBJECT_0
+    finally:
+        _winapi.CloseHandle(handle)
+
+
 def shutdown(project, row, invoke, policy, *, remember=False):
     pid = row['pid']
     if (policy == 'never' or (policy == 'offscreen' and not row['offscreen'])
@@ -475,26 +486,20 @@ def shutdown(project, row, invoke, policy, *, remember=False):
                     adopted=read(project, 'owner').get('identity')!=owner(row))
     if check.get('backup'):
         recovery['backup'] = check['backup']
-    if remember:
-        save(project, 'resume', **resume)
-    save(project, 'closing', identity=owner(row), **recovery)
-    reply = invoke('editor.request_shutdown', {'expected_pid':pid, 'force':False})
-    if not reply.get('success'):
-        return blocked('shutdown_unconfirmed', 'Inspect the existing editor. Do not repeat shutdown.', pid=pid)
-    until = time.monotonic() + 60
-    while True:
-        try:
-            remaining = processes(project)
-        except RuntimeError:
-            # The PID can exit between Win32_Process enumeration and Get-Process.
-            remaining = None
-        if remaining == []:
-            break
-        if remaining and any(owner(p)!=owner(row) for p in remaining):
-            return blocked('session_changed','A new editor or build started during shutdown.')
-        if time.monotonic() >= until:
-            return blocked('exit_pending', 'Check for cancellation or a save prompt.', pid=pid)
-        time.sleep(.6)
+    with watch_exit(pid) as exited:
+        if remember:
+            save(project, 'resume', **resume)
+        save(project, 'closing', identity=owner(row), **recovery)
+        reply = invoke('editor.request_shutdown', {'expected_pid':pid, 'force':False})
+        if not exited(90000 if reply.get('success') else 5000):
+            return blocked('exit_pending' if reply.get('success') else 'shutdown_unconfirmed',
+                           'Inspect the shutdown receipt. Do not repeat the request.', pid=pid)
+    # Path and module information becomes incomplete while the process is exiting.
+    # Use the signalled handle as proof of exit and inspect new project work separately.
+    remaining = processes(project)
+    if remaining:
+        return blocked('project_busy','The original editor exited. Wait for new project work.',
+                       exitedPid=pid, pids=[p['pid'] for p in remaining])
     save(project, 'closing')
     save(project, 'owner')
     if not remember:

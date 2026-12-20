@@ -1,6 +1,8 @@
 """Windows CI contracts for interrupted builds, stale evidence and gameplay verdicts."""
 from pathlib import Path
 import asyncio
+from contextlib import nullcontext
+import subprocess
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -11,6 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 import ue_project_state as dev
 import ue_game_entry as entry
 import ue_play_checks as play
+
+with subprocess.Popen([sys.executable,'-c','import sys;sys.stdin.read()'],stdin=subprocess.PIPE) as child:
+    with dev.watch_exit(child.pid) as exited:
+        assert not exited(0)
+        child.stdin.close()
+        assert exited(10000)
 
 failure = r"""
 Compile action will retry without UBA
@@ -167,7 +175,8 @@ with TemporaryDirectory() as root:
             assert 'editor.request_shutdown' not in calls
         playing=True
         calls.clear()
-        with patch.object(dev,'processes',side_effect=[[editor],[editor],[]]):
+        with patch.object(dev,'processes',side_effect=[[editor],[editor],[]]), \
+                patch.object(dev,'watch_exit',return_value=nullcontext(lambda ms: True)):
             closed = dev.close_editor(project,{'pid':42},invoke)
             assert closed['success'] and closed['receipt']['adopted'] and closed['receipt']['stoppedPIE']
             assert closed['receipt']['saved']==2 and closed['receipt']['backup']=='copy'
@@ -175,6 +184,11 @@ with TemporaryDirectory() as root:
         with patch.object(dev,'processes',side_effect=[[editor],[dict(editor,start='7')]]):
             assert dev.close_editor(project,{'pid':42},invoke)['error']=='session_changed'
             assert calls.count('editor.request_shutdown')==1
+        with patch.object(dev,'processes',return_value=[editor]), \
+                patch.object(dev,'watch_exit',return_value=nullcontext(lambda ms: False)):
+            assert dev.close_editor(project,{'pid':42},invoke)['error']=='exit_pending'
+            assert dev.close_editor(project,{'pid':42},invoke)['error']=='exit_pending'
+            assert calls.count('editor.request_shutdown')==2
         dev.save(project,'play',build=dev.read(project,'build')['id'],assets=dev.fingerprint(project,True),verdict='passed')
         assert dev.status(project)['lastPlay']=='passed'
         cpp.write_text('c')
