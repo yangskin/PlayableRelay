@@ -2,9 +2,9 @@
 
 Copy one of these requests into an agent that can run commands on your Windows PC.
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.1/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.31 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.1/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.31 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 For a custom location, append the desired project and SDD paths. For example, “新项目放在 D:\UnrealProjects\MyGame，设计文档放在 D:\Design\MyGame。” Use your own empty directories. For an existing project, ask for a check in its current directory.
 
@@ -34,8 +34,8 @@ For a matching native skill, use the installed `scripts/start-project.ps1` for `
 $client = 'Codex'
 $project = Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'
 $sdd = 'Design/SDD'
-$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/c8801a5aca8bf4cfc2b8678116ed009ab40243c5/install.ps1'
-$expected = 'c67f81bcc0162a9ac851e364d916393711255398469bc8377a1773aa041d5a98'
+$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/e4d41bac50ce769468809c7dfd780c6bc4195a88/install.ps1'
+$expected = '3377fb25e802c04b32a66d45cc8f3103c061900ae86d681b39fec2771852903f'
 $file = Join-Path ([IO.Path]::GetTempPath()) ('playablerelay-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $web = New-Object Net.WebClient

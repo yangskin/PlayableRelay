@@ -31,7 +31,7 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 首次使用 Codex 且尚未安装插件时，可发送包含公开安装指南的请求。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.1/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 完成标志是独立验证返回 `ready`、`nextAction` 为 `null`，并给出工程目录和 `.uproject` 路径。打开这个目录后即可说「帮我保存并同步」。Git LFS 还原覆盖已提交并推送的文件。未跟踪文件和编辑器中尚未保存的改动需要另行保存。[远端验收记录](../docs/validation/workbuddy-readme-105.md)
 

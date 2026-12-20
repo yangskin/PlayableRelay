@@ -56,7 +56,7 @@
 
 首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.1/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
@@ -82,7 +82,7 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.31 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.1/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.31 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 

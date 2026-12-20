@@ -26,8 +26,7 @@ def check(work, candidate):
         with urlopen(url, timeout=30) as download:
             installer.write_bytes(download.read())
     assert installer.read_bytes() == (ROOT / "install.ps1").read_bytes()
-    if not candidate:
-        assert sha256(installer.read_bytes()).hexdigest() == digest
+    assert sha256(installer.read_bytes()).hexdigest() == digest, "Pin the candidate installer bytes in INSTALL.md before release."
     script = installer.read_text(encoding="utf-8")
     catalog_url = re.search(r"\$url = '(https://github\.com/yangskin/PlayableRelay/releases/download/[^']+)'", script)[1]
     catalog_digest = re.search(r"\$digest = '([0-9a-f]{64})'", script)[1]
@@ -59,6 +58,7 @@ def check(work, candidate):
     assert first["version"] == json.loads((ROOT / "clients/marketplace.json").read_text(encoding="utf-8"))["version"]
     assert run("Install", "-Archive", catalog)["status"] == "reused"
     for version, tag, prior_digest in (
+        ("1.0.30", "clients-v1.0.30", "25d51b06e46773b6f8f4b994c5b00c7c9bfcae4cbf6cbff4778cb88e3704af40"),
         ("1.0.29", "clients-v1.0.29", "80df9d1621b83e75132603aaa51e60d9985dd8ec5389b8483d29f9cb2a0b8d24"),
         ("1.0.28", "clients-v1.0.28", "7833d7d1ef776914ae328be7a8bf0a55cf54523cf014d40e829df553fd8ffaf3"),
         ("1.0.27", "clients-v1.0.27", "bb6faec1fda0e6b79ebc1e54a7f9ba54df37ad5c63dd48b6e6a540fa425e6154"),
