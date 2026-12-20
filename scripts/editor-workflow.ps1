@@ -151,7 +151,7 @@ try {
             } finally { $reservation.Stop() }
             $editorArgs = @(('"' + $descriptor + '"'),'-NoLiveCoding','-ModelContextProtocolStartServer',"-ModelContextProtocolPort=$nativePort")
             if ($params.Map) {
-                if ($params.Map -cnotmatch '^/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+$') { throw 'Expected a saved /Game map.' }
+                if ($params.Map -cnotmatch '^/Game/(?:\w+/)*\w+$') { throw 'Expected a saved /Game map.' }
                 $editorArgs = @($editorArgs[0], $params.Map) + $editorArgs[1..($editorArgs.Count-1)]
             }
             if ($mode -eq 'offscreen') { $editorArgs += @('-RenderOffscreen','-unattended','-nosplash','-nosound') }

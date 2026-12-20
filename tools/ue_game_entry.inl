@@ -31,6 +31,18 @@ TSharedPtr<FJsonObject> FRelayCheckpointAction::ExecuteInternal(const TSharedPtr
             Maps.AddUnique(Package);
         return Maps;
     };
+    // Untitled levels have no destination for SavePackages. Allocate a fresh
+    // recovery map only for a modified, unnamed editor world.
+    bool bRecoveredMap = false;
+    if (Level.StartsWith(TEXT("/Temp/Untitled")) && World->GetOutermost()->IsDirty())
+    {
+        Level = TEXT("/Game/Maps/L_Recovery_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        if (FPackageName::DoesPackageExist(Level) ||
+            !UEditorLoadingAndSavingUtils::SaveMap(World, Level) ||
+            World->GetOutermost()->GetName() != Level || !FPackageName::DoesPackageExist(Level))
+            return CreateErrorResponse(TEXT("Cannot persist the new level. Editor retained"));
+        bRecoveredMap = true;
+    }
     const TArray<UPackage*> Pending = Dirty();
     TArray<FString> Files;
     const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir());
@@ -66,7 +78,7 @@ TSharedPtr<FJsonObject> FRelayCheckpointAction::ExecuteInternal(const TSharedPtr
     TSharedPtr<FJsonObject> Data = MakeShared<FJsonObject>();
     Data->SetNumberField(TEXT("pid"), Pid);
     Data->SetStringField(TEXT("map"), Level);
-    Data->SetNumberField(TEXT("saved"), Pending.Num());
+    Data->SetNumberField(TEXT("saved"), Pending.Num() + (bRecoveredMap ? 1 : 0));
     Data->SetBoolField(TEXT("clean"), true);
     if (Manager.DirectoryExists(*Backup))
         Data->SetStringField(TEXT("backup"), FPaths::ConvertRelativePathToFull(Backup));

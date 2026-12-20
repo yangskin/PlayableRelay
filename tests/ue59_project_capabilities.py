@@ -236,7 +236,9 @@ async def check(project, output, probe=None):
                 save()
                 probe = startup.get('receipt',{})
                 assert probe.get('editorPid')==opened['pid'] and probe.get('image'), startup
-                assert probe['checkpoint']['clean'] and probe['checkpoint']['pid']==opened['pid'], probe
+                detail = json.loads(Path(probe['report']).read_text(encoding='utf-8'))
+                assert detail['checkpoint']['clean'] and detail['checkpoint']['pid']==opened['pid'], detail
+                assert detail.get('runId')==probe.get('runId') and not detail.get('pieStopError'), detail
                 actual = probe['entry']['actual']
                 assert actual['map']==identity['editor_map'] and actual['begun'] and actual['controller'], actual
                 assert actual['gameMode'] and 'pawn' in actual and 'possessed' in actual

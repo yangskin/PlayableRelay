@@ -57,12 +57,12 @@ async def invoke(server_name, tool, arguments):
 async def main():
     if mode == "editor-session":
         # Keep the owning stdio server alive until the Editor has been verified
-        # and, where the installed action supports it, safely closed.
+        # and its actual exit has been confirmed before running Automation.
         async with open_session("ue-editor-mcp") as call:
             opened = None
             try:
                 for action in ('project.open_editor', 'editor.get_project_identity', 'editor.get_actors',
-                               'project.native_status', 'project.native_schema', 'project.native_call'):
+                               'project.native_status', 'project.native_schema', 'project.native_call', 'project.close_editor'):
                     schema = await call("ue_actions_schema", {"action_id": action})
                     if not schema.get("success"):
                         raise RuntimeError("Required editor action unavailable: " + action)
@@ -97,24 +97,12 @@ async def main():
                 print('UE_NATIVE_MCP_OK ' + json.dumps(status), flush=True)
             finally:
                 if opened and opened.get("status") == "started":
-                    reason = "safe_shutdown_refused_or_unavailable"
-                    try:
-                        schema = await call("ue_actions_schema", {"action_id": "editor.request_shutdown"})
-                        props = schema.get("input_schema", {}).get("properties", {})
-                        if not schema.get("success") or not {"expected_pid", "force"} <= props.keys():
-                            raise RuntimeError("Identity-guarded shutdown unavailable")
-                        identity = await call("ue_actions_run", {"action_id": "editor.get_project_identity", "params": {}})
-                        pid = identity.get("pid") or identity.get("data", {}).get("pid")
-                        if not identity.get("success") or pid != opened["pid"]:
-                            raise RuntimeError("Editor identity changed")
-                        closed = await call("ue_actions_run", {"action_id": "editor.request_shutdown", "params": {
-                            "expected_pid": pid, "force": False}})
-                        if not closed.get("success"):
-                            raise RuntimeError("Editor shutdown refused")
-                        reason = "shutdown_requested_check_log_for_cancellation"
-                    except Exception:
-                        pass
-                    print("UE_MCP_EDITOR_CLEANUP pid=" + str(opened["pid"]) + " status=" + reason, flush=True)
+                    pid = opened["pid"]
+                    closed = await call("ue_actions_run", {"action_id": "project.close_editor", "params": {"pid": pid}})
+                    receipt = closed.get("receipt") or {}
+                    if not closed.get("success") or receipt.get("status") != "closed" or receipt.get("pid") != pid:
+                        raise RuntimeError("Editor exit unconfirmed before Automation: " + str(closed))
+                    print("UE_MCP_EDITOR_CLEANUP pid=" + str(pid) + " status=closed", flush=True)
         return
     if mode == "containment":
         data = await invoke("project-memory-mcp", "memory_read", {"operation": "get", "path": "../relay-outside-probe.txt"})

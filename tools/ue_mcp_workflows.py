@@ -374,6 +374,9 @@ def register(server, project):
     def open_locked(params):
         if not isinstance(params,dict):
             return development.blocked('invalid_workflow_arguments','Read project.open_editor schema.')
+        if (set(params)-{'EngineRoot','Map','Mode'} or params.get('Mode','window') not in ('window','offscreen')
+                or not all(isinstance(v,str) and v for v in params.values())):
+            return development.blocked('invalid_workflow_arguments','Check the editor mode, engine and map.')
         if 'Map' in params:
             report = entry.plan(project, params['Map'])
             if entry.startup_error(report):
@@ -384,6 +387,13 @@ def register(server, project):
             return development.blocked('project_busy','Inspect bound processes before launching.', pids=[p['pid'] for p in rows])
         if rows and development.read(project,'closing').get('identity') == development.owner(rows[0]):
             return development.blocked('exit_pending','Inspect the existing shutdown request.',pid=rows[0]['pid'])
+        if rows and params.get('Map'):
+            live = invoke('editor.get_project_identity', {})
+            if (live.get('pid')==rows[0]['pid'] and live.get('editor_map')
+                    and live['editor_map']!=params['Map']):
+                closed = development.shutdown(project,rows[0],invoke,'auto')
+                if not closed.get('success'):
+                    return closed
         result = run_workflow(project, 'open-editor', params)
         if result.get('success'):
             receipt = result.get('receipt') or {}
@@ -449,7 +459,7 @@ def register(server, project):
                     result['editor'] = closed['receipt']
                     if result.get('success') and not development.processes(project):
                         resume = closed['receipt']['resume']
-                        opened = open_locked(dict(Map=resume['map'], Mode=resume['mode'],
+                        opened = open_locked(dict(Mode=resume['mode'], **({'Map':resume['map']} if resume['map'] else {}),
                                                   **{k:v for k,v in params.items() if k=='EngineRoot'}))
                         result['resumed'] = opened.get('receipt') or opened.get('error')
                         if not opened.get('success'):

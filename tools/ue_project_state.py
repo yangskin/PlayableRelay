@@ -461,11 +461,12 @@ def shutdown(project, row, invoke, policy, *, remember=False):
     if not level:
         return blocked('map_unknown', 'Inspect the bound map and save destination.', pid=pid)
     check = invoke('editor.checkpoint_packages', {'expected_pid':pid, 'map':level})
+    level = check.get('map') or ''
     if (not check.get('success') or check.get('pid')!=pid or not check.get('clean')
-            or not check.get('map') or not re.fullmatch(r'/Game/(?:\w+/)*\w+',check['map'])):
+            or not re.fullmatch(r'/Game/(?:\w+/)*\w+|/Temp/Untitled\w*|/Engine/Maps/Entry',level)):
         return blocked('save_unconfirmed', 'Editor retained. Inspect package paths and write permissions.',
                        pid=pid, detail=check.get('message') or check.get('error'))
-    resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=check['map'])
+    resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=level if level.startswith('/Game/') else '')
     latest = processes(project)
     if (len(latest)!=1 or owner(latest[0])!=owner(row)
             or invoke('editor.get_pie_state', {}).get('state')!='Stopped'):
@@ -481,7 +482,16 @@ def shutdown(project, row, invoke, policy, *, remember=False):
     if not reply.get('success'):
         return blocked('shutdown_unconfirmed', 'Inspect the existing editor. Do not repeat shutdown.', pid=pid)
     until = time.monotonic() + 60
-    while processes(project):
+    while True:
+        try:
+            remaining = processes(project)
+        except RuntimeError:
+            # The PID can exit between Win32_Process enumeration and Get-Process.
+            remaining = None
+        if remaining == []:
+            break
+        if remaining and any(owner(p)!=owner(row) for p in remaining):
+            return blocked('session_changed','A new editor or build started during shutdown.')
         if time.monotonic() >= until:
             return blocked('exit_pending', 'Check for cancellation or a save prompt.', pid=pid)
         time.sleep(.6)
