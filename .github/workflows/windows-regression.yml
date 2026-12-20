@@ -315,6 +315,7 @@ jobs:
         run: |
           uv run --locked --managed-python --python 3.15.2 python tools/package_workbuddy_expert.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content dist/experts/SHA256SUMS
           uv run --locked --managed-python --python 3.15.2 --with pyyaml==6.0.3 python tests/workbuddy_expert.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ($env:GITHUB_EVENT_NAME -eq 'release' -and $env:GITHUB_REF_NAME -like 'clients-v*') {

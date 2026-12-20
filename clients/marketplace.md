@@ -12,7 +12,7 @@
 
 [标准专家 1.0.24](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-expert-1.0.24.zip) 已内置技能。[轻量专家 1.0.24](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-expert-1.0.24-lite.zip) 需配合独立技能使用。下载后请核对[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/EXPERT-SHA256SUMS)。
 
-[playablerelay-workbuddy-1.0.32.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-1.0.32.zip) 为 2,784,810 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/SHA256SUMS) 中的 SHA-256 为 `925ea4af1029cd32497a0f80d8150e3380caf1e3f600da08ff8995cfe0b2753f`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
+[playablerelay-workbuddy-1.0.32.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-1.0.32.zip) 为 2,791,512 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/SHA256SUMS) 中的 SHA-256 为 `c1eeb21fb96b58f783f8342048c9438693906336214534d90795611085477f25`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
 
 ## 用户怎么安装
 
