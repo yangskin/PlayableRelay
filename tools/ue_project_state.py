@@ -208,10 +208,26 @@ def status(project):
     rows = processes(project)
     last = read(project, 'operation')
     check = read(project, 'play')
+    state = current(project, rows[0]['pid'] if rows else None, rows)
+    if check.get('name'):
+        path = project.parent / 'Design/Playtests' / (check['name'] + '.json')
+        if (not re.fullmatch('[A-Za-z0-9_-]{1,64}', check['name']) or
+                not path.is_file() or digest(path) != check.get('scenario')):
+            check['verdict'] = 'stale'
     if check and (check.get('build') != read(project, 'build').get('id')
-                  or check.get('assets') != fingerprint(project, True) or current(project) != 'current'):
+                  or check.get('assets') != fingerprint(project, True) or state != 'current'):
         check['verdict'] = 'stale'
-    return dict(success=True, build=current(project, rows[0]['pid'] if rows else None, rows),
+    if last.get('phase') not in (None,'finished'):
+        import msvcrt
+        with (directory(project) / 'operation.lock').open('a+b') as lease:
+            lease.seek(0)
+            try:
+                msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                last['state'] = 'active'
+            else:
+                last['state'] = 'interrupted_check_processes'
+    return dict(success=True, build=state,
                 processes=[dict(pid=p['pid'], owned=read(project, 'owner').get('identity') == owner(p))
                            for p in rows], operation={k:v for k,v in last.items() if k != 'project'},
                 lastBuild=read(project, 'attempt').get('summary'), lastPlay=check.get('verdict'),
@@ -219,10 +235,14 @@ def status(project):
 
 
 def rebuild(project, params, workflow, invoke, reopen):
+    if not isinstance(params,dict) or not all(isinstance(v,str) for v in params.values()):
+        return blocked('invalid_workflow_arguments', 'Use named build options.')
     params = dict(params)
     policy = params.pop('Restart', 'offscreen')
     if policy not in ('never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target'}:
         return blocked('invalid_workflow_arguments', 'Read project.build schema.')
+    if params.get('Target') and not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',params['Target']):
+        return blocked('invalid_target','Use an Editor target name.')
     token = uuid4().hex
     with operation(project, 'build', token):
         return build_locked(project, params, workflow, invoke, reopen, policy, token)
@@ -243,7 +263,9 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
         pid = row['pid']
         if (policy == 'never' or (policy == 'offscreen' and not row['offscreen'])
                 or read(project, 'owner').get('identity') != owner(row)):
-            return blocked('editor_active', 'Leave user sessions intact. Resolve the open editor first.', pid=pid)
+            bound = [Path(p).name for p in row['loaded'] if Path(p).is_relative_to(project.parent)]
+            return blocked('editor_active', 'Leave user sessions intact. Resolve the open editor first.',
+                           pid=pid, loadedProjectModules=bound[:8])
         identity = invoke('editor.get_project_identity', {})
         if (not identity.get('success') or identity.get('pid') != pid
                 or Path(identity.get('project_file') or '').resolve() != project
@@ -260,9 +282,9 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
         if not snap.get('success') or dirty != []:
             return blocked('unsaved_or_unknown', 'Review unsaved packages before closing.', packages=dirty, pid=pid)
         resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=level)
-        save(project, 'resume', **resume)
         if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
             return blocked('pie_active_or_unknown', 'Check the active session.')
+        save(project, 'resume', **resume)
         reply = invoke('editor.request_shutdown', {'expected_pid':pid, 'force':False})
         if not reply.get('success'):
             return blocked('shutdown_unconfirmed', 'Inspect the existing editor. Do not repeat shutdown.', pid=pid)
@@ -284,7 +306,9 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
     if not result['success']:
         summary.update(diagnose(detail))
         issues = summary['issues']
-        prevent = any(i.get('kind') == 'source' and re.fullmatch(r'C\d{4}', i.get('code', '')) and i.get('file') for i in issues)
+        prevent = any(i.get('kind') == 'source' and i.get('code') in
+                      {'C4458','C2065','C2143','C2059','C2039','C2664','C2665','C2660','C2440'}
+                      and i.get('file') for i in issues)
         save(project, 'attempt', summary=summary, source=source, params=params, blocked=prevent)
         return blocked('build_failed', 'Correct the first diagnostic and resolve independent blockers. See log for details.',
                        receipt=summary)

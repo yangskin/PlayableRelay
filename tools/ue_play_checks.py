@@ -2,10 +2,9 @@
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
 
-from ue_project_state import current, fingerprint, read, save
+from ue_project_state import current, fingerprint, read
 
 
 def need(ok, message):
@@ -63,6 +62,8 @@ def validate(spec):
         pool = spec['explore']
         need(isinstance(pool,list) and 1 <= len(pool) <= 8 and all(
             isinstance(seq,list) and 1 <= len(seq) <= 48 for seq in pool), 'Bound exploration to eight input sequences')
+        sequences = [spec['inputs'], *pool]
+        need(all(seq not in sequences[:i] for i,seq in enumerate(sequences)), 'Each route must be distinct')
 
 
 def matches(row, expected):
@@ -92,7 +93,8 @@ def assess(spec, events, record):
         return dict(result, verdict='invalid', reason='property_mismatch')
     if not record.get('inputs') or not record.get('clockConfirmed'):
         return dict(result, reason='input_or_game_clock_unconfirmed')
-    if 'reloadKey' in spec and not record.get('reloads'):
+    if 'reloadKey' in spec and (not record.get('reloads') or not any(
+            e.get('key')==spec['reloadKey'] and e.get('event')=='press' for e in record['inputs'])):
         return dict(result, reason='world_reload_unconfirmed')
     steps = spec['steps']
     for state in states[1:]:
@@ -104,6 +106,8 @@ def assess(spec, events, record):
         return dict(result, verdict='failed', reason='unvisited', missing=missing)
     if result['completed'] != len(steps):
         return dict(result, verdict='failed', reason='unmet_step', next=steps[result['completed']])
+    if all(matches(states[0],step) for step in steps):
+        return dict(result, verdict='inconclusive', reason='no_state_transition')
     return dict(result, verdict='passed' if spec['profile']=='normal' else 'assisted')
 
 

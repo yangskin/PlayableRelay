@@ -71,6 +71,18 @@ with tempfile.TemporaryDirectory() as temp:
     assert schema['additionalProperties'] is False
     assert server.actions['project.find_object'].input_schema['required'] == ['Name']
     capture = server.actions['project.capture_gameplay']
+    verify = server.actions['project.verify_gameplay']
+    assert 'project.development_status' in server.actions
+    assert not verify.handler({'scenario':'../other'})['success']
+    assert not verify.handler({'scenario':'gate','route':9})['success']
+    def route_result(verdict):
+        return {'success':verdict=='passed','receipt':dict(acceptance=dict(verdict=verdict),
+                routeCount=3,capture='passed',scope={'build':'same'})}
+    for sequence in (['failed','passed'], ['invalid'], ['inconclusive'], ['assisted']):
+        with patch.object(workflows,'run_capture',side_effect=[route_result(v) for v in sequence]) as invoked:
+            explored = workflows.explore_routes(project,{'scenario':'gate','route':'auto'})
+            assert [item.args[-1]['route'] for item in invoked.call_args_list]==list(range(len(sequence)))
+            assert explored['success']==(sequence[-1]=='passed')
     assert capture.input_schema['properties']['inputs']['items']['required'] == ['at', 'key', 'event']
     assert server.actions['project.capture_editor_viewport'].input_schema['additionalProperties'] is False
     assert not capture.handler({'command': 'unexpected'})['success']

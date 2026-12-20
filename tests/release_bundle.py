@@ -97,7 +97,8 @@ def check_release(directory):
                      "tools/ue_asset_contract.py", "tools/ue_asset_process.py", "tools/mcp_runtime_upgrade.py",
                      "skills/unreal-asset-reimport/scripts/animation_reimport.py",
                      "skills/unreal-asset-reimport/scripts/static_mesh_reimport.py",
-                     "tools/ue_mcp_capture.py", "tools/ue_platforming_template.py", "docs/validation/agent-capture/README.md",
+                     "tools/ue_mcp_capture.py", "tools/ue_project_state.py", "tools/ue_play_checks.py",
+                     "skills/unreal-validation/references/play.md", "tools/ue_platforming_template.py", "docs/validation/agent-capture/README.md",
                      "docs/validation/agent-capture/video.mp4", "docs/validation/agent-capture/timeline.json",
                      "docs/validation/asset-visual-mcp/README.md", "docs/validation/asset-visual-mcp/reopened.png"):
             assert name in manifest["files"], name

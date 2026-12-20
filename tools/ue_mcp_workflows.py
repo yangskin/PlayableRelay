@@ -123,6 +123,8 @@ def run_actor_handoff(project, mode, params):
 def run_capture(project, action, params):
     verify = action == 'verify-gameplay'
     if verify:
+        if isinstance(params, dict) and params.get('route') == 'auto':
+            return explore_routes(project, params)
         if (not isinstance(params, dict) or not isinstance(params.get('scenario'), str)
                 or not re.fullmatch('[A-Za-z0-9_-]{1,64}', params['scenario'])
                 or set(params) - {'scenario', 'route'} or type(params.get('route',0)) is not int
@@ -197,8 +199,10 @@ def run_capture(project, action, params):
         if receipt is not None:
             if verify:
                 result['action'] = 'verify-gameplay'
-                result['receipt'] = {k:receipt[k] for k in ('status','report','runId','acceptance','capture','error','message') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope') if k in receipt}
                 result['success'] = success and receipt.get('acceptance',{}).get('verdict') == 'passed'
+                if success and not result['success']:
+                    result.update(exitCode=1, error='gameplay_' + receipt['acceptance']['verdict'])
             else:
                 result['receipt'] = receipt
         diagnostic = proc.stderr.strip()
@@ -319,6 +323,25 @@ def run_workflow(project, action, params):
         stack.close()
 
 
+def explore_routes(project, params):
+    """Follow distinct, predeclared alternatives only after a complete negative observation."""
+    attempts = []
+    for index in range(9):
+        result = run_capture(project, 'verify-gameplay', dict(params, route=index))
+        row = result.get('receipt') or {}
+        verdict = row.get('acceptance',{}).get('verdict')
+        attempts.append({'route':index,'report':row.get('report'),'verdict':verdict})
+        if index == 0:
+            scope = row.get('scope')
+        elif scope != row.get('scope'):
+            return dict(success=False, error='exploration_scope_changed', exitCode=1, attempts=attempts)
+        if (verdict != 'failed' or row.get('capture') != 'passed'
+                or index + 1 >= row.get('routeCount',1)):
+            break
+    result['attempts'] = attempts
+    return result
+
+
 def register(server, project):
     from ue_editor_mcp.registry import ActionDef
     project = Path(project).resolve(strict=True)
@@ -359,7 +382,16 @@ def register(server, project):
 
     def status(params):
         try:
-            return development.status(project)
+            report = development.status(project)
+            rows = report['processes']
+            if len(rows)==1:
+                identity = invoke('editor.get_project_identity', {})
+                if (identity.get('success') and identity.get('pid')==rows[0]['pid']
+                        and Path(identity.get('project_file') or '').resolve()==project):
+                    report.update(map=identity.get('editor_map'),pie=invoke('editor.get_pie_state',{}).get('state'))
+                else:
+                    report['listener']='unconfirmed'
+            return report
         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             return development.blocked('state_unknown', str(exc)[:350])
 
@@ -424,7 +456,7 @@ def register(server, project):
     server.register_host_action(ActionDef(id='project.verify_gameplay', command='project_verify_gameplay',
         tags=('project','capture'), description='Verify a fresh PIE run from Design/Playtests/<scenario>.json.',
         input_schema={'type':'object','properties':{'scenario':{'type':'string','pattern':'^[A-Za-z0-9_-]{1,64}$'},
-            'route':{'type':'integer','minimum':0,'maximum':8}}, 'required':['scenario'],'additionalProperties':False},
+            'route':{'enum':[0,1,2,3,4,5,6,7,8,'auto']}}, 'required':['scenario'],'additionalProperties':False},
         risk='moderate'), partial(run_capture, project, 'verify-gameplay'))
 
     for action in ('capture-gameplay', 'capture-editor-viewport'):

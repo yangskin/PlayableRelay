@@ -371,7 +371,8 @@ async def capture(opts, run, record):
     evidence = {category:{} for category in categories}
     record['acceptance'] = {'verdict':'inconclusive' if opts.spec else 'not_requested'}
     if opts.spec:
-        record.update(scenario=opts.scenario, route=opts.route, profile=opts.spec['profile'])
+        record.update(scenario=opts.scenario, route=opts.route, profile=opts.spec['profile'],
+                      routeCount=1+len(opts.spec.get('explore',[])))
         opts.map = opts.spec['map']
     require(2<=opts.duration<=90 and 1<=opts.fps<=30,'invalid_request','Use a duration of 2–90 seconds and 1–30 fps.')
     async with connect(opts.project) as session:
@@ -494,7 +495,7 @@ def main():
                 record['status']='passed'
             finally:
                 if getattr(opts,'spec',None):
-                    development.save(opts.project,'play',report=record['report'],
+                    development.save(opts.project,'play',report=record['report'],name=opts.scenario,
                                      verdict=record.get('acceptance',{}).get('verdict','inconclusive'),
                                      **record.get('scope',{}))
     except Exception as exc:
