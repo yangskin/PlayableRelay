@@ -85,7 +85,7 @@ Trace the actual entry point and one authoritative writer. Use C++ for core rule
 
 ### Execute and verify
 
-For live UE operations verify project and PID through project-bound stdio. Use Epic Unreal MCP first. Search project.native_search, inspect project.native_schema and invoke project.native_call. Use a UEEditorMCP extension only for an identified missing step. Never retry failed, denied or uncertain actions through another provider. Check PIE and unsaved packages before closing or restarting.
+Use project-bound UEEditorMCP. Without native stdio support use relay.cmd editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>" instead of a custom bridge. Verify project and PID. On dev40 project.build and project.check_game_start handle stopping PIE and saving edits. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
 
 Preserve mandatory project checks. Report compilation, actual PIE, captures and personal play separately. Skip packaging by default. Only package for an explicit request for packaging, a game release or standalone delivery. Give launch steps and controls when delivering.
 
