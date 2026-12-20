@@ -73,6 +73,12 @@ with tempfile.TemporaryDirectory() as temp:
     capture = server.actions['project.capture_gameplay']
     verify = server.actions['project.verify_gameplay']
     assert 'project.development_status' in server.actions
+    assert 'editor.get_pie_runtime' in server.actions
+    assert server.actions['project.close_editor'].input_schema['required']==['pid']
+    start = server.actions['project.check_game_start']
+    assert start.input_schema['additionalProperties'] is False
+    assert start.handler({'Map':'/Game/Missing'})['error']=='game_entry_invalid'
+    assert start.handler({'Map':'C:/Git/Game/Bad'})['error']=='game_entry_invalid'
     assert not verify.handler({'scenario':'../other'})['success']
     assert not verify.handler({'scenario':'gate','route':9})['success']
     def route_result(verdict):
@@ -90,7 +96,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert not capture.handler({'inputs': [{'at': -0.5, 'key': 'E', 'event': 'press'}]})['success']
     runtime = project.parent / '.playablerelay/runtime'
     files = ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
-             'tools/ue_mcp_client.py', 'tools/ue_project_state.py', 'tools/ue_play_checks.py', 'offline/prepare-media-tools.ps1')
+             'tools/ue_mcp_client.py', 'tools/ue_project_state.py', 'tools/ue_game_entry.py', 'tools/ue_play_checks.py', 'offline/prepare-media-tools.ps1')
     for file in files:
         path = runtime / file
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -124,12 +130,12 @@ with tempfile.TemporaryDirectory() as temp:
     (runtime / 'release-manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
     def fake_workflow(command, **kwargs):
         assert '-NonInteractive' in command and kwargs['stdin'] == workflows.subprocess.DEVNULL
-        return types.SimpleNamespace(returncode=0, stdout='ok')
+        return types.SimpleNamespace(returncode=0, stdout='BUILDING project=Demo selector=default log='+str(project.parent/'Saved/Logs'/('RelayBuild-'+'a'*32+'.log')))
     with patch.dict('os.environ', {'SystemRoot': 'C:/Windows'}), patch.object(workflows.subprocess, 'run', fake_workflow), patch.object(workflows.development, 'processes', return_value=[]):
         assert server.actions['project.build'].handler({})['success']
     pending = {'status':'failed','error':'editor_start_pending','pid':4242,'message':'Listener warming','recovery':'Retry on the same project'}
     result = types.SimpleNamespace(returncode=1,stdout=json.dumps(pending))
-    with patch.dict('os.environ', {'SystemRoot':'C:/Windows'}), patch.object(workflows.subprocess,'run',return_value=result):
+    with patch.dict('os.environ', {'SystemRoot':'C:/Windows'}), patch.object(workflows.subprocess,'run',return_value=result), patch.object(workflows.development,'processes',return_value=[]):
         response = server.actions['project.open_editor'].handler({})
         assert response['error'] == pending['error'] and response['pid'] == 4242 and response['receipt'] == pending
     (runtime / files[0]).write_text('tampered', encoding='utf-8')

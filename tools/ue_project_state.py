@@ -42,9 +42,15 @@ def operation(project, kind, token):
             msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError as exc:
             raise RuntimeError('Bound operation busy. Inspect project.development_status.') from exc
-        save(project, 'operation', id=token, phase=kind, host=os.getpid(), started=time.time())
-        yield
-        save(project, 'operation', id=token, phase='finished')
+        fields = dict(id=token, kind=kind, host=os.getpid(), started=time.time())
+        save(project, 'operation', phase=kind, **fields)
+        try:
+            yield
+        except BaseException:
+            save(project, 'operation', phase='interrupted', ended=time.time(), **fields)
+            raise
+        else:
+            save(project, 'operation', phase='finished', ended=time.time(), **fields)
 
 
 def digest(path):
@@ -120,13 +126,15 @@ def processes(project):
     $ErrorActionPreference='Stop'
     [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
     $file=$env:RELAY_BOUND_PROJECT
-    $arg='(?:^|\s)"?' + [Regex]::Escape($file) + '"?(?=\s|$)'
-    $rows=@(Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe' OR Name='dotnet.exe'" |
-      Where-Object { $_.CommandLine -match $arg -or ($_.Name -eq 'dotnet.exe' -and $_.CommandLine -match 'UnrealBuildTool' -and $_.CommandLine.IndexOf($file,[StringComparison]::OrdinalIgnoreCase) -ge 0) } |
+    $arg='(?:^|\s)"?(?:-Project="?)?' + [Regex]::Escape($file) + '"?(?=\s|$)'
+    $rows=@(Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe' OR Name='dotnet.exe' OR Name='UnrealBuildTool.exe'" |
+      Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/','\') -match $arg -and
+        ($_.Name -ne 'dotnet.exe' -or $_.CommandLine -match 'UnrealBuildTool') } |
       ForEach-Object {
         $p=Get-Process -Id $_.ProcessId
         $loaded=@($p.Modules | Where-Object {$_.ModuleName -like 'UnrealEditor-*.dll'} | ForEach-Object {$_.FileName})
-        [ordered]@{pid=$p.Id;start=$p.StartTime.ToUniversalTime().Ticks.ToString();exe=$p.Path;
+        $role = if ($_.Name -match 'dotnet|UnrealBuildTool') {'build'} elseif ($_.CommandLine -match '(?:^|\s)-game(?:\s|$)') {'game'} elseif ($_.Name -match '-Cmd' -or $_.CommandLine -match '(?:^|\s)-run=') {'commandlet'} else {'editor'}
+        [ordered]@{pid=$p.Id;start=$p.StartTime.ToUniversalTime().Ticks.ToString();exe=$p.Path;role=$role;
             offscreen=[bool]($_.CommandLine -match '(?:^|\s)-RenderOffscreen(?:\s|$)');loaded=$loaded}
       })
     ConvertTo-Json -InputObject $rows -Compress -Depth 4
@@ -176,8 +184,23 @@ def current(project, pid=None, running=None):
 def diagnose(log):
     """Keep independent compiler and linker failures, not UBT's repeated summaries."""
     errors, seen = [], set()
+    exits = {}
+    result = None
     for raw in log.splitlines():
         line = raw.strip()
+        if line.startswith('Result:'):
+            result = line[7:].strip()[:140]
+        exit_match = re.search(r'\b(Compile|Link)\b.*?Exited with error code\s+(-?\d+)', line, re.I)
+        if exit_match:
+            retry = 'retry without uba' in line.lower()
+            stage = exit_match[1].lower()
+            number = int(exit_match[2])
+            key = (stage, number, retry)
+            if key not in exits:
+                exits[key] = dict(kind='process_exit', stage=stage, exitCode=number,
+                                  retry=retry, count=0, detail=line[:280])
+            exits[key]['count'] += 1
+            continue
         code = re.search(r'\b(?:C\d{4}|LNK\d{4}|MSB\d{4}|CS\d{4}|UHT\d+)\b', line)
         if not re.search(r'\b(?:fatal error|error|exception)\b|错误|cannot open file|being used by another process', line, re.I) and not code:
             continue
@@ -212,8 +235,18 @@ def diagnose(log):
     primary = {}
     for row in errors:
         primary.setdefault(row['kind'], row)
-    return {'issues':list(primary.values())[:6], 'diagnostics':len(errors),
-            'ubaRetried':bool(re.search('retry without UBA|NoUba', log, re.I))}
+    # Keep the last actual process failure separate from UBA's earlier retry notice.
+    terminal = [row for row in exits.values() if not row['retry']]
+    issues = list(primary.values())
+    if terminal:
+        issues.insert(0 if not issues or issues[0]['kind']=='unknown' else 1, terminal[-1])
+    report = {'issues':issues[:6], 'diagnostics':len(errors)+len(terminal),
+              'ubaRetried':bool(re.search('retry without UBA|NoUba', log, re.I))}
+    if exits:
+        report['processExits'] = list(exits.values())[-6:]
+    if result:
+        report['result'] = result
+    return report
 
 
 def blocked(code, recovery, **fields):
@@ -243,8 +276,15 @@ def status(project):
                 last['state'] = 'active'
             else:
                 last['state'] = 'interrupted_check_processes'
+    if last.get('started'):
+        last['seconds'] = round((last.get('ended') or time.time()) - last['started'], 1)
+    startup = read(project,'start')
+    if startup and (state!='current' or startup.get('build') != read(project,'build').get('id')
+                    or startup.get('assets')!=fingerprint(project,True)):
+        startup['status']='stale'
     return dict(success=True, build=state,
-                processes=[dict(pid=p['pid'], owned=read(project, 'owner').get('identity') == owner(p))
+                lastStart={k:startup.get(k) for k in ('status','report','entry')} if startup else None,
+                processes=[dict(pid=p['pid'], role=p.get('role','editor'), owned=read(project, 'owner').get('identity') == owner(p))
                            for p in rows], operation={k:v for k,v in last.items() if k != 'project'},
                 lastBuild=read(project, 'attempt').get('summary'), lastPlay=check.get('verdict'),
                 report=check.get('report'))
@@ -265,56 +305,54 @@ def rebuild(project, params, workflow, invoke, reopen):
 
 
 def build_locked(project, params, workflow, invoke, reopen, policy, token):
+    change = params.pop('EnvironmentChange', '').strip()
+    if change and not 8 <= len(change) <= 240:
+        return blocked('invalid_environment_change','Describe the resolved external blocker in 8–240 characters.')
     before = {}
     source = fingerprint(project, inventory=before)
     previous = read(project, 'attempt')
     rows = processes(project)
-    if len(rows) > 1 or any(Path(p['exe']).name.lower() != 'unrealeditor.exe' for p in rows):
+    if len(rows) > 1 or any(p.get('role','editor')!='editor' or Path(p['exe']).name.lower() != 'unrealeditor.exe' for p in rows):
         return blocked('project_busy', 'Wait for existing project operations.', pids=[r['pid'] for r in rows])
-    if previous.get('blocked') and source == previous.get('source') and params == previous.get('params'):
-        return blocked('unchanged_compiler_error', 'Fix the indicated source before rebuilding.',
-                       receipt=previous['summary'])
+    same = source == previous.get('source') and params == previous.get('params')
+    if previous.get('blocked') and same:
+        if previous.get('reason','source') == 'source':
+            return blocked('unchanged_compiler_error', 'Fix the indicated source before rebuilding.',
+                           receipt=previous['summary'])
+        if not change or change == previous.get('change'):
+            return blocked('unchanged_build_failure',
+                           'Inspect the last log. Change the inputs or document a resolved external cause in EnvironmentChange.',
+                           receipt=previous['summary'])
     resume = read(project, 'resume')
     if rows:
-        row = rows[0]
-        pid = row['pid']
-        if (policy == 'never' or (policy == 'offscreen' and not row['offscreen'])
-                or read(project, 'owner').get('identity') != owner(row)):
-            bound = [Path(p).name for p in row['loaded'] if Path(p).is_relative_to(project.parent)]
-            return blocked('editor_active', 'Leave user sessions intact. Resolve the open editor first.',
-                           pid=pid, loadedProjectModules=bound[:8])
-        identity = invoke('editor.get_project_identity', {})
-        if (not identity.get('success') or identity.get('pid') != pid
-                or Path(identity.get('project_file') or '').resolve() != project
-                or invoke('project.native_status', {}).get('pid') != pid):
-            return blocked('identity_unknown', 'Confirm both project listeners.', pid=pid)
-        if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
-            return blocked('pie_active_or_unknown', 'Finish the active play session first.', pid=pid)
-        level = identity.get('editor_map')
-        if not level or not re.fullmatch('/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+',level):
-            return blocked('map_unknown', 'Save or resolve the current map.', pid=pid)
-        # Epic per-object IsDirty cannot prove the absence of other unsaved packages.
-        snap = workflow('snapshot-asset-state', {'map':level, 'include_lights':True})
-        dirty = snap.get('receipt', {}).get('result', {}).get('dirty_packages')
-        if not snap.get('success') or dirty != []:
-            return blocked('unsaved_or_unknown', 'Review unsaved packages before closing.', packages=dirty, pid=pid)
-        resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=level)
-        if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
-            return blocked('pie_active_or_unknown', 'Check the active session.')
-        save(project, 'resume', **resume)
-        reply = invoke('editor.request_shutdown', {'expected_pid':pid, 'force':False})
-        if not reply.get('success'):
-            return blocked('shutdown_unconfirmed', 'Inspect the existing editor. Do not repeat shutdown.', pid=pid)
-        until = time.monotonic() + 60
-        while processes(project):
-            if time.monotonic() >= until:
-                return blocked('exit_pending', 'Check for cancellation or a save prompt.', pid=pid)
-            time.sleep(.6)
-    result = workflow('build', params)
+        closed = shutdown(project, rows[0], workflow, invoke, policy, remember=True)
+        if not closed.get('success'):
+            return closed
+        resume = closed['receipt']['resume']
+
+    def failure(summary, reason, error, recovery):
+        summary.update(ok=False, reason=reason)
+        count = previous.get('consecutive', 0)+1 if same and not change else 1
+        prevent = reason in ('source','process_exit','timeout','interrupted','missing_log') or count>=2
+        summary.update(consecutive=count, retryBlocked=prevent)
+        save(project,'attempt', summary=summary, source=source, params=params, consecutive=count,
+             blocked=prevent, reason=reason, change=change)
+        return blocked(error, recovery, receipt=summary)
+
+    try:
+        result = workflow('build', params)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        result = dict(success=False, error='build_interrupted', message=str(exc)[:240])
     output = result.get('stdout', '')
     path = re.search(r'(?m)^BUILDING .*? log=([^\r\n]+)', output)
-    if not path:
-        return result
+    if not path or result.get('error')=='workflow_timeout':
+        timeout = result.get('error')=='workflow_timeout'
+        summary = dict(id=token, detail=(result.get('message') or output or result.get('error') or '')[-400:])
+        if path:
+            summary['log'] = path[1].strip()
+        return failure(summary, 'timeout' if timeout else 'missing_log',
+                       'build_timeout' if timeout else 'build_unconfirmed',
+                       'Inspect project.development_status and UBT processes. Do not relaunch an uncertain build.')
     log = Path(path[1].strip())
     if log.parent.resolve() != (project.parent / 'Saved/Logs').resolve() or not re.fullmatch(r'RelayBuild-[a-f0-9]{32}\.log', log.name):
         raise ValueError('Unexpected project build log path')
@@ -323,12 +361,22 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
     if not result['success']:
         summary.update(diagnose(detail))
         issues = summary['issues']
-        prevent = any(i.get('kind') == 'source' and i.get('code') in
+        source_error = any(i.get('kind') == 'source' and i.get('code') in
                       {'C4458','C2065','C2143','C2059','C2039','C2664','C2665','C2660','C2440'}
                       and i.get('file') for i in issues)
-        save(project, 'attempt', summary=summary, source=source, params=params, blocked=prevent)
-        return blocked('build_failed', 'Correct the first diagnostic and resolve independent blockers. See log for details.',
-                       receipt=summary)
+        if source_error:
+            reason = 'source'
+        elif any(row['kind']=='process_exit' for row in issues):
+            reason = 'process_exit'
+        elif not issues and not summary.get('result'):
+            reason = 'interrupted'
+            summary['detail'] = 'No terminal UBT result or compiler diagnostic. Inspect the active process and log.'
+        else:
+            reason = 'diagnostic'
+        recovery = ('Inspect the terminal exit and toolchain before changing source. Do not repeat the same build.'
+                    if reason in ('process_exit','interrupted') else
+                    'Correct the first diagnostic and resolve independent blockers. See log for details.')
+        return failure(summary, reason, 'build_failed', recovery)
     after = {}
     if source != fingerprint(project, inventory=after):
         changes = sorted(path for path in before.keys() | after.keys() if before.get(path)!=after.get(path))
@@ -355,3 +403,58 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
             return blocked('built_load_unconfirmed', 'Confirm the loaded modules and map before play.', receipt=summary)
     save(project, 'resume')
     return dict(success=True, exitCode=0, action='build', receipt=summary, stdout='BUILT log=' + str(log))
+
+
+def shutdown(project, row, workflow, invoke, policy, *, remember=False):
+    pid = row['pid']
+    if (policy == 'never' or (policy == 'offscreen' and not row['offscreen'])
+            or read(project, 'owner').get('identity') != owner(row)):
+        bound = [Path(p).name for p in row['loaded'] if Path(p).is_relative_to(project.parent)]
+        return blocked('editor_active', 'Leave user sessions intact. Resolve the open editor first.',
+                       pid=pid, loadedProjectModules=bound[:8])
+    identity = invoke('editor.get_project_identity', {})
+    if (not identity.get('success') or identity.get('pid') != pid
+            or Path(identity.get('project_file') or '').resolve() != project
+            or invoke('project.native_status', {}).get('pid') != pid):
+        return blocked('identity_unknown', 'Confirm both project listeners.', pid=pid)
+    if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
+        return blocked('pie_active_or_unknown', 'Finish the active play session first.', pid=pid)
+    level = identity.get('editor_map')
+    if not level or not re.fullmatch('/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+',level):
+        return blocked('map_unknown', 'Save or resolve the current map.', pid=pid)
+    # Epic per-object IsDirty cannot prove the absence of other unsaved packages.
+    snap = workflow('snapshot-asset-state', {'map':level, 'include_lights':True})
+    dirty = snap.get('receipt', {}).get('result', {}).get('dirty_packages')
+    if not snap.get('success') or dirty != []:
+        return blocked('unsaved_or_unknown', 'Review unsaved packages before closing.', packages=dirty, pid=pid)
+    resume = dict(mode='offscreen' if row['offscreen'] else 'window', map=level)
+    if invoke('editor.get_pie_state', {}).get('state') != 'Stopped':
+        return blocked('pie_active_or_unknown', 'Check the active session.')
+    if remember:
+        save(project, 'resume', **resume)
+    if read(project,'closing').get('identity') == owner(row):
+        return blocked('exit_pending', 'Shutdown already requested. Inspect the original editor.', pid=pid)
+    save(project, 'closing', identity=owner(row))
+    reply = invoke('editor.request_shutdown', {'expected_pid':pid, 'force':False})
+    if not reply.get('success'):
+        return blocked('shutdown_unconfirmed', 'Inspect the existing editor. Do not repeat shutdown.', pid=pid)
+    until = time.monotonic() + 60
+    while processes(project):
+        if time.monotonic() >= until:
+            return blocked('exit_pending', 'Check for cancellation or a save prompt.', pid=pid)
+        time.sleep(.6)
+    save(project, 'closing')
+    save(project, 'owner')
+    if not remember:
+        save(project, 'resume')
+    return dict(success=True, receipt=dict(status='closed', pid=pid, resume=resume))
+
+
+def close_editor(project, params, workflow, invoke):
+    if not isinstance(params, dict) or set(params) != {'pid'} or type(params['pid']) is not int:
+        return blocked('invalid_pid','Supply the exact managed editor PID.')
+    with operation(project, 'close', uuid4().hex):
+        rows = processes(project)
+        if len(rows)!=1 or rows[0]['pid']!=params['pid'] or rows[0].get('role')!='editor':
+            return blocked('editor_identity_mismatch','Check project.development_status before closing.')
+        return shutdown(project, rows[0], workflow, invoke, 'owned')

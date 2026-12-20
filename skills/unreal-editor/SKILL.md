@@ -11,4 +11,4 @@ Start with `project.native_status`, compare its PID to the live editor and check
 
 Search by result and synonyms even for legacy aliases. Combine native operations. Use `ue_actions_search` and `ue_actions_schema` for an identified gap only. Distinguish missing capabilities, disabled plugins and denied access. Never replay failed, denied or uncertain attempts through another provider.
 
-For a requested new map use [level choices](references/levels.md). For catalog diagnosis or cross-client property comparison use [probes and handoff](references/diagnostics.md). For target builds use `project.build`. For PIE verify the actual map, player, session and observed result. Record any unsaved changes or unverified steps.
+Use `project.development_status` for entry or process problems. Use `project.check_game_start` for a fresh PIE map, mode and player check. Use `project.close_editor` with the owned PID only when authorized. For new maps see [level choices](references/levels.md). For tool gaps see [diagnostics](references/diagnostics.md).

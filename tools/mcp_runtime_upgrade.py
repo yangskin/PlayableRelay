@@ -149,7 +149,7 @@ def check_binding(root, project, lock):
             raise ValueError('project MCP client configuration is not managed; preserve it and reconcile manually')
     rev = lock['editor']['revision']
     marker = read(root, ['Plugins', 'UEEditorMCP', '.playablerelay-revision']).decode('utf-8-sig').strip()
-    if marker not in (rev + ':ue59-support', rev + ':project-port-v1'):
+    if marker not in (rev + ':ue59-support', rev + ':project-port-v1', rev + ':project-port-v2'):
         raise ValueError('editor plugin is not the compatible managed version; preserve it and reconcile manually')
     for kind in ('editor', 'memory'):
         name = kind + '-' + lock[kind]['revision']
@@ -199,7 +199,8 @@ def prepare_migration(root, package, old_lock, new_lock, cache, publish):
         candidate.mkdir()
         sources.extract(archive(old['editor']), temp / 'old-editor', 'editor')
         sources.plugin(temp / 'old-editor', expected, before_marker)
-        sources.plugin(folder, candidate, new['editor']['revision'] + ':project-port-v1')
+        suffix = ':project-port-v2' if (Path(package)/'tools/ue_game_entry.inl').is_file() else ':project-port-v1'
+        sources.plugin(folder, candidate, new['editor']['revision'] + suffix)
         before = sources.managed_files(expected)
         if sources.managed_files(plugin) != before:
             raise ValueError('Managed plugin was customized. Reconcile the reported project before migrating.')
@@ -248,7 +249,8 @@ def plan(root, project, package, cache=None, publish=False):
     check_binding(root, project, json.loads(old_lock.decode('utf-8-sig')))
     changes = []
     marker = read(root, ['Plugins','UEEditorMCP','.playablerelay-revision']).decode().strip()
-    if old_lock != new_lock or ('tools/ue_live_asset.inl' in new['files'] and marker.endswith(':ue59-support')):
+    if (old_lock != new_lock or ('tools/ue_live_asset.inl' in new['files'] and marker.endswith(':ue59-support'))
+            or ('tools/ue_game_entry.inl' in new['files'] and marker.endswith(':project-port-v1'))):
         cache = Path(cache or Path(os.environ['LOCALAPPDATA'], 'PlayableRelay/downloads'))
         with redirect_stdout(sys.stderr):
             changes = prepare_migration(root, package, old_lock, new_lock, cache, publish)

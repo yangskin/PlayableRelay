@@ -9,12 +9,14 @@ from pathlib import Path
 import subprocess
 import sys
 from types import SimpleNamespace
+from uuid import uuid4
 from contextlib import contextmanager, ExitStack
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).parent))
 import ue_asset_contract
 import ue_project_state as development
+import ue_game_entry as entry
 
 
 def extended_path(path):
@@ -62,11 +64,11 @@ def powershell_runtime(project):
 WORKFLOWS = {
     'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
-    'build': ('Build, diagnose and resume a clean managed offscreen editor.', ('EngineRoot','Target','Restart')),
+    'build': ('Build and resume a clean managed editor. Check development_status on interruption.', ('EngineRoot','Target','Restart','EnvironmentChange')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode','Map')),
-    'play': ('Launch this project in its playable mode.', ('EngineRoot','Map')),
+    'play': ('Start verified single-player PIE and leave it open for play.', ('EngineRoot','Map')),
     'test': ('Run the preset PIE check, or one fully qualified automation test by TestName, and return the engine report.', ('EngineRoot','ReportDir','TestName')),
     'find-object': ('Find named instances in the saved map, including ambiguous matches.', ('EngineRoot','Name','Map','ReportDir')),
     'package-playtest': ('Build a Windows playtest from the specified project revision.',
@@ -121,6 +123,10 @@ def run_actor_handoff(project, mode, params):
 
 
 def run_capture(project, action, params):
+    start = action in ('check-game-start','play')
+    leave_open = action == 'play'
+    if start:
+        action = 'capture-gameplay'
     verify = action == 'verify-gameplay'
     if verify:
         if isinstance(params, dict) and params.get('route') == 'auto':
@@ -132,6 +138,8 @@ def run_capture(project, action, params):
             return {'success':False, 'error':'invalid_scenario'}
         action = 'capture-gameplay'
     allowed = set(CAPTURE_PROPERTIES) if action == 'capture-gameplay' else {'map', 'reportDir'}
+    if start:
+        allowed = {'map','gameMode'}
     if verify:
         allowed = {'scenario','route'}
     if not isinstance(params, dict) or set(params) - allowed:
@@ -166,7 +174,7 @@ def run_capture(project, action, params):
         root, manifest = stack.enter_context(powershell_runtime(project))
         io_root = extended_path(root)
         for rel in ('scripts/deploy.ps1', 'scripts/visuals.ps1', 'tools/ue_mcp_capture.py',
-                    'tools/ue_mcp_client.py', 'tools/ue_project_state.py', 'tools/ue_play_checks.py', 'offline/prepare-media-tools.ps1'):
+                    'tools/ue_mcp_client.py', 'tools/ue_project_state.py', 'tools/ue_game_entry.py', 'tools/ue_play_checks.py', 'offline/prepare-media-tools.ps1'):
             if manifest.get('files', {}).get(rel) != sha256((io_root / rel).read_bytes()).hexdigest():
                 raise ValueError(f'Installed runtime differs from the release manifest: {rel}')
         powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
@@ -178,7 +186,10 @@ def run_capture(project, action, params):
                 command.extend([flag, str(params[key])])
         with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
             request = Path(f.name)
-            json.dump({k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route') if k in params}, f)
+            request_data = {k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route') if k in params}
+            if start:
+                request_data.update(checkStart=True,gameMode=params.get('gameMode'),leaveOpen=leave_open)
+            json.dump(request_data, f)
         try:
             if action == 'capture-gameplay':
                 command.extend(['-ArgsFile', str(request)])
@@ -197,9 +208,14 @@ def run_capture(project, action, params):
         success = proc.returncode == 0 and receipt is not None and receipt.get('status') == 'passed'
         result = {'success': success, 'action': action, 'exitCode': proc.returncode}
         if receipt is not None:
-            if verify:
+            if start:
+                result['action'] = 'play' if leave_open else 'check-game-start'
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','image','editorPid','map','error','message','pieStopError') if k in receipt}
+                if not receipt.get('entry',{}).get('ready'):
+                    result.update(success=False, exitCode=1, error='game_entry_unconfirmed')
+            elif verify:
                 result['action'] = 'verify-gameplay'
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry') if k in receipt}
                 result['success'] = success and receipt.get('acceptance',{}).get('verdict') == 'passed'
                 if success and not result['success']:
                     result.update(exitCode=1, error='gameplay_' + receipt['acceptance']['verdict'])
@@ -295,7 +311,7 @@ def run_workflow(project, action, params):
             command = [str(powershell), '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',str(script),
                        '-Action','asset-workflow' if asset else action,'-Project',str(project),'-RequestPath',str(request)]
             proc = subprocess.run(command, cwd=project.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  encoding='utf-8', errors='replace', timeout=7100,
+                                  encoding='utf-8', errors='replace', timeout={'build':1200,'open-editor':220}.get(action,7100),
                                   creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         finally:
             request.unlink(missing_ok=True)
@@ -316,9 +332,15 @@ def run_workflow(project, action, params):
                         if receipt.get(name) is not None:
                             result[name] = receipt[name]
         return result
-    except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired as exc:
+        data = exc.stdout or ''
+        return dict(success=False, error='workflow_timeout', action=action, outcome='unknown',
+                    stdout=data.decode('utf8','replace') if isinstance(data,bytes) else data,
+                    message=f'No terminal response within {exc.timeout}s.',
+                    recovery='Inspect project.development_status. Do not repeat the pending operation.')
+    except (KeyError, OSError, ValueError) as exc:
         return {'success': False, 'error': 'project_workflow_unavailable', 'action': action, 'message': str(exc),
-                'recovery': 'Verify the project runtime and run the same named action again.'}
+                'recovery': 'Verify the project runtime and inspect the latest receipt.'}
     finally:
         stack.close()
 
@@ -349,19 +371,34 @@ def register(server, project):
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
     from ue_native_mcp import register_native
     register_native(server, project, ActionDef)
-    def open_editor(params):
+    def open_locked(params):
+        if not isinstance(params,dict):
+            return development.blocked('invalid_workflow_arguments','Read project.open_editor schema.')
+        if 'Map' in params:
+            report = entry.plan(project, params['Map'])
+            if entry.startup_error(report):
+                return development.blocked(entry.startup_error(report),'Select a saved UE map package.', entry=report)
+            params = dict(params, Map=report['map'])
+        rows = development.processes(project)
+        if len(rows)>1 or any(p['role']!='editor' for p in rows):
+            return development.blocked('project_busy','Inspect bound processes before launching.', pids=[p['pid'] for p in rows])
+        if rows and development.read(project,'closing').get('identity') == development.owner(rows[0]):
+            return development.blocked('exit_pending','Inspect the existing shutdown request.',pid=rows[0]['pid'])
         result = run_workflow(project, 'open-editor', params)
         if result.get('success'):
             receipt = result.get('receipt') or {}
-            identity = server._execute_action('editor.get_project_identity', {})
-            if (not identity.get('success') or identity.get('pid') != receipt.get('pid')
+            identity = invoke('editor.get_project_identity', {})
+            rows = development.processes(project)
+            if (len(rows)!=1 or rows[0]['pid']!=receipt.get('pid') or rows[0]['role']!='editor'
+                    or not identity.get('success') or identity.get('pid') != receipt.get('pid')
                     or Path(identity.get('project_file') or '').resolve() != project):
                 return {'success': False, 'exitCode': 1, 'error': 'editor_identity_mismatch',
                         'message': 'The listener did not identify the bound project and process.'}
             if receipt.get('status') == 'started':
-                rows = development.processes(project)
-                if len(rows) == 1 and rows[0]['pid'] == receipt['pid']:
-                    development.save(project, 'owner', identity=development.owner(rows[0]))
+                development.save(project, 'owner', identity=development.owner(rows[0]))
+            if params.get('Map') and identity.get('editor_map') != params['Map']:
+                return development.blocked('editor_map_mismatch','Inspect the existing map before changing levels.',
+                                           pid=receipt['pid'], actual=identity.get('editor_map'), expected=params['Map'])
         return result
 
     def invoke(name, args):
@@ -376,7 +413,7 @@ def register(server, project):
     def build(params):
         try:
             return development.rebuild(project, params, partial(run_workflow, project),
-                                       invoke, open_editor)
+                                       invoke, open_locked)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
             return development.blocked('build_state_unknown', str(exc)[:350])
 
@@ -384,7 +421,8 @@ def register(server, project):
         try:
             report = development.status(project)
             rows = report['processes']
-            if len(rows)==1:
+            report['entry'] = entry.plan(project)
+            if len(rows)==1 and rows[0]['role']=='editor':
                 identity = invoke('editor.get_project_identity', {})
                 if (identity.get('success') and identity.get('pid')==rows[0]['pid']
                         and Path(identity.get('project_file') or '').resolve()==project):
@@ -395,6 +433,56 @@ def register(server, project):
         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             return development.blocked('state_unknown', str(exc)[:350])
 
+    def lifecycle(op, params):
+        try:
+            if op=='close':
+                return development.close_editor(project,params,partial(run_workflow,project),invoke)
+            with development.operation(project, op, uuid4().hex):
+                if op=='open':
+                    return open_locked(params)
+                if development.processes(project):
+                    return development.blocked('project_busy','Inspect existing project processes first.')
+                return run_workflow(project, op, params)
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
+            return development.blocked('editor_state_unknown', str(exc)[:350])
+
+    def game_start(params, *, interactive=False):
+        if (not isinstance(params,dict) or set(params)-{'Map','EngineRoot','GameMode'}
+                or not all(isinstance(value,str) and value for value in params.values())):
+            return development.blocked('invalid_workflow_arguments','Read the game start schema.')
+        try:
+            plan = entry.plan(project, params.get('Map'))
+            if plan['issues'] or not plan['map']:
+                return development.blocked('game_entry_invalid','Check saved map and GameMapsSettings in DefaultEngine.ini.',
+                                           entry=plan)
+            state = development.status(project)
+            if state['build']!='current':
+                return development.blocked('build_not_current','Check project.development_status before testing.',build=state['build'])
+            launch = dict(Map=plan['map'], Mode='window' if interactive else 'offscreen')
+            if 'EngineRoot' in params:
+                launch['EngineRoot'] = params['EngineRoot']
+            opened = lifecycle('open',launch)
+            if not opened.get('success'):
+                return opened
+            args = {'map':plan['map']}
+            if params.get('GameMode'):
+                args['gameMode']=params['GameMode']
+            return run_capture(project,'play' if interactive else 'check-game-start',args)
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
+            return development.blocked('game_entry_unknown',str(exc)[:350])
+
+    server.get_registry().register(ActionDef(id='editor.get_pie_runtime',command='relay_pie_runtime',
+        tags=('editor','pie','read'),description='Sample a single PIE world, mode, local controller and possession together.',
+        input_schema={'type':'object','properties':{},'additionalProperties':False},risk='low'))
+    server.register_host_action(ActionDef(id='project.check_game_start',command='project_check_game_start',
+        tags=('project','pie'),description='Check a fresh single-player PIE start and stop it. No scenario needed.',
+        input_schema={'type':'object','properties':{'Map':{'type':'string'},'EngineRoot':{'type':'string'},
+            'GameMode':{'type':'string','description':'Expected class path for an intentional level override.'}},
+            'additionalProperties':False},risk='moderate'),game_start)
+    server.register_host_action(ActionDef(id='project.close_editor', command='project_close_editor',
+        tags=('project','editor'),description='Close only the named clean, idle editor owned by this project. Never force.',
+        input_schema={'type':'object','properties':{'pid':{'type':'integer','minimum':1}},'required':['pid'],
+                      'additionalProperties':False},risk='moderate'),partial(lifecycle,'close'))
     server.register_host_action(ActionDef(id='project.development_status', command='project_development_status',
         tags=('project','build'), description='Inspect build freshness, process ownership and last operation/play.',
         input_schema={'type':'object','properties':{},'additionalProperties':False}, risk='low'), status)
@@ -437,6 +525,8 @@ def register(server, project):
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'build':
             schema['properties']['Restart'].update(enum=['offscreen','never','owned'])
+            schema['properties']['EnvironmentChange'].update(minLength=8,maxLength=240,
+                description='Only after resolving an external failure. State what changed. Never retry an uncertain operation.')
         if action == 'open-editor':
             schema['properties']['Mode']['enum'] = ['window','offscreen']
         if action == 'install-template-assets':
@@ -452,7 +542,9 @@ def register(server, project):
             schema['required'] = ['Revision','Destination']
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),
                                description=summary, input_schema=schema, risk='moderate')
-        server.register_host_action(definition, {'open-editor':open_editor, 'build':build}.get(action, partial(run_workflow, project, action)))
+        handlers = {'open-editor':partial(lifecycle,'open'), 'build':build,
+                    'play':partial(game_start,interactive=True), 'test':partial(lifecycle,'test')}
+        server.register_host_action(definition, handlers.get(action, partial(run_workflow, project, action)))
     server.register_host_action(ActionDef(id='project.verify_gameplay', command='project_verify_gameplay',
         tags=('project','capture'), description='Verify a fresh PIE run from Design/Playtests/<scenario>.json.',
         input_schema={'type':'object','properties':{'scenario':{'type':'string','pattern':'^[A-Za-z0-9_-]{1,64}$'},

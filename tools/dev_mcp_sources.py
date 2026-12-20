@@ -157,7 +157,7 @@ def plugin(source, destination, revision):
                 data = data.replace(old, new)
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(data)
-    if revision.endswith(':project-port-v1'):
+    if revision.endswith((':project-port-v1', ':project-port-v2')):
         patch_endpoint(dst)
         module = Path(dst) / 'Source/UEEditorMCP'
         rules = module / 'UEEditorMCP.Build.cs'
@@ -166,19 +166,25 @@ def plugin(source, destination, revision):
         declaration = header.read_text('utf-8-sig').split('class FGetProjectIdentityAction', 1)[1]
         with header.open('a', encoding='utf-8') as stream:
             stream.write('\nclass FRelayAssetAction' + declaration.replace('get_project_identity', 'relay_asset_run'))
+            if revision.endswith(':project-port-v2'):
+                stream.write('\nclass FRelayPIERuntimeAction' + declaration.replace('get_project_identity','relay_pie_runtime'))
         bridge = module / 'Private/MCPBridge.cpp'
         code = bridge.read_text('utf-8-sig')
         anchor = 'ActionHandlers.Add(TEXT("get_project_identity")'
+        if revision.endswith(':project-port-v2'):
+            code = code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_pie_runtime"), MakeShared<FRelayPIERuntimeAction>());\n\t' + anchor)
         if code.count(anchor) != 1:
             raise ValueError('Unknown native identity registration.')
         bridge.write_bytes(code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_asset_run"), MakeShared<FRelayAssetAction>());\n\t' + anchor).encode())
         action = module / 'Private/Actions/ProjectIdentityAction.cpp'
         with action.open('a', encoding='utf-8') as stream:
             stream.write(Path(__file__).with_name('ue_live_asset.inl').read_text('utf-8'))
+            if revision.endswith(':project-port-v2'):
+                stream.write('\n' + Path(__file__).with_name('ue_game_entry.inl').read_text('utf-8'))
     descriptor = checked(dst, ["UEEditorMCP.uplugin"])
     with open(descriptor, encoding="utf-8-sig") as f:
         data = json.load(f)
-    if revision.endswith(':project-port-v1'):
+    if revision.endswith((':project-port-v1', ':project-port-v2')):
         data['Plugins'].append({'Name':'PythonScriptPlugin', 'Enabled':True})
     data["EnabledByDefault"] = True
     with open(descriptor, "w", encoding="utf-8") as f:

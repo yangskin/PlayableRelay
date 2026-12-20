@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ue_mcp_client import call, connect
 import ue_project_state as development
 import ue_play_checks as checks
+import ue_game_entry as entry
 from project_mcp_session import extended_path
 
 
@@ -144,6 +145,14 @@ def verify_video(opts, run, video, samples):
 def read_sequence(opts):
     request = json.loads(extended_path(opts.args_file).read_text(encoding='utf-8-sig')) if opts.args_file else {}
     opts.spec = None
+    opts.check_start = isinstance(request,dict) and request.get('checkStart') is True
+    if opts.check_start:
+        require(opts.action=='capture-gameplay' and opts.map and set(request)<={'checkStart','gameMode','leaveOpen'}
+                and (request.get('gameMode') is None or isinstance(request['gameMode'],str))
+                and type(request.get('leaveOpen',False)) is bool,'invalid_request','Invalid startup check.')
+        opts.expected_mode = request.get('gameMode')
+        opts.leave_open = request.get('leaveOpen',False)
+        request = {}
     if isinstance(request,dict) and 'scenario' in request:
         require(set(request) <= {'scenario','route'} and opts.action=='capture-gameplay','invalid_request','Invalid play request')
         opts.scenario = request['scenario']
@@ -263,6 +272,37 @@ async def ready_world(session, record):
             return worlds[0]
         await asyncio.sleep(.08)
     raise CaptureError('pie_world_unavailable','No single capturable PIE world.')
+
+
+async def sample_entry(session, opts, record):
+    # Epic world discovery has no atomic world -> controller -> possessed Pawn query.
+    schema = await call(session,'ue_actions_schema',{'action_id':'editor.get_pie_runtime'})
+    require(schema.get('success'),'runtime_probe_missing','Update the bound runtime and its editor plugin.')
+    until = time.monotonic()+5
+    first = None
+    while True:
+        sample = await action(session,'editor.get_pie_runtime',{})
+        sample = sample.get('data',sample)
+        result = entry.evaluate(opts.project,record['editorPid'],record['map'],sample,getattr(opts,'expected_mode',None))
+        record['entry'] = result
+        problems = result['issues']
+        require('identity_changed' not in problems and 'wrong_pie_world' not in problems,
+                'pie_identity_changed','The observed PIE world or project changed.')
+        if not opts.check_start:
+            return
+        if first is None:
+            first = sample
+        require(first['world']==sample['world'],'pie_identity_changed','PIE changed during startup.')
+        if sample['seconds']>first['seconds'] and (result['ready'] or not
+                set(problems).intersection(('play_not_begun','no_local_controller','no_possessed_pawn'))):
+            break
+        if time.monotonic()>=until:
+            if sample['seconds']<=first['seconds']:
+                problems.append('clock_not_advancing')
+                result['ready'] = False
+            break
+        await asyncio.sleep(.15)
+    result['elapsedGameSeconds'] = sample['seconds']-first['seconds']
 
 
 async def record_game(session, opts, run, record, world, inputs, evidence):
@@ -395,6 +435,12 @@ async def capture(opts, run, record):
             else:
                 state = await action(session,'editor.get_pie_state',{})
                 require(state.get('state')=='Stopped','active_pie','Preserve the existing session. Start a fresh run later.')
+                if opts.check_start:
+                    require(development.current(opts.project,identity['pid'])=='current',
+                            'build_not_current','Verify the loaded build before starting PIE.')
+                    await checks.snapshot(action,session,record['map'])
+                    record['build'] = development.read(opts.project,'build')['id']
+                    record['assets'] = development.fingerprint(opts.project,True)
                 for tool in (START,STOP):
                     await checks.epic(action,session,identity['pid'],tool,access='write')
                 if opts.spec:
@@ -406,7 +452,18 @@ async def capture(opts, run, record):
                     'bSimulate':False,'playMode':'PlayMode_InEditorFloating','warmupSeconds':0}},'write')
                 opened = True
                 record['world'] = await ready_world(session,record)
-                frames = await record_game(session,opts,run,record,record['world']['world'],inputs,evidence)
+                await sample_entry(session,opts,record)
+                if opts.check_start:
+                    images = []
+                    frame = await native(session,'capture.frame',{'world':record['world']['world'],'maxResolution':960},
+                                         record['runId'],images=images)
+                    record['image'] = save_png(frame,run/'startup.png',images)
+                    require(record['entry']['ready'],'game_entry_mismatch',', '.join(record['entry']['issues']))
+                else:
+                    if opts.spec:
+                        require(not set(record['entry']['issues']).intersection(('wrong_game_mode','wrong_config_file')),
+                                'game_entry_mismatch','Resolve the active game mode before verifying gameplay.')
+                    frames = await record_game(session,opts,run,record,record['world']['world'],inputs,evidence)
         finally:
             primary_error = sys.exc_info()[1]
             try:
@@ -433,7 +490,7 @@ async def capture(opts, run, record):
                     raise
                 record['logError'] = str(log_error)
             finally:
-                if opened:
+                if opened and not (opts.check_start and opts.leave_open and primary_error is None and sys.exc_info()[1] is None):
                     try:
                         live = await action(session,'editor.get_project_identity',{})
                         require(live.get('pid')==identity['pid'],'editor_changed','Do not stop another process.')
@@ -449,6 +506,11 @@ async def capture(opts, run, record):
 
         if opts.spec:
             await checks.verify_scope(action,session,opts,record,'after')
+        if opts.check_start:
+            require(development.current(opts.project,record['editorPid'])=='current' and
+                    development.read(opts.project,'build')['id']==record['build'] and
+                    development.fingerprint(opts.project,True)==record['assets'],
+                    'entry_changed','The build, editor or saved game inputs changed during startup.')
     if frames:
         record['video'] = encode_frames(opts,run,frames)
     record['capture'] = 'passed'
@@ -494,6 +556,9 @@ def main():
                 asyncio.run(capture(opts,run,record))
                 record['status']='passed'
             finally:
+                if getattr(opts,'check_start',False):
+                    development.save(opts.project,'start', report=record['report'], status=record['status'],
+                                     build=record.get('build'),assets=record.get('assets'),entry=record.get('entry'))
                 if getattr(opts,'spec',None):
                     development.save(opts.project,'play',report=record['report'],name=opts.scenario,
                                      verdict=record.get('acceptance',{}).get('verdict','inconclusive'),
@@ -506,6 +571,8 @@ def main():
                     'tools, a writable local TEMP directory and available disk space before retrying.'
                     if code in ('media_encode_failed', 'media_decode_failed') else
                     'Check the bound project, native capture schema, viewport, and matching run log. Retry into a fresh run.')
+        if getattr(opts,'check_start',False):
+            recovery = 'Inspect the startup receipt, map, live classes and project.development_status before another action.'
         record.update(error=code, message=str(exc), recovery=recovery)
     record['endedUtc']=utc()
     if run.is_dir():

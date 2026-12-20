@@ -25,13 +25,16 @@ async def call(session, tool, arguments, *, images=None):
     return data
 
 
-def connect(project):
+def connect(project, timeout_seconds=7200):
     descriptor = Path(project).resolve(strict=True)
-    return open_session(descriptor, 'ue-editor-mcp', environment={'UE_MCP_PROJECT': str(descriptor)}, timeout_seconds=7200)
+    return open_session(descriptor, 'ue-editor-mcp', environment={'UE_MCP_PROJECT': str(descriptor)}, timeout_seconds=timeout_seconds)
 
 
 async def invoke(project, tool, arguments):
-    async with connect(project) as session:
+    action = arguments.get('action_id') if tool == 'ue_actions_run' else None
+    budget = {'project.build': 1800, 'project.open_editor': 300, 'project.development_status': 90,
+              'project.close_editor': 300, 'project.check_game_start': 720}.get(action, 7200)
+    async with asyncio.timeout(budget), connect(project, budget) as session:
         if tool == 'ue_actions_run':
             schema = await call(session, 'ue_actions_schema', {'action_id': arguments['action_id']})
             if not schema.get('success'):
@@ -71,8 +74,12 @@ def main():
     except Exception as exc:
         while getattr(exc, 'exceptions', None):
             exc = exc.exceptions[0]
+        if isinstance(exc, TimeoutError) or 'timed out' in str(exc).lower():
+            print(json.dumps(dict(success=False, error='mcp_response_timeout', outcome='unknown',
+                                  recovery='Read project.development_status and active processes. Do not replay the request.')))
+            return 1
         print(json.dumps({'success': False, 'error': 'editor_mcp_unavailable', 'message': str(exc),
-                          'recovery': 'Configure the project UEEditorMCP server and retry the same named operation.'}))
+                          'recovery': 'Inspect the project connection and operation receipt before any further action.'}))
         return 1
 
 

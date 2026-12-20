@@ -174,11 +174,12 @@ $marker = Convert-RelayExtended (Get-RelayChildPath $projectDir 'Plugins/UEEdito
 $legacyRevision = '12f8327f3fb9efc54ab99758f80febd055ae4069'
 $legacyMarker = $legacyRevision + ':ue59-compat-1'
 $priorPluginRevision = $lock.editor.revision + ':ue59-support'
-$pluginRevision = $lock.editor.revision + ':project-port-v1'
+$portV1 = $lock.editor.revision + ':project-port-v1'
+$pluginRevision = $lock.editor.revision + ':project-port-v2'
 $installedRevision = ''
 if (Test-Path -LiteralPath $plugin) {
     if (Test-Path -LiteralPath $marker) { $installedRevision = (Get-Content -Raw -LiteralPath $marker).Trim() }
-    if ($installedRevision -notin $legacyMarker,$priorPluginRevision,$pluginRevision) { throw "Existing UEEditorMCP plugin belongs to the project. Preserve it and reconcile with the 5.9 support version: $plugin" }
+    if ($installedRevision -notin $legacyMarker,$priorPluginRevision,$portV1,$pluginRevision) { throw "Existing UEEditorMCP plugin belongs to the project. Preserve it and reconcile with the 5.9 support version: $plugin" }
 }
 if ($installedRevision -ne $pluginRevision) {
     $pluginParent = Split-Path -Parent $plugin
@@ -196,9 +197,9 @@ if ($installedRevision -ne $pluginRevision) {
             & (Join-Path $root 'offline/fetch-release.ps1') -Uri "https://codeload.github.com/yangskin/UEEditorMCP/zip/$legacyRevision" -Sha256 'f229dede7506d98a9eb66fe35daa0344999ba42ef7e390193857e22555e18257' -Destination $previousArchive | Out-Host
         }
         & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') upgrade-legacy $previousArchive $plugin $stagePlugin $local
-    } elseif ($installedRevision -eq $priorPluginRevision) {
+    } elseif ($installedRevision -in $priorPluginRevision,$portV1) {
         $cache = if ($InstallerDirectory) { $InstallerDirectory } else { Join-Path $env:LOCALAPPDATA 'PlayableRelay/downloads' }
-        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') upgrade-legacy (Join-Path $cache $lock.editor.filename) $plugin $stagePlugin $local $priorPluginRevision $lock.editor.sha256
+        & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') upgrade-legacy (Join-Path $cache $lock.editor.filename) $plugin $stagePlugin $local $installedRevision $lock.editor.sha256
     } else {
         & $python -I (Join-Path $root 'tools/dev_mcp_sources.py') move $stagePlugin $plugin
     }

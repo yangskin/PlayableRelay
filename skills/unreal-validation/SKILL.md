@@ -9,7 +9,7 @@ Follow the [native-first editor workflow](../unreal-editor/SKILL.md). Use Epic t
 
 Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Inspect SOP steps before running or resuming them. Use `windows-playtest` or any SOP containing `package-playtest` only for such a request.
 
-Choose checks for the requested behavior. Record the project revision, engine, map, actual test name, assertions, logs and evidence paths. Query the schemas of the bound MCP. Run relevant project tests through `project.test`, using its exact `TestName` when supported. Inspect the terminal result and report. Separate build success, runtime assertions and player feedback.
+Check the entry with `project.check_game_start` before judging gameplay. Use `project.test` with the exact `TestName` when supported. Read terminal results. Record the revision, engine, map, tests, assertions and evidence. Separate build success, runtime assertions and player feedback.
 
 Use `project.capture_editor_viewport` or `project.capture_gameplay` for media only. For automatic assertions use [project.verify_gameplay](references/play.md). Review matching inputs, frames and logs. Separate assisted evidence. For performance record hardware, resolution, sample interval and frame-time distribution. Identify measured Game, Render and GPU data separately.
 

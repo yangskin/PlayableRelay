@@ -9,6 +9,7 @@ import json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 import ue_project_state as dev
+import ue_game_entry as entry
 import ue_play_checks as play
 
 failure = r"""
@@ -22,6 +23,57 @@ assert diagnosis['ubaRetried'] and diagnosis['issues'][0]['line']==35
 assert [i['kind'] for i in diagnosis['issues']]==['source','file_in_use','link']
 assert not dev.diagnose('OtherCompilationError 5')['issues']
 assert dev.diagnose('LINK : error LNK2019: missing FThing')['issues'][0]['kind']=='symbol'
+
+retry = """Link [x64] Editor.lib: Exited with error code 9666. This action will retry without UBA
+Link [x64] Editor.lib [NoUba]: Exited with error code 5 . The build will fail.
+Result: Failed (OtherCompilationError)"""
+report = dev.diagnose(retry)
+assert report['issues'][0]['exitCode']==5 and report['issues'][0]['stage']=='link'
+assert report['processExits'][0]['retry'] and report['result']=='Failed (OtherCompilationError)'
+assert len(dev.diagnose(retry.replace('Link','Compile'))['processExits'])==2
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp).resolve()
+    project = root/'Demo.uproject'
+    project.write_text('{}')
+    level = '/Game/Maps/Entry'
+    config = root/'Config'
+    config.mkdir()
+    mode = '/Script/Demo.MyMode'
+    settings = '[/Script/EngineSettings.GameMapsSettings]\n'
+    (config/'DefaultGame.ini').write_text(settings+'GlobalDefaultGameMode='+mode)
+    (config/'DefaultEngine.ini').write_text(settings+'GameDefaultMap='+level+'.Entry')
+    assert [item['code'] for item in entry.plan(project)['issues']]==['wrong_config_file','map_not_found']
+    assert entry.startup_error(entry.plan(project,'C:/PortableGit/Game/Maps/Entry'))=='invalid_map_package'
+    assert entry.package('/Game/../foreign') is None and entry.package('/Game/Maps/Entry.Other') is None
+    (root/'Content/Maps').mkdir(parents=True)
+    (root/'Content/Maps/Entry.umap').touch()
+    (config/'DefaultEngine.ini').write_text(settings+'GameDefaultMap='+level+'\nGlobalDefaultGameMode='+mode)
+    assert not entry.plan(project)['issues']
+    row = dict(project=str(project),pid=42,world='PIE',package='/Game/Maps/UEDPIE_0_Entry',
+               gameMode=mode, controller='PlayerController',pawn='Pawn',begun=True,possessed=True,local=True)
+    assert entry.evaluate(project,42,level,row)['ready']
+    for key,value in dict(pid=1,project='elsewhere',world='',package='/Game/Other',gameMode='/Script/Engine.GameModeBase',
+                          pawn='',controller='',begun=False,possessed=False,local=False).items():
+        assert not entry.evaluate(project,42,level,{**row,key:value})['ready'],key
+    assert entry.evaluate(project,42,level,dict(row,gameMode='Override'),'Override')['ready']
+    log = root/'Saved/Logs'/('RelayBuild-'+'1'*32+'.log')
+    log.parent.mkdir(parents=True)
+    log.write_text(retry)
+    def failed(*args):
+        return dict(success=False,stdout='BUILDING project=demo log='+str(log))
+    with patch.object(dev,'processes',return_value=[]):
+        def attempt(params={}, runner=failed):
+            return dev.rebuild(project,params,runner,None,None)
+        assert attempt()['receipt']['reason']=='process_exit'
+        assert attempt()['error']=='unchanged_build_failure'
+        log.write_text('Enqueued tasks')
+        assert attempt({'EnvironmentChange':'Linker repaired'})['receipt']['reason']=='interrupted'
+        assert attempt({'EnvironmentChange':'Linker repaired'})['error']=='unchanged_build_failure'
+        project.write_text('{"updated":true}')
+        assert attempt(runner=lambda *_:dict(success=False,error='workflow_timeout'))['error']=='build_timeout'
+        assert attempt()['error']=='unchanged_build_failure'
+        assert dev.close_editor(project,{'pid':42},None,None)['error']=='editor_identity_mismatch'
 
 with TemporaryDirectory() as root:
     root = Path(root).resolve()
@@ -76,6 +128,9 @@ with TemporaryDirectory() as root:
                 return dict(success=True,pid=42,editor_map='/Game/Test',project_file=str(project),state='Stopped')
             dirty=lambda *a: dict(success=True,receipt=dict(result=dict(dirty_packages=['/Game/Work'])))
             assert dev.rebuild(project,{},dirty,invoke,no_action)['error']=='unsaved_or_unknown'
+            with patch.object(dev,'processes',return_value=[dict(editor,role='editor')]):
+                assert dev.close_editor(project,{'pid':41},dirty,invoke)['error']=='editor_identity_mismatch'
+                assert dev.close_editor(project,{'pid':42},dirty,invoke)['error']=='unsaved_or_unknown'
         dev.save(project,'play',build=dev.read(project,'build')['id'],assets=dev.fingerprint(project,True),verdict='passed')
         assert dev.status(project)['lastPlay']=='passed'
         cpp.write_text('c')

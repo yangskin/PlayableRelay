@@ -18,14 +18,14 @@ $ownsProjectLock = $false
 $openError = 'editor_open_failed'
 $openPid = $null
 function Get-OpeningProjectEditor([string] $ProjectFile) {
-    $argument = '(?:^|\s)"?' + [Regex]::Escape($ProjectFile) + '"?(?=\s|$)'
+    $argument = '(?:^|\s)"?(?:-Project="?)?' + [Regex]::Escape($ProjectFile) + '"?(?=\s|$)'
     Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe'" |
-        Where-Object { $_.CommandLine -and $_.CommandLine -match $argument }
+        Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/','\') -match $argument }
 }
 try {
     $request = Get-Content -LiteralPath $RequestPath -Encoding UTF8 -Raw | ConvertFrom-Json
     if (!$request -or $request -isnot [pscustomobject]) { throw 'Expected a JSON object.' }
-    if ($Action -in 'build','asset-workflow','open-editor','install-platforming-template-assets','install-template-assets') {
+    if ($Action -in 'build','play','test','asset-workflow','open-editor','install-platforming-template-assets','install-template-assets') {
         $bound = (Get-Item -LiteralPath $Project -ErrorAction Stop).FullName.ToUpperInvariant()
         $hasher = [Security.Cryptography.SHA256]::Create()
         try { $key = [BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($bound))).Replace('-','') }
@@ -188,7 +188,11 @@ try {
             if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
         'generate-cpp-database' { New-RelayCppDatabase @argsUE -SourceFile $params.SourceFile -Target $params.Target }
         'prepare-cpp-index' { New-RelayCppDatabase @argsUE -ProjectIndex -Target $params.Target }
-        'play' { if ($params.Map) { $argsUE.Map=$params.Map }; Invoke-RelayPlay @argsUE }
+        'play' {
+            if (@(Get-OpeningProjectEditor $descriptor).Count) { throw 'The bound project already has an editor. Check project.development_status.' }
+            if ($params.Map) { $argsUE.Map=$params.Map }
+            Invoke-RelayPlay @argsUE
+        }
         'test' {
             if ($params.ReportDir) { $argsUE.ReportDir=$params.ReportDir }
             if ($params.ContainsKey('TestName')) { $argsUE.TestName=$params.TestName }

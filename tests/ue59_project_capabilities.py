@@ -225,6 +225,20 @@ async def check(project, output, probe=None):
             await action('capture.worlds', {})
             captures = str(output / 'captures')
             await action('project.capture_editor_viewport', {'reportDir': captures})
+            if empty:
+                # Neutral fixtures intentionally have the engine default mode. Sample actual PIE without
+                # implying there is a playable game or accepting an undisclosed project override.
+                await invoke('ue_actions_schema', {'action_id':'editor.get_pie_runtime'},'schema-pie-runtime')
+                await invoke('ue_actions_schema', {'action_id':'project.check_game_start'},'schema-game-start')
+                startup = await call(session,'ue_actions_run',{'action_id':'project.check_game_start','params':{}})
+                receipts['neutral-startup'] = startup
+                save()
+                probe = startup.get('receipt',{})
+                assert probe.get('editorPid')==opened['pid'] and probe.get('image'), startup
+                actual = probe['entry']['actual']
+                assert actual['map']==identity['editor_map'] and actual['begun'] and actual['controller'], actual
+                assert actual['gameMode'] and 'pawn' in actual and 'possessed' in actual
+                assert (await action('editor.get_pie_state',{}))['state']=='Stopped'
             if not empty:
                 # Gameplay video validation requires visible contrast and motion. Keep it on the populated fixture.
                 await action('project.capture_gameplay', {'duration': 3, 'frameRate': 4, 'reportDir': captures})

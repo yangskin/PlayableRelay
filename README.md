@@ -39,11 +39,11 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 标准专家 1.0.23](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.31/playablerelay-workbuddy-expert-1.0.23.zip)，已内置技能 1.0.31。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.31/playablerelay-workbuddy-expert-1.0.23-lite.zip)时，请另行导入下方的独立技能。
+[下载 WorkBuddy 标准专家 1.0.24](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-expert-1.0.24.zip)，已内置技能 1.0.32。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-expert-1.0.24-lite.zip)时，请另行导入下方的独立技能。
 
-仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.31）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.31/playablerelay-workbuddy-1.0.31.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
+仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.32）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/playablerelay-workbuddy-1.0.32.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
 
-[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.31/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.31/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev39](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev39/playablerelay-init-0.2.0.dev39.zip)
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.32/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev40](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev40/playablerelay-init-0.2.0.dev40.zip)
 
 安装后在空工作区打开新对话，发送这句话。
 
@@ -56,7 +56,7 @@
 
 首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.2/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.31 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.32/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.32 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
@@ -82,11 +82,11 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.31-install.2/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.31 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.32/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.32 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.31)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.32)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 
