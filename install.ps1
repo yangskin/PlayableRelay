@@ -197,8 +197,14 @@ try {
             $previous129['assets/playablerelay-init-0.2.0.dev37.zip']='71f5e735ee152da3f140a7c13ebdb2582518d3d294e715729e38845b55f595ed'
             $previous129['release.json']='569cb33617aae567e93c9edbd9213157345decc628afa2f5581d1811900bb9ab'
             $previous129['SKILL.md']='34cb3f8d1025245d329452542a7bc5e59f546de41108e759773dedb2730f8c87'
+            $previous130=$previous129.Clone()
+            $previous130.Remove('assets/playablerelay-init-0.2.0.dev37.zip')
+            $previous130['assets/playablerelay-init-0.2.0.dev38.zip']='333de727b1caa21775861922bd6bea0553932ed94fa1739fcaf73555c513dfff'
+            $previous130['release.json']='44cefe7af102f45b12ab6b15c5cc802876c56a0c358f6e31cf4bbd3fa940a243'
+            $previous130['SKILL.md']='709b8445d4fd4ecc12685bf476cacbec4137174d1796bd8cd3dc8c09325251d4'
+            $previous130['references/legacy-sync.md']='20c630085e44ed6cd44c740f883aab1ad47060e6a0792473a169d3bdd319957f'
             $known=$false
-            foreach ($tree in @($previous129,$previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
+            foreach ($tree in @($previous130,$previous129,$previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
                                $previous112,$previous109,$previous105,$previous104,$previous103,$previous)) {
                 if (Test-InstallerTree $destination $tree) { $known=$true; break }
             }
