@@ -11,9 +11,14 @@ def extended(path):
     value = os.path.abspath(str(path))
     return Path(('\\\\?\\UNC\\' + value[2:]) if value.startswith('\\\\') else ('\\\\?\\' + value))
 module_path = extended(project.parent / '.playablerelay/mcp/ue_mcp_workflows.py')
+# This test imports the installed module directly, outside launcher.py. Reproduce
+# the launcher's runtime imports and require the helper from this exact project.
+runtime_tools = extended(project.parent / '.playablerelay/runtime/tools')
+sys.path.insert(0, str(runtime_tools))
 spec = importlib.util.spec_from_file_location('long_workflows', module_path)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+assert Path(module.entry.__file__).samefile(runtime_tools / 'ue_game_entry.py')
 for action in ('build', 'open-editor'):
     result = module.run_workflow(project, action, {'EngineRoot': str(project.parent / 'missing-engine')})
     assert not result['success'] and 'Missing UE 5.9 editor' in result.get('stdout', ''), result

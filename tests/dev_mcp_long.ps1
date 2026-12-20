@@ -35,7 +35,7 @@ $result = & $python (Join-Path $package 'tools/dev_mcp_verify.py') $deps $launch
 if ($LASTEXITCODE -or !($result -match '^LONG_PATH_CONTAINMENT_OK')) { throw 'Long-path containment validation failed.' }
 $schemaRequest = Join-Path $base 'schema.json'
 $memoryRequest = Join-Path $base 'memory.json'
-foreach ($action in @('project.build', 'project.capture_editor_viewport')) {
+foreach ($action in @('project.build', 'project.capture_editor_viewport', 'project.check_game_start', 'editor.checkpoint_packages')) {
     [IO.File]::WriteAllText($schemaRequest, ('{"action_id":"' + $action + '"}'))
     $schema = (& (Join-Path $package 'relay.cmd') editor-mcp -Project $project -Name ue_actions_schema -ArgsFile $schemaRequest | Select-Object -Last 1) | ConvertFrom-Json
     if ($LASTEXITCODE -or !$schema.success -or $schema.id -ne $action) { throw "Long-path CLI schema failed: $action" }
