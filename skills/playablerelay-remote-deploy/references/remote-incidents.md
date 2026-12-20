@@ -563,3 +563,10 @@ The [public installation retest](https://github.com/yangskin/PlayableRelay/actio
 
 The creator selected DeepSeek-V4.1-Flash for a separate WorkBuddy test. The first draft left Send disabled. After checking that nothing had been sent, the operator entered the request again and submitted it once. The imported expert loaded its bundled skill in an empty workspace. NightGarden provision and independent verification both passed on dev39. The second PIE report, 915a23c6c0f74470ae0468e752172a67, recorded one success and zero failures. Keep the untracked Config/DefaultInput.ini in the baseline. Opening the project folder raised a workspace trust prompt. Leave that decision to the creator.
 
+## UE 5.9 editor recovery on December 20, 2026
+
+The first dev40 candidate sent an editor shutdown request and entered Automation before exit was confirmed. The installer and a separate verification both reported project_busy. The next revision sent one guarded close but reported session_changed during teardown. The editor did exit. The transient process fields were not captured, so the exact identity field responsible is unknown.
+
+The corrected runtime waits on a synchronization-only handle to the original process. It checks for new work separately. NeutralB provision and independent verification passed with seed PIE runs 038f62b120ef441f90fd8b2f3e29468f and f85a207dd8c64c08898908dec5997c67. The independent receipt returned ready and null nextAction. The capability suite observed the engine default mode in run 1a92c716124945f0948bd5c27dd0afc3. A second check explicitly expecting that mode passed in cf588bd94c0348d88d8885cb728cb4fa. Neither result proves gameplay in a developer project.
+
+The WorkBuddy local expert validator required the installed directory. After preserving the unmodified previous expert, the local manager validated and registered the standard 1.0.24 candidate. All 17 files matched the Windows artifact. The registrar warned about the short description and absence of a session ID. Check the actual expert and model before starting a new task.

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from uuid import uuid4
 from contextlib import contextmanager, ExitStack
@@ -364,6 +365,30 @@ def explore_routes(project, params):
     return result
 
 
+def await_editor_map(project, receipt, expected, invoke, seconds=60):
+    """The plugin listener can be ready while UE is still showing a startup world."""
+    deadline = time.monotonic()+seconds
+    polls = 0
+    while True:
+        identity = invoke('editor.get_project_identity', {})
+        if (not identity.get('success') or identity.get('pid')!=receipt.get('pid')
+                or Path(identity.get('project_file') or '').resolve()!=project):
+            return development.blocked('editor_identity_mismatch','Inspect the existing project listener.')
+        actual = identity.get('editor_map')
+        if not expected or actual==expected:
+            receipt['map'] = actual
+            if polls:
+                receipt['mapPolls'] = polls
+            return None
+        if time.monotonic()>=deadline:
+            return development.blocked('editor_map_mismatch','Inspect the existing map before changing levels.',
+                                       pid=receipt['pid'], actual=actual, expected=expected)
+        if not polls:
+            receipt['initialMap'] = actual
+        polls += 1
+        time.sleep(.5)
+
+
 def register(server, project):
     from ue_editor_mcp.registry import ActionDef
     project = Path(project).resolve(strict=True)
@@ -397,18 +422,15 @@ def register(server, project):
         result = run_workflow(project, 'open-editor', params)
         if result.get('success'):
             receipt = result.get('receipt') or {}
-            identity = invoke('editor.get_project_identity', {})
             rows = development.processes(project)
-            if (len(rows)!=1 or rows[0]['pid']!=receipt.get('pid') or rows[0]['role']!='editor'
-                    or not identity.get('success') or identity.get('pid') != receipt.get('pid')
-                    or Path(identity.get('project_file') or '').resolve() != project):
+            if len(rows)!=1 or rows[0]['pid']!=receipt.get('pid') or rows[0]['role']!='editor':
                 return {'success': False, 'exitCode': 1, 'error': 'editor_identity_mismatch',
                         'message': 'The listener did not identify the bound project and process.'}
+            pending = await_editor_map(project, receipt, params.get('Map'), invoke)
+            if pending:
+                return pending
             if receipt.get('status') == 'started':
                 development.save(project, 'owner', identity=development.owner(rows[0]))
-            if params.get('Map') and identity.get('editor_map') != params['Map']:
-                return development.blocked('editor_map_mismatch','Inspect the existing map before changing levels.',
-                                           pid=receipt['pid'], actual=identity.get('editor_map'), expected=params['Map'])
         return result
 
     def invoke(name, args):

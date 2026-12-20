@@ -37,6 +37,20 @@ sys.modules['ue_editor_mcp.registry'] = registry
 with tempfile.TemporaryDirectory() as temp:
     project = Path(temp) / 'Game.uproject'
     project.write_text('{}', encoding='utf-8')
+    def observe(pid,level):
+        return dict(success=True,project_file=str(project),pid=pid,editor_map=level)
+    def probe(*args):
+        assert args==('editor.get_project_identity',{})
+        return next(observations)
+    with patch.object(workflows.time,'sleep'):
+        observations = iter([observe(42,'/Temp/Untitled_0'),observe(42,'/Game/Test')])
+        launch = dict(pid=42)
+        assert workflows.await_editor_map(project,launch,'/Game/Test',probe) is None
+        assert launch['mapPolls']==1 and launch['map']=='/Game/Test'
+        observations = iter([observe(42,''),observe(43,'/Game/Test')])
+        assert workflows.await_editor_map(project,dict(pid=42),'/Game/Test',probe)['error']=='editor_identity_mismatch'
+        observations = iter([observe(42,'/Game/Elsewhere')])
+        assert workflows.await_editor_map(project,dict(pid=42),'/Game/Test',probe,0)['error']=='editor_map_mismatch'
     server = Server()
     workflows.register(server, project)
     discovery = server.actions['project.discover_editor_tools']

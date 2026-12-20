@@ -397,18 +397,25 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
                  completedTicks=time.time_ns() // 100 + 116444736000000000)
     save(project, 'build', **built)
     save(project, 'attempt', summary=summary)
-    if resume.get('map') and policy != 'never':
-        args = {'Mode':resume['mode'], 'Map':resume['map']}
+    if resume.get('mode') and policy != 'never':
+        args = {'Mode':resume['mode']}
+        if resume.get('map'):
+            args['Map'] = resume['map']
         if params.get('EngineRoot'):
             args['EngineRoot'] = params['EngineRoot']
         opened = reopen(args)
         if not opened.get('success'):
+            summary['pending'] = {k:opened[k] for k in ('error','pid','actual','expected') if k in opened}
+            save(project, 'attempt', summary=summary)
             return blocked('built_editor_pending', 'Inspect the existing launch. Do not rebuild.', receipt=summary,
                            editorError=opened.get('error'))
-        summary['pid'] = opened['receipt']['pid']
+        summary.update({k:opened['receipt'][k] for k in ('pid','map','initialMap','mapPolls') if k in opened['receipt']})
         summary['loaded'] = current(project, summary['pid'])
+        live = invoke('editor.get_project_identity', {})
+        save(project, 'attempt', summary=summary)
         if (summary['loaded'] != 'current' or
-                invoke('editor.get_project_identity', {}).get('editor_map') != resume['map']):
+                live.get('pid')!=summary['pid'] or Path(live.get('project_file') or '').resolve()!=project or
+                (resume.get('map') and live.get('editor_map') != resume['map'])):
             return blocked('built_load_unconfirmed', 'Confirm the loaded modules and map before play.', receipt=summary)
     save(project, 'resume')
     return dict(success=True, exitCode=0, action='build', receipt=summary, stdout='BUILT log=' + str(log))
