@@ -130,7 +130,14 @@ with tempfile.TemporaryDirectory() as temp:
     (runtime / 'release-manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
     def fake_workflow(command, **kwargs):
         assert '-NonInteractive' in command and kwargs['stdin'] == workflows.subprocess.DEVNULL
-        return types.SimpleNamespace(returncode=0, stdout='BUILDING project=Demo selector=default log='+str(project.parent/'Saved/Logs'/('RelayBuild-'+'a'*32+'.log')))
+        log = project.parent/'Saved/Logs'/('RelayBuild-'+'a'*32+'.log')
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text('Result: Succeeded')
+        dll = project.parent/'Binaries/Win64/UnrealEditor-Game.dll'
+        dll.parent.mkdir(parents=True, exist_ok=True)
+        dll.write_bytes(b'compiled')
+        (dll.parent/'UnrealEditor.modules').write_text(json.dumps({'Modules':{'Game':dll.name}}))
+        return types.SimpleNamespace(returncode=0, stdout='BUILDING project=Demo selector=default log='+str(log))
     with patch.dict('os.environ', {'SystemRoot': 'C:/Windows'}), patch.object(workflows.subprocess, 'run', fake_workflow), patch.object(workflows.development, 'processes', return_value=[]):
         assert server.actions['project.build'].handler({})['success']
     pending = {'status':'failed','error':'editor_start_pending','pid':4242,'message':'Listener warming','recovery':'Retry on the same project'}

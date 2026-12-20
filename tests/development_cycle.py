@@ -74,6 +74,14 @@ with TemporaryDirectory() as tmp:
         assert attempt(runner=lambda *_:dict(success=False,error='workflow_timeout'))['error']=='build_timeout'
         assert attempt()['error']=='unchanged_build_failure'
         assert dev.close_editor(project,{'pid':42},None,None)['error']=='editor_identity_mismatch'
+        def incomplete(*args):
+            return dict(success=True, stdout='BUILDING project=demo log='+str(log))
+        project.write_text('{}')
+        log.unlink()
+        assert attempt(runner=incomplete)['receipt']['reason']=='missing_log'
+        log.write_text('Result: Succeeded')
+        assert attempt({'EnvironmentChange':'Log restored'}, incomplete)['error']=='build_unconfirmed'
+        assert dev.current(project)=='no_build_receipt'
 
 with TemporaryDirectory() as root:
     root = Path(root).resolve()
@@ -101,6 +109,7 @@ with TemporaryDirectory() as root:
         attempts.append(name)
         if len(attempts)>1:
             xml.write_text(empty)
+            log.write_text('Result: Succeeded')
         return dict(stdout='BUILDING project=test selector=default log='+str(log),success=len(attempts)>1)
     def no_action(*args):
         raise AssertionError(args)

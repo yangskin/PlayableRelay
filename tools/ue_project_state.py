@@ -295,7 +295,7 @@ def rebuild(project, params, workflow, invoke, reopen):
         return blocked('invalid_workflow_arguments', 'Use named build options.')
     params = dict(params)
     policy = params.pop('Restart', 'offscreen')
-    if policy not in ('never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target'}:
+    if policy not in ('never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target', 'EnvironmentChange'}:
         return blocked('invalid_workflow_arguments', 'Read project.build schema.')
     if params.get('Target') and not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',params['Target']):
         return blocked('invalid_target','Use an Editor target name.')
@@ -377,6 +377,13 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
                     if reason in ('process_exit','interrupted') else
                     'Correct the first diagnostic and resolve independent blockers. See log for details.')
         return failure(summary, reason, 'build_failed', recovery)
+    if not log.is_file() or not log.stat().st_size:
+        return failure(summary, 'missing_log', 'build_unconfirmed',
+                       'The build returned without a project log. Check UBT before rebuilding.')
+    artifacts = modules(project)
+    if not artifacts:
+        return failure(summary, 'interrupted', 'build_unconfirmed',
+                       'No built editor modules found. Inspect the target and log.')
     after = {}
     if source != fingerprint(project, inventory=after):
         changes = sorted(path for path in before.keys() | after.keys() if before.get(path)!=after.get(path))
@@ -384,7 +391,7 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
         save(project, 'attempt', summary=summary)
         return blocked('changed_during_build', 'Rebuild the changed inputs before acceptance.', receipt=summary)
     engine = re.search(r'(?m)^RELAY_ENGINE=([^\r\n]+)', output)
-    built = dict(id=token, source=source, modules=modules(project), engine=engine[1].strip() if engine else None,
+    built = dict(id=token, source=source, modules=artifacts, engine=engine[1].strip() if engine else None,
                  completedTicks=time.time_ns() // 100 + 116444736000000000)
     save(project, 'build', **built)
     save(project, 'attempt', summary=summary)
