@@ -559,3 +559,7 @@ After publication both tag jobs rejected the old installer URL. The corrected pi
 
 WorkBuddy 5.13.2 showed zero experts after removal. Its expert-manager conversation hit the free Hy4 flash frequency limit before import and left no registration. The bundled local validator and registration script accepted the private expert with a short-description advisory and a missing session ID warning. Reopening My Experts showed 1.0.23. All 17 files matched the public archive. Credit the local import alone. Check a fresh task once the free model is available.
 
+The [public installation retest](https://github.com/yangskin/PlayableRelay/actions/runs/50611314257) passed on c667380. Both original tag jobs remain separate failures.
+
+The creator selected DeepSeek-V4.1-Flash for a separate WorkBuddy test. The first draft left Send disabled. After checking that nothing had been sent, the operator entered the request again and submitted it once. The imported expert loaded its bundled skill in an empty workspace. NightGarden provision and independent verification both passed on dev39. The second PIE report, 915a23c6c0f74470ae0468e752172a67, recorded one success and zero failures. Keep the untracked Config/DefaultInput.ini in the baseline. Opening the project folder raised a workspace trust prompt. Leave that decision to the creator.
+

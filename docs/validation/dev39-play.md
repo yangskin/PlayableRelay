@@ -32,6 +32,19 @@
 | 玩法断言首测 | 因缺少路径类型导入，运行 96be53013340400999609706664c99f4 在准备阶段中止。 |
 | 8930643 受管更新 | 只更新检查文件和清单。采集成功的不可达目标返回 failed / unmet_step。运行 26937b80e799421c99ac85f7e69626f9 记录真实 R 输入前后两个状态，重置事件通过。 |
 | 中性工程 | 更新后独立验证为 ready，PIE 运行 ad7dc93f1c88461d8ecfce08b8cb7eca。命名检查通过，能力脚本换回项目受管 Python 后通过。 |
-| WorkBuddy 5.13.2 | 清空旧专家后，免费 Hy4 flash 在导入对话阶段限频。内置本地工具注册后，界面可见标准专家 1.0.23。17 个文件与发布包一致。本表未计入模型自主游戏开发成绩。 |
+| 编译故障恢复 | 在维护工程引入未声明的标识符后，旧构建变为 source_changed。首次编译定位到 RelaySample.cpp 第 82 行的 C2065。原样重试返回 unchanged_compiler_error，沿用失败回执，未新增构建日志。维护人员按原文件哈希恢复源码后，重编状态为 current。 |
+| 活动 PIE 保护 | 试玩中请求构建返回 pie_active_or_unknown。同一编辑器进程继续试玩，未新增构建日志。 |
+| 辅助条件和路线 | 辅助模式下 R 重置确实发生，结果仍为 assisted。正常模式首条路线明确失败后，第二条路线按 R 通过。另一次初始状态不符，返回 inconclusive，仅产生第一条路线的回执。 |
+| WorkBuddy 5.13.2 | 清空旧专家后，免费 Hy4 flash 在导入对话阶段限频。内置本地工具注册后，界面可见标准专家 1.0.23。17 个文件与发布包一致。独立技能列表为空。 |
 
-运行时和客户端发布前已完成 [Windows 发行回归](https://github.com/yangskin/PlayableRelay/actions/runs/50608599361)、[干净环境首装](https://github.com/yangskin/PlayableRelay/actions/runs/50608602092) 和 [Memory Hub 协议回归](https://github.com/yangskin/PlayableRelay/actions/runs/50608604231)。首次公开安装指南的脚本地址过旧，后续修订还补入了 1.0.30 的升级清单。
+运行时和客户端发布前已完成 [Windows 发行回归](https://github.com/yangskin/PlayableRelay/actions/runs/50608599361)、[干净环境首装](https://github.com/yangskin/PlayableRelay/actions/runs/50608602092) 和 [Memory Hub 协议回归](https://github.com/yangskin/PlayableRelay/actions/runs/50608604231)。发布后公开安装检查发现指南的脚本地址过旧。修正地址并补入 1.0.30 的升级清单后，[Windows PowerShell 5.1 公开安装及发行回归](https://github.com/yangskin/PlayableRelay/actions/runs/50611314257)通过。
+
+## WorkBuddy 新工程盲测
+
+在已安装 UE 5.9 和编译工具的远端 Windows 上，选择本地导入的标准专家和界面标为 `DeepSeek-V4.1-Flash:deepseek-flash` 的模型。测试员只提交一次首装需求，未指定命令、技能或验收入口。
+
+> 帮我在这个空工作区搭好 UE 5.9 游戏开发环境，建一个叫 NightGarden 的全新工程，编译并试运行，验证通过后告诉我项目位置。
+
+WorkBuddy 加载了专家内置的 1.0.31 技能，使用项目专属的 `Design/SDD`。部署和独立复验均返回 ready，后者的 nextAction 为空。两次均通过 Epic 原生 MCP 和空工程 PIE，运行编号分别为 `b14bfee01d944e3a8c94e6afe54830ed`、`915a23c6c0f74470ae0468e752172a67`。这项测试覆盖已有工具链下的新建工程，游戏玩法需要另外验收。
+
+测试员只读复核了独立回执和 PIE 报告。运行时为 0.2.0.dev39，`PlayableRelay.Seed.Play` 通过 1 项，失败 0 项。首装结束时 Git 仍有未跟踪的 `Config/DefaultInput.ini`，保留原状。切换到工程目录时，WorkBuddy 弹出工作区打开方式提示。该选择属于用户的安全决定，首装成绩不包含后续开发。
