@@ -28,12 +28,25 @@ with TemporaryDirectory() as root:
     cpp = root/'Source/Pawn.cpp'
     cpp.parent.mkdir()
     cpp.write_text('a')
+    before = dev.fingerprint(project)
+    xml = root/'Saved/UnrealBuildTool/BuildConfiguration.xml'
+    xml.parent.mkdir(parents=True)
+    empty = '<?xml version="1.0" encoding="utf-8" ?>\r\n<Configuration xmlns="https://www.unrealengine.com/BuildConfiguration">\r\n</Configuration>'
+    xml.write_bytes(empty.encode('utf-8-sig'))
+    assert before == dev.fingerprint(project)
+    xml.write_text(empty.replace('</Configuration>', '<BuildConfiguration><bAllowUBAExecutor>false</bAllowUBAExecutor></BuildConfiguration></Configuration>'))
+    assert before != dev.fingerprint(project)
+    xml.write_text('<Configuration')
+    assert before != dev.fingerprint(project)
+    xml.unlink()
     log = root/'Saved/Logs'/('RelayBuild-'+'a'*32+'.log')
     log.parent.mkdir(parents=True)
     log.write_text(failure)
     attempts = []
     def workflow(name,params):
         attempts.append(name)
+        if len(attempts)>1:
+            xml.write_text(empty)
         return dict(stdout='BUILDING project=test selector=default log='+str(log),success=len(attempts)>1)
     def no_action(*args):
         raise AssertionError(args)

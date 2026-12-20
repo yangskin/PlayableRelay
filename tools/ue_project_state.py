@@ -8,6 +8,7 @@ import re
 import subprocess
 import time
 from uuid import uuid4
+from xml.etree import ElementTree
 
 
 def directory(project):
@@ -51,7 +52,18 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def fingerprint(project, assets=False):
+def default_ubt_config(path):
+    # UE 5.9 creates an empty configuration on first invocation. It supplies no
+    # overrides. Treat malformed, populated and foreign XML as ordinary inputs.
+    try:
+        root = ElementTree.parse(path).getroot()
+    except ElementTree.ParseError:
+        return False
+    return (root.tag == '{https://www.unrealengine.com/BuildConfiguration}Configuration'
+            and not root.attrib and not len(root) and not (root.text or '').strip())
+
+
+def fingerprint(project, assets=False, *, inventory=None):
     """Include new untracked source. Ignore generated output and other projects."""
     root = project.parent
     plugins = root / 'Plugins'
@@ -64,10 +76,12 @@ def fingerprint(project, assets=False):
                 if item.is_file():
                     paths.append(item)
     if not assets:
-        for item in (root / 'Saved/UnrealBuildTool/BuildConfiguration.xml',
-                     root / 'Config/DefaultEngine.ini'):
-            if item.is_file():
-                paths.append(item)
+        config = root / 'Saved/UnrealBuildTool/BuildConfiguration.xml'
+        if config.is_file() and not default_ubt_config(config):
+            paths.append(config)
+        engine = root / 'Config/DefaultEngine.ini'
+        if engine.is_file():
+            paths.append(engine)
     h = hashlib.sha256()
     for item in sorted(set(paths)):
         h.update(item.relative_to(root).as_posix().encode())
@@ -78,6 +92,8 @@ def fingerprint(project, assets=False):
             value = f'{st.st_size}:{st.st_mtime_ns}:{st.st_ino}'
         else:
             value = digest(item)
+        if inventory is not None:
+            inventory[item.relative_to(root).as_posix()] = value
         h.update(value.encode() + b'\0')
     return h.hexdigest()
 
@@ -249,7 +265,8 @@ def rebuild(project, params, workflow, invoke, reopen):
 
 
 def build_locked(project, params, workflow, invoke, reopen, policy, token):
-    source = fingerprint(project)
+    before = {}
+    source = fingerprint(project, inventory=before)
     previous = read(project, 'attempt')
     rows = processes(project)
     if len(rows) > 1 or any(Path(p['exe']).name.lower() != 'unrealeditor.exe' for p in rows):
@@ -312,8 +329,12 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
         save(project, 'attempt', summary=summary, source=source, params=params, blocked=prevent)
         return blocked('build_failed', 'Correct the first diagnostic and resolve independent blockers. See log for details.',
                        receipt=summary)
-    if source != fingerprint(project):
-        return blocked('changed_during_build', 'Rebuild the changed inputs before acceptance.')
+    after = {}
+    if source != fingerprint(project, inventory=after):
+        changes = sorted(path for path in before.keys() | after.keys() if before.get(path)!=after.get(path))
+        summary.update(ok=False,changed=changes[:8],changedCount=len(changes))
+        save(project, 'attempt', summary=summary)
+        return blocked('changed_during_build', 'Rebuild the changed inputs before acceptance.', receipt=summary)
     engine = re.search(r'(?m)^RELAY_ENGINE=([^\r\n]+)', output)
     built = dict(id=token, source=source, modules=modules(project), engine=engine[1].strip() if engine else None,
                  completedTicks=time.time_ns() // 100 + 116444736000000000)
