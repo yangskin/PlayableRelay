@@ -548,5 +548,7 @@ The independent whole-file comparison found `response_truncated=true` for the lo
 
 The first Windows candidate digest job serialized release.json with different line endings. Cold installation rejected the catalog with HASH_MISMATCH and the release test rejected the standalone Skill pin. Preserve the checked-in bytes when replacing a digest. The repeat cold install on 5a69ae5 passed. Derive each subsequent pin from the exact newly built package.
 
+The same initial build guard fired again on ed80d66. A new 24b798e project passed all eight acceptance stages, including restored LFS bodies, new compilation and PIE. The subsequent offscreen rebuild changed PID with non-force shutdown and reported current modules. Media capture returned twelve frames. The first intentional negative gameplay scenario instead failed its precondition with a missing Path import. Count that run as inconclusive. Revision 8930643 restores the import and exercises both preflight and postflight, including a modified scenario, in Windows CI. Require separate live gameplay evidence.
+
 On UE 5.9 the first project build on 29fef3f stopped with changed_during_build. UBT created an empty project BuildConfiguration.xml during compilation. The original receipt did not identify the differing path. Revision 24b798e treats only the empty UE configuration as equivalent to absence, reports differing paths, and tests populated and malformed configurations separately. Keep the first-run log and check a new project before crediting recovery.
 
