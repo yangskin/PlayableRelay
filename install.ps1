@@ -15,7 +15,7 @@ $nativeModules = Join-Path $PSHOME 'Modules'
 if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
-$digest = 'f079fe517b70a6f823ea8cbf72e0e2616819f19eaf93ea7f9e7501506ecd1bd1'
+$digest = '6d23f5562860d2547ae0058d06a5931aaa87d00c95fa972290d9d102e2738e66'
 $url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.33/playablerelay-client-catalog-1.0.33.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
