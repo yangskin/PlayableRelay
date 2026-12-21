@@ -32,10 +32,75 @@ def fields(obj):
         for k,v in obj.items()))
 
 
+def observation(value):
+    need(isinstance(value,dict) and 'actor' in value and not set(value)-{'actor','component'}
+         and all(isinstance(s,str) and 0<len(s.strip())<=128 for s in value.values()),
+         'Observe one PIE actor and optionally one component by name')
+
+
+def motion(frames):
+    """Never infer object motion from pixels, wall time or a change of instance."""
+    spans = []
+    previous = None
+    broken = None
+    for frame in frames:
+        if 'pose' not in frame:
+            continue
+        pose = frame['pose']
+        if pose.get('issue'):
+            broken = pose['issue']
+            previous = None
+            continue
+        identity = tuple(pose.get(key) for key in ('generation','world','actor','target','pawn'))
+        seconds = pose.get('seconds')
+        if (not all(identity) or type(seconds) not in (float,int) or not math.isfinite(seconds)
+                or type(pose.get('frameOffset')) not in (float,int) or abs(pose['frameOffset'])>.25
+                or not all(isinstance(pose.get(k),list) and len(pose[k])==6 and
+                           all(type(v) in (float,int) and math.isfinite(v) for v in pose[k])
+                           for k in ('camera','object'))):
+            broken = 'unaligned_sample'
+            previous = None
+            continue
+        if not previous or identity!=last or seconds<previous['seconds']:
+            spans.append(dict(samples=1, seconds=0, distance=0, yaw=0, cameraDistance=0, cameraYaw=0))
+        elif seconds>previous['seconds']:
+            span = spans[-1]
+            span['samples'] += 1
+            span['seconds'] += seconds-previous['seconds']
+            for key,dist,turn in [('object','distance','yaw'),('camera','cameraDistance','cameraYaw')]:
+                a,b = previous[key],pose[key]
+                span[dist] += math.dist(a[:3],b[:3])
+                step = (b[4]-a[4]+180)%360-180
+                if abs(step)>=179.99:
+                    broken = 'ambiguous_yaw'
+                span[turn] += step
+        else:
+            continue
+        previous,last = pose,identity
+    valid = [s for s in spans if s['samples']>=3 and s['seconds']>=.25]
+    for span in valid:
+        span['yawPerSecond'] = span['yaw']/span['seconds']
+        span.update({k:round(v,4) for k,v in span.items() if isinstance(v,float)})
+    if broken or len(valid)!=1 or len(spans)!=1:
+        return dict(status='inconclusive', reason=broken or ('instance_changed' if len(spans)>1 else 'insufficient_samples'),
+                    segments=len(spans), observations=valid[:4])
+    return dict(status='observed', **valid[0])
+
+
 def validate(spec):
     keys = {'map','category','initial','always','steps','checks','profile','reloadKey','inputs','duration',
-            'frameRate','baseline','routes','explore'}
+            'frameRate','baseline','routes','explore','observe','gameMode','motion'}
     need(isinstance(spec,dict) and not set(spec)-keys, 'Unexpected scenario field')
+    if 'observe' in spec:
+        observation(spec['observe'])
+    if 'gameMode' in spec:
+        need(isinstance(spec['gameMode'],str) and spec['gameMode'].startswith('/'),'Use a game mode class path')
+    if 'motion' in spec:
+        rules = spec['motion']
+        need('observe' in spec and isinstance(rules,dict) and rules and
+             not set(rules)-{'minDistance','minAbsYaw','maxCameraDistance','maxAbsCameraYaw'} and
+             all(type(v) in (int,float) and math.isfinite(v) and v>=0 for v in rules.values()),
+             'Use bounded motion checks with an observation')
     need(isinstance(spec.get('map'),str) and spec['map'].startswith('/Game/'), 'Require /Game map')
     need(isinstance(spec.get('category'), str) and spec['category'].isidentifier(), 'Require a game log category')
     need(spec.get('profile') in ('normal','assisted'), 'Specify normal or assisted')
@@ -85,6 +150,15 @@ def assess(spec, events, record):
         need(fields(row), 'Malformed RelayState sample')
         states.append(row)
     result = {'samples':len(states), 'verdict':'inconclusive', 'completed':0}
+    if 'observe' in spec:
+        sample = record.get('motion',{})
+        if sample.get('status')!='observed':
+            return dict(result,reason=sample.get('reason','observation_missing'))
+        for key,value in spec.get('motion',{}).items():
+            actual = {'minDistance':sample['distance'],'minAbsYaw':abs(sample['yaw']),
+                      'maxCameraDistance':sample['cameraDistance'],'maxAbsCameraYaw':abs(sample['cameraYaw'])}[key]
+            if actual<value if key.startswith('min') else actual>value:
+                return dict(result,verdict='failed',reason=key,actual=actual)
     if not states or not matches(states[0], spec['initial']):
         return dict(result, reason='initial_state_missing_or_wrong')
     for state in states:

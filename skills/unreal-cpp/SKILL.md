@@ -14,4 +14,4 @@ Trace the actual entry point and loaded class to its source, target and owning m
 
 Use one authoritative write path. Name values by meaning and units. Keep brief comments for non-obvious invariants. Remove superseded paths within scope.
 
-Build through `project.build` or its `relay.cmd build -Project "<descriptor>"` client. Clean managed offscreen sessions can resume automatically. Preserve other sessions. Confirm a fresh load for reflected or module changes. Record target, exit code and diagnostics. Run focused Automation assertions, then [validate](../unreal-validation/SKILL.md) the actual input, state and output in the target map. Report untested targets separately.
+Build through `project.build` or its `relay.cmd build -Project "<descriptor>"` client. Current modules are reused. Inspect the operation ID after interruption. Confirm a fresh load for reflected or module changes. Record target, exit code and diagnostics. Run focused Automation assertions, then [validate](../unreal-validation/SKILL.md) the actual input, state and output in the target map. Report untested targets separately.

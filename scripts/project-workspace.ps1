@@ -415,7 +415,7 @@ try {
     }
     $report.stage='build'
     $argsUE=@('-Project',$descriptor,'-EngineRoot',$engine.Root)
-    $null=Invoke-WorkspaceStep $deploy (@('build')+$argsUE)
+    $null=Invoke-WorkspaceStep $deploy (@('build','-BuildMode','force')+$argsUE)
     $report.checks.build='passed'
     $report.stage='editor-mcp'
     $verifiedMcp=Invoke-WorkspaceStep $mcp (@('-Action','Verify')+$argsUE)

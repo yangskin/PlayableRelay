@@ -139,6 +139,14 @@ async def check(project, output, probe=None):
             identity = await action('editor.get_project_identity', {})
             identity = identity.get('data', identity)
             assert identity['pid'] == opened['pid'] and identity['engine_version'].startswith('5.9.')
+            state = project.parent / 'Saved/PlayableRelay/Development/build.json'
+            before = state.read_bytes()
+            logs = set((project.parent/'Saved/Logs').glob('RelayBuild-*.log'))
+            reused = await action('project.build', {k:v for k,v in launch.items() if k=='EngineRoot'})
+            assert reused['receipt']['pid']==opened['pid'] and reused['receipt']['reused'] and not reused['receipt']['ubtInvoked']
+            assert state.read_bytes()==before and logs==set((project.parent/'Saved/Logs').glob('RelayBuild-*.log'))
+            op = await action('project.development_status',{'operationId':reused['operationId']},'reuse-operation')
+            assert op['operation']['outcome']=='succeeded'
             from mcp_tasks import probe_editor
             live = await probe_editor(project, True)
             assert live.get('ok') and live.get('pid') == opened['pid'], live
@@ -243,6 +251,15 @@ async def check(project, output, probe=None):
                 assert actual['map']==identity['editor_map'] and actual['begun'] and actual['controller'], actual
                 assert actual['gameMode'] and 'pawn' in actual and 'possessed' in actual
                 assert (await action('editor.get_pie_state',{}))['state']=='Stopped'
+                # Raw capture can lack contrast in an empty level. Verify poses independently.
+                if actual['possessed']:
+                    raw = await call(session,'ue_actions_run',{'action_id':'project.capture_gameplay','params':{
+                        'duration':4,'frameRate':4,'observe':{'actor':'@pawn'},'gameMode':actual['gameMode'],
+                        'reportDir':captures}})
+                    receipts['neutral-motion'] = raw
+                    save()
+                    assert raw['receipt']['motion']['status']=='observed',raw
+                    assert raw['receipt']['entry']['ready'],raw
             if not empty:
                 # Gameplay video validation requires visible contrast and motion. Keep it on the populated fixture.
                 await action('project.capture_gameplay', {'duration': 3, 'frameRate': 4, 'reportDir': captures})

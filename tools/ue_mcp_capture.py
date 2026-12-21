@@ -145,6 +145,8 @@ def verify_video(opts, run, video, samples):
 def read_sequence(opts):
     request = json.loads(extended_path(opts.args_file).read_text(encoding='utf-8-sig')) if opts.args_file else {}
     opts.spec = None
+    opts.observe = None
+    opts.expected_mode = None
     opts.check_start = isinstance(request,dict) and request.get('checkStart') is True
     if opts.check_start:
         require(opts.action=='capture-gameplay' and opts.map and set(request)<={'checkStart','gameMode','leaveOpen'}
@@ -163,7 +165,17 @@ def read_sequence(opts):
         opts.route = request.get('route',0)
         require(type(opts.route) is int and 0 <= opts.route < len(choices),'invalid_request','Unknown route.')
         request = {'inputs':choices[opts.route], 'logCategories':[opts.spec['category']]}
-    require(isinstance(request,dict) and not (request.keys()-{'inputs','logCategories','expectedLogEvents'}),'invalid_request','Expected inputs, logCategories and/or expectedLogEvents.')
+    if not opts.check_start and isinstance(request,dict):
+        options = opts.spec or request
+        opts.observe = options.get('observe')
+        opts.expected_mode = options.get('gameMode')
+        if 'observe' in options:
+            require(opts.action=='capture-gameplay','invalid_request','Observe only in PIE.')
+            checks.observation(opts.observe)
+        if opts.expected_mode is not None:
+            require(isinstance(opts.expected_mode,str) and opts.expected_mode.startswith('/'),
+                    'invalid_request','Use the full game mode class path.')
+    require(isinstance(request,dict) and not (request.keys()-{'inputs','logCategories','expectedLogEvents','observe','gameMode'}),'invalid_request','Expected inputs, logCategories and/or expectedLogEvents.')
     inputs = request.get('inputs',[])
     categories = request.get('logCategories',[])
     require(isinstance(inputs,list) and len(inputs)<=48 and isinstance(categories,list) and len(categories)<=8,
@@ -288,7 +300,7 @@ async def sample_entry(session, opts, record):
         problems = result['issues']
         require('identity_changed' not in problems and 'wrong_pie_world' not in problems,
                 'pie_identity_changed','The observed PIE world or project changed.')
-        if not opts.check_start:
+        if not (opts.check_start or opts.spec or opts.observe):
             return
         if first is None:
             first = sample
@@ -317,6 +329,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
     next_frame = start
     last_marker = start-2
     next_log = start+0.6
+    next_pose = start
     record['inputs'] = events
     record['reloads'] = []
     clock = None
@@ -352,7 +365,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                 next_log = now+0.8
                 continue
             if (now<deadline or reload_pending) and now>=next_frame:
-                if frames and (reload_pending or inputs):
+                if frames and (reload_pending or inputs or getattr(opts,'observe',None)):
                     world = (await ready_world(session, record))['world']
                     now = time.monotonic()
                 images = []
@@ -382,6 +395,16 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                     require(time.monotonic()-start-events[-1]['secondsFromStartAck']<5,
                             'reload_unconfirmed','World generation did not change. Check before sending more input.')
                 info.update(world=world,worldTimeSeconds=stamp)
+                if getattr(opts,'observe',None) and now>=next_pose:
+                    result = await action(session,'editor.get_pie_runtime',{'observe':opts.observe})
+                    sample = result.get('data',result)
+                    require(sample.get('pid')==record['editorPid'] and
+                            Path(sample.get('project','')).resolve()==opts.project and sample.get('world'),
+                            'pie_identity_changed','Check the captured PIE project and PID.')
+                    pose = sample.get('pose') or {'issue':'observation_unavailable'}
+                    info['pose'] = dict(pose, world=sample['world'], seconds=sample['seconds'],
+                                        frameOffset=sample['seconds']-stamp if isinstance(stamp,(float,int)) else None)
+                    next_pose = now+.25
                 frames.append({**info,'file':'frames/'+path.name,'requestSeconds':round(now-start,6),
                                'ackSeconds':round(time.monotonic()-start,6)})
                 next_frame = now+1/opts.fps
@@ -396,6 +419,8 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
     await native(session,'capture.worlds',{},record['runId'])
     require(len(frames)>=3,'insufficient_viewport_frames','Fewer than three PNGs were returned during capture.')
     record['inputs'] = events
+    if getattr(opts,'observe',None):
+        record['motion'] = checks.motion(frames)
     frame_times = run/'frames.json'
     frame_times.write_text(json.dumps(frames,indent=2),encoding='utf-8')
     record['frameSequence'] = {'file':frame_times.name,'sha256':sha256(frame_times.read_bytes()).hexdigest(),
@@ -408,6 +433,8 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
 
 async def capture(opts, run, record):
     inputs,categories,expected = read_sequence(opts)
+    if opts.observe:
+        record['requestedInputs'] = inputs
     evidence = {category:{} for category in categories}
     record['acceptance'] = {'verdict':'inconclusive' if opts.spec else 'not_requested'}
     if opts.spec:
@@ -454,10 +481,11 @@ async def capture(opts, run, record):
                             'save_unconfirmed','Inspect editor packages before fresh PIE.')
                     record['checkpoint'] = saved
                 require(state.get('state')=='Stopped','active_pie','Preserve the existing session. Start a fresh run later.')
-                if opts.check_start:
+                if opts.check_start or (opts.observe and not opts.spec):
                     require(development.current(opts.project,identity['pid'])=='current',
                             'build_not_current','Verify the loaded build before starting PIE.')
-                    await checks.snapshot(action,session,record['map'])
+                    if opts.check_start:
+                        await checks.snapshot(action,session,record['map'])
                     record['build'] = development.read(opts.project,'build')['id']
                     record['assets'] = development.fingerprint(opts.project,True)
                 for tool in (START,STOP):
@@ -479,9 +507,8 @@ async def capture(opts, run, record):
                     record['image'] = save_png(frame,run/'startup.png',images)
                     require(record['entry']['ready'],'game_entry_mismatch',', '.join(record['entry']['issues']))
                 else:
-                    if opts.spec:
-                        require(not set(record['entry']['issues']).intersection(('wrong_game_mode','wrong_config_file')),
-                                'game_entry_mismatch','Resolve the active game mode before verifying gameplay.')
+                    if opts.spec or opts.observe:
+                        require(record['entry']['ready'],'game_entry_mismatch',', '.join(record['entry']['issues']))
                     frames = await record_game(session,opts,run,record,record['world']['world'],inputs,evidence)
         finally:
             primary_error = sys.exc_info()[1]
@@ -525,7 +552,7 @@ async def capture(opts, run, record):
 
         if opts.spec:
             await checks.verify_scope(action,session,opts,record,'after')
-        if opts.check_start:
+        if opts.check_start or (opts.observe and not opts.spec):
             require(development.current(opts.project,record['editorPid'])=='current' and
                     development.read(opts.project,'build')['id']==record['build'] and
                     development.fingerprint(opts.project,True)==record['assets'],
@@ -551,6 +578,33 @@ def world_entries(node):
                 yield from world_entries(value)
 
 
+def capture_result(opts, record, op):
+    verdict = record.get('acceptance',{}).get('verdict')
+    reason = (record.get('error') or record.get('acceptance',{}).get('reason')
+              or record.get('motion',{}).get('reason'))
+    op.update(report=record['report'], capture=record.get('capture','not_completed'),
+              entry=record.get('entry',{}).get('ready'), gameplay=verdict)
+    if reason:
+        op['reason'] = reason
+    if 'outcome' not in op:
+        op['outcome'] = 'failed' if record['status']=='failed' or verdict in ('invalid','inconclusive','failed') else 'succeeded'
+    scope = record.get('scope') or {k:record.get(k) for k in ('build','assets')}
+    if not scope.get('build'):
+        return
+    facts = [scope, record.get('map'), record.get('route'), record.get('profile'),
+             opts.expected_mode, opts.observe, opts.check_start]
+    if not opts.spec and not opts.check_start:
+        facts.append([opts.duration,opts.fps,record.get('requestedInputs')])
+    op['scope'] = sha256(json.dumps(facts,sort_keys=True).encode()).hexdigest()
+    recent = development.read(opts.project,'history').get('recent',[])
+    last = next((r for r in reversed(recent) if r.get('scope')==op['scope']),{})
+    if (reason and last.get('reason')==reason and op['outcome']!='unknown'
+            and last.get('gameplay')==verdict and last.get('entry')==op['entry']):
+        op['repeat'] = dict(previous=last['id'], reason=reason,
+                            next='Stop this hypothesis. Inspect the previous evidence or change the relevant inputs.')
+        record['repeat'] = op['repeat']
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['capture-editor-viewport','capture-gameplay'])
@@ -570,11 +624,22 @@ def main():
             'action':opts.action,'runId':run_id,'startedUtc':utc(),'report':str(run/'receipt.json')}
     try:
         run.mkdir(parents=True)
-        with development.operation(opts.project,'capture',run_id):
+        with development.operation(opts.project,'capture',run_id) as op:
             try:
                 asyncio.run(capture(opts,run,record))
                 record['status']='passed'
+            except Exception as exc:
+                while getattr(exc,'exceptions',None):
+                    exc=exc.exceptions[0]
+                if not isinstance(exc,(CaptureError,ValueError)):
+                    raise
+                code = getattr(exc,'code','validation_failed')
+                if code in ('native_capture_pending','pie_stop_pending','save_unconfirmed') or record.get('pieStopError'):
+                    op['outcome']='unknown'
+                record.update(error=code,message=str(exc),
+                              recovery='Inspect the first unmet condition and report before any further action.')
             finally:
+                capture_result(opts,record,op)
                 if getattr(opts,'check_start',False):
                     development.save(opts.project,'start', report=record['report'], status=record['status'],
                                      build=record.get('build'),assets=record.get('assets'),entry=record.get('entry'))
@@ -589,7 +654,7 @@ def main():
         recovery = ('Inspect the captured PNGs, frames.json and the media diagnostic. Verify the pinned media '
                     'tools, a writable local TEMP directory and available disk space before retrying.'
                     if code in ('media_encode_failed', 'media_decode_failed') else
-                    'Check the bound project, native capture schema, viewport, and matching run log. Retry into a fresh run.')
+                    'Check the bound project, native capture schema, viewport, and matching run log. Do not replay an uncertain operation.')
         if getattr(opts,'check_start',False):
             recovery = 'Inspect the startup receipt, map, live classes and project.development_status before another action.'
         record.update(error=code, message=str(exc), recovery=recovery)

@@ -108,7 +108,7 @@ function Test-RelayPackage {
         'tools/ue_package_playtest.py', 'tools/ue_list_editor_tools.py', 'tools/ue_native_mcp.py', 'tools/ue_playtest_prerequisites.ps1',
         'scripts/visuals.ps1','tools/ue_asset_request.py','tools/ue_mcp_workflows.py','tools/ue_mcp_client.py','tools/project_mcp_session.py','scripts/editor-workflow.ps1',
         'tools/ue_asset_contract.py','tools/ue_asset_process.py','tools/ue_mcp_capture.py','tools/ue_project_state.py','tools/ue_game_entry.py','tools/ue_play_checks.py','tools/mcp_runtime_upgrade.py',
-        'tools/ue_live_asset.inl','tools/ue_game_entry.inl','offline/prepare-media-tools.ps1','offline/media-tools.lock.json')
+        'tools/ue_live_asset.inl','tools/ue_game_entry.inl','tools/ue_pie_observe.inl','offline/prepare-media-tools.ps1','offline/media-tools.lock.json')
     foreach ($group in (Get-RelayCapabilityMap).Values) { $sources += $group }
     $seedList = Join-Path $PackageRoot 'seed-files.txt'
     if (![IO.File]::Exists($seedList)) { throw 'Missing offline file: seed-files.txt. Extract the complete release ZIP.' }

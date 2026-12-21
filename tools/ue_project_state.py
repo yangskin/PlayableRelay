@@ -31,6 +31,40 @@ def save(project, key, **row):
     os.replace(tmp, root / (key + '.json'))
 
 
+def record_result(state, result):
+    state.update(outcome='succeeded' if result.get('success') else 'failed')
+    if result.get('error'):
+        state['reason'] = str(result['error'])[:100]
+        if state['reason'] in ('workflow_timeout', 'exit_pending', 'shutdown_unconfirmed',
+                               'build_timeout', 'build_unconfirmed', 'built_editor_pending',
+                               'tested_editor_pending', 'launch_pending', 'editor_start_pending', 'save_unconfirmed'):
+            state['outcome'] = 'unknown'
+    receipt = result.get('receipt') or {}
+    if receipt.get('id'):
+        state['build'] = receipt['id']
+    result['operationId'] = state['id']
+    return result
+
+
+def remember(project, row):
+    history = read(project, 'history')
+    recent = history.get('recent', [])
+    pending = history.get('pending', [])
+    entry = {k:v for k,v in row.items() if k != 'project'}
+    if row['outcome'] == 'unknown':
+        pending = (pending + [entry])[-8:]
+    save(project, 'history', recent=(recent + [entry])[-24:], pending=pending)
+
+
+def lookup(project, token):
+    last = read(project, 'operation')
+    history = read(project, 'history')
+    for row in [last, *history.get('recent', []), *history.get('pending', [])]:
+        if row.get('id') == token:
+            return dict(success=True, operation={k:v for k,v in row.items() if k!='project'})
+    return blocked('operation_not_found', 'Check the original receipt or the bounded project history.')
+
+
 @contextmanager
 def operation(project, kind, token):
     """OS releases the lease after a crash. Keep the last unfinished phase for inspection."""
@@ -42,15 +76,23 @@ def operation(project, kind, token):
             msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError as exc:
             raise RuntimeError('Bound operation busy. Inspect project.development_status.') from exc
+        last = read(project, 'operation')
+        if last and not last.get('ended'):
+            remember(project, dict(last, phase='interrupted', outcome='unknown'))
         fields = dict(id=token, kind=kind, host=os.getpid(), started=time.time())
         save(project, 'operation', phase=kind, **fields)
         try:
-            yield
+            yield fields
         except BaseException:
-            save(project, 'operation', phase='interrupted', ended=time.time(), **fields)
+            fields.update(phase='interrupted', outcome='unknown')
             raise
         else:
-            save(project, 'operation', phase='finished', ended=time.time(), **fields)
+            fields.update(phase='finished')
+            fields.setdefault('outcome', 'unknown')
+        finally:
+            fields['ended'] = time.time()
+            save(project, 'operation', **fields)
+            remember(project, fields)
 
 
 def digest(path):
@@ -67,6 +109,21 @@ def default_ubt_config(path):
         return False
     return (root.tag == '{https://www.unrealengine.com/BuildConfiguration}Configuration'
             and not root.attrib and not len(root) and not (root.text or '').strip())
+
+
+def build_config(path):
+    # Exclude only runtime entry choices under the UE maps section.
+    lines = []
+    maps = False
+    for line in path.read_text('utf-8-sig').splitlines():
+        if line.strip().startswith('['):
+            maps = line.strip().lower() == '[/script/enginesettings.gamemapssettings]'
+        if maps and line.partition('=')[0].strip().lower() in {
+                'editorstartupmap','gamedefaultmap','globaldefaultgamemode','serverdefaultmap',
+                'globaldefaultservergamemode','transitionmap'}:
+            continue
+        lines.append(line)
+    return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
 
 
 def fingerprint(project, assets=False, *, inventory=None):
@@ -97,7 +154,7 @@ def fingerprint(project, assets=False, *, inventory=None):
             st = item.stat()
             value = f'{st.st_size}:{st.st_mtime_ns}:{st.st_ino}'
         else:
-            value = digest(item)
+            value = build_config(item) if not assets and item == engine else digest(item)
         if inventory is not None:
             inventory[item.relative_to(root).as_posix()] = value
         h.update(value.encode() + b'\0')
@@ -253,7 +310,51 @@ def blocked(code, recovery, **fields):
     return dict(success=False, exitCode=1, error=code, recovery=recovery, **fields)
 
 
-def status(project):
+def build_context(project, engine, target):
+    if not engine or json.loads(project.read_text('utf-8-sig')).get('AdditionalPluginDirectories'):
+        return None
+    root = Path(engine).resolve()
+    files = [root / 'Engine' / name for name in ('Build/Build.version',
+             'Binaries/Win64/UnrealEditor.exe', 'Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll')]
+    if not all(p.is_file() for p in files):
+        return None
+    # Installed toolchains and user overrides can change without a project edit.
+    for base in (root/'Engine/Saved', Path.home()/'Documents/Unreal Engine',
+                 Path(os.environ.get('APPDATA', Path.home()))):
+        files.append(base / 'UnrealBuildTool/BuildConfiguration.xml')
+    for var in ('ProgramFiles','ProgramFiles(x86)'):
+        if os.environ.get(var):
+            base = Path(os.environ[var])
+            files.extend((base/'Microsoft Visual Studio').glob('*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe'))
+            files.extend((base/'Windows Kits/10/bin').glob('*/x64/rc.exe'))
+    signature = [(str(p), digest(p) if p.suffix in ('.version','.xml') else
+                  (p.stat().st_size, p.stat().st_mtime_ns)) for p in sorted(files) if p.is_file()]
+    env = [os.getenv(k) for k in ('VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','VSINSTALLDIR','UE_SDKS_ROOT')]
+    return dict(engine=str(root), target=target or '-TargetType=Editor', platform='Win64',
+                configuration='Development', tools=hashlib.sha256(json.dumps([signature,env]).encode()).hexdigest())
+
+
+def decision(project, rows, state, params, resolve):
+    if len(rows)>1 or any(r.get('role','editor')!='editor' for r in rows):
+        return 'wait'
+    if rows and read(project, 'closing').get('identity') == owner(rows[0]):
+        return 'wait'
+    if state in ('editor_unconfirmed','loaded_modules_unconfirmed','engine_mismatch'):
+        return 'inspect'
+    built = read(project, 'build')
+    if state not in ('current','editor_predates_build') or not built.get('context') or not resolve:
+        return 'build'
+    engine = resolve(project, params.get('EngineRoot'))
+    if not engine:
+        return 'inspect'
+    if built['context'] != build_context(project, engine, params.get('Target')):
+        return 'build'
+    if state == 'editor_predates_build':
+        return 'reload'
+    return 'reuse' if rows else 'disk_ready'
+
+
+def status(project, resolve=None):
     rows = processes(project)
     last = read(project, 'operation')
     check = read(project, 'play')
@@ -282,7 +383,14 @@ def status(project):
     if startup and (state!='current' or startup.get('build') != read(project,'build').get('id')
                     or startup.get('assets')!=fingerprint(project,True)):
         startup['status']='stale'
-    return dict(success=True, build=state,
+    pending = read(project, 'history').get('pending', [])
+    attempt = read(project, 'attempt')
+    plan = 'wait' if last.get('state')=='active' else decision(project, rows, state, {}, resolve)
+    if (attempt.get('blocked') and attempt.get('source')==fingerprint(project)
+            and not attempt.get('params',{}).get('Target')):
+        plan = 'fix_failure'
+    return dict(success=True, build=state, buildAction=plan,
+                uncertain=[row['id'] for row in pending],
                 lastStart={k:startup.get(k) for k in ('status','report','entry')} if startup else None,
                 processes=[dict(pid=p['pid'], role=p.get('role','editor'), owned=read(project, 'owner').get('identity') == owner(p))
                            for p in rows], operation={k:v for k,v in last.items() if k != 'project'},
@@ -290,21 +398,24 @@ def status(project):
                 report=check.get('report'))
 
 
-def rebuild(project, params, workflow, invoke, reopen):
+def rebuild(project, params, workflow, invoke, reopen, resolve=None):
     if not isinstance(params,dict) or not all(isinstance(v,str) for v in params.values()):
         return blocked('invalid_workflow_arguments', 'Use named build options.')
     params = dict(params)
+    mode = params.pop('BuildMode', 'auto')
+    if mode not in ('auto','force'):
+        return blocked('invalid_build_mode','Use auto or force.')
     policy = params.pop('Restart', 'auto')
     if policy not in ('auto', 'never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target', 'EnvironmentChange'}:
         return blocked('invalid_workflow_arguments', 'Read project.build schema.')
     if params.get('Target') and not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',params['Target']):
         return blocked('invalid_target','Use an Editor target name.')
     token = uuid4().hex
-    with operation(project, 'build', token):
-        return build_locked(project, params, workflow, invoke, reopen, policy, token)
+    with operation(project, 'build', token) as op:
+        return record_result(op, build_locked(project, params, workflow, invoke, reopen, policy, token, resolve, mode))
 
 
-def build_locked(project, params, workflow, invoke, reopen, policy, token):
+def build_locked(project, params, workflow, invoke, reopen, policy, token, resolve, mode):
     change = params.pop('EnvironmentChange', '').strip()
     if change and not 8 <= len(change) <= 240:
         return blocked('invalid_environment_change','Describe the resolved external blocker in 8–240 characters.')
@@ -324,11 +435,39 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
                            'Inspect the last log. Change the inputs or document a resolved external cause in EnvironmentChange.',
                            receipt=previous['summary'])
     resume = read(project, 'resume')
+    built = read(project, 'build')
+    plan = 'build'
+    if rows and read(project,'closing').get('identity')==owner(rows[0]):
+        return blocked('exit_pending','Inspect the original editor before continuing.')
+    if built.get('context') and not change and previous.get('summary',{}).get('ok'):
+        state = current(project, rows[0]['pid'] if rows else None, rows)
+        plan = decision(project, rows, state, params, resolve)
+        if plan in ('wait','inspect') or (resume.get('mode') and not rows and mode!='force'):
+            return blocked('build_state_pending','Check project.development_status and the existing editor.', build=state)
+        if mode=='force':
+            plan = 'build'
+        if plan in ('reuse','disk_ready','reload'):
+            summary = dict(id=built['id'], ok=True, reused=True, ubtInvoked=False,
+                           completedTicks=built['completedTicks'], loaded=state if rows else 'disk_ready')
+            if rows:
+                identity = invoke('editor.get_project_identity', {})
+                if (not identity.get('success') or identity.get('pid')!=rows[0]['pid']
+                        or Path(identity.get('project_file') or '').resolve()!=project):
+                    return blocked('identity_unknown','Check the bound listener and project.')
+                summary['pid'] = rows[0]['pid']
+            if plan != 'reload':
+                if resume.get('mode') and rows and (not resume.get('map') or identity.get('editor_map')==resume['map']):
+                    save(project,'resume')
+                return dict(success=True, exitCode=0, action='build', receipt=summary,
+                            stdout='REUSED build='+built['id']+' '+plan)
     if rows:
         closed = shutdown(project, rows[0], invoke, policy, remember=True)
         if not closed.get('success'):
             return closed
         resume = closed['receipt']['resume']
+
+    if plan == 'reload':
+        return resume_build(project, summary, resume, params, policy, invoke, reopen, 'RELOADED build='+built['id'])
 
     def failure(summary, reason, error, recovery):
         summary.update(ok=False, reason=reason)
@@ -395,8 +534,14 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
     engine = re.search(r'(?m)^RELAY_ENGINE=([^\r\n]+)', output)
     built = dict(id=token, source=source, modules=artifacts, engine=engine[1].strip() if engine else None,
                  completedTicks=time.time_ns() // 100 + 116444736000000000)
+    built['context'] = build_context(project, built['engine'], params.get('Target'))
     save(project, 'build', **built)
+    summary.update(ubtInvoked=True, reused=False)
     save(project, 'attempt', summary=summary)
+    return resume_build(project, summary, resume, params, policy, invoke, reopen, 'BUILT log=' + str(log))
+
+
+def resume_build(project, summary, resume, params, policy, invoke, reopen, message):
     if resume.get('mode') and policy != 'never':
         args = {'Mode':resume['mode']}
         if resume.get('map'):
@@ -418,7 +563,7 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token):
                 (resume.get('map') and live.get('editor_map') != resume['map'])):
             return blocked('built_load_unconfirmed', 'Confirm the loaded modules and map before play.', receipt=summary)
     save(project, 'resume')
-    return dict(success=True, exitCode=0, action='build', receipt=summary, stdout='BUILT log=' + str(log))
+    return dict(success=True, exitCode=0, action='build', receipt=summary, stdout=message)
 
 
 def stop_play(pid, invoke):
@@ -517,8 +662,8 @@ def shutdown(project, row, invoke, policy, *, remember=False):
 def close_editor(project, params, invoke):
     if not isinstance(params, dict) or set(params) != {'pid'} or type(params['pid']) is not int:
         return blocked('invalid_pid','Supply the exact project editor PID.')
-    with operation(project, 'close', uuid4().hex):
+    with operation(project, 'close', uuid4().hex) as op:
         rows = processes(project)
         if len(rows)!=1 or rows[0]['pid']!=params['pid'] or rows[0].get('role')!='editor':
-            return blocked('editor_identity_mismatch','Check project.development_status before closing.')
-        return shutdown(project, rows[0], invoke, 'auto')
+            return record_result(op, blocked('editor_identity_mismatch','Check project.development_status before closing.'))
+        return record_result(op, shutdown(project, rows[0], invoke, 'auto'))

@@ -14,6 +14,68 @@ import ue_project_state as dev
 import ue_game_entry as entry
 import ue_play_checks as play
 
+def pose(seconds, yaw, camera=0, **other):
+    fields = dict(generation=1,world='A',actor='A.O',target='A.C',pawn='A.P',
+                  frameOffset=.03,seconds=seconds,object=[0,0,0,0,yaw,0],camera=[0,0,0,0,camera,0])
+    return dict(pose={**fields, **other})
+
+
+turn = [pose(0,170),pose(.5,-170),pose(1,-150)]
+assert play.motion(turn)['yawPerSecond']==40 and play.motion(turn)['cameraYaw']==0
+moving_view = play.motion([pose(i,0,i*30) for i in range(3)])
+assert moving_view['yaw']==0 and moving_view['cameraYaw']==60
+for mismatch in (dict(generation=2),dict(world='B'),dict(pawn='P2'),dict(target='A.Other'),
+                 dict(issue='unbound_component'),dict(frameOffset=.9)):
+    assert play.motion(turn+[pose(2,-120,**mismatch)])['status']=='inconclusive'
+assert play.motion(turn[:1]*5)['status']=='inconclusive'
+assert play.motion(turn+turn)['status']=='inconclusive'
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    project = root/'Reuse.uproject'
+    project.write_text('{}')
+    cfg = root/'Config/DefaultEngine.ini'
+    cfg.parent.mkdir()
+    def configure(level):
+        cfg.write_text('[/Script/EngineSettings.GameMapsSettings]\nGameDefaultMap=/Game/'+level)
+    configure('A')
+    source,assets = dev.fingerprint(project),dev.fingerprint(project,True)
+    configure('B')
+    assert source==dev.fingerprint(project) and assets!=dev.fingerprint(project,True)
+    for name in ('Build/Build.version','Binaries/Win64/UnrealEditor.exe','Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'):
+        f = root/'Engine'/name
+        f.parent.mkdir(parents=True,exist_ok=True)
+        f.write_bytes(b'engine')
+    dll = root/'Binaries/Win64/UnrealEditor-Reuse.dll'
+    dll.parent.mkdir(parents=True)
+    dll.write_bytes(b'module')
+    (dll.parent/'UnrealEditor.modules').write_text(json.dumps({'Modules':{'Reuse':dll.name}}))
+    dev.save(project,'build',source=source,modules=dev.modules(project),engine=str(root),id='original',
+             completedTicks=14,context=dev.build_context(project,root,None))
+    dev.save(project,'attempt',summary={'ok':True})
+    editor = dict(pid=101, start='16', exe=str(root/'Engine/Binaries/Win64/UnrealEditor.exe'),
+                  role='editor',offscreen=True,loaded=[str(dll)])
+    def unchanged(name, args):
+        assert name=='editor.get_project_identity'
+        return dict(pid=101,success=True,project_file=str(project))
+    def resolve(*args):
+        return root
+    with patch.object(dev,'processes',return_value=[editor]):
+        def attempt(**args):
+            return dev.rebuild(project, args, None, unchanged, None, resolve)
+        reused = attempt()
+        assert reused['receipt']['id']=='original' and reused['receipt']['reused']
+        assert dev.lookup(project,reused['operationId'])['operation']['outcome']=='succeeded'
+        assert dev.status(project,resolve)['buildAction']=='reuse'
+        assert attempt(Restart='never',BuildMode='force')['error']=='editor_active'
+        assert attempt(Restart='never',Target='Different')['error']=='editor_active'
+        assert dev.status(project,resolve)['operation']['outcome']=='failed'
+        dev.save(project,'operation',kind='open',id='lost',phase='open')
+        assert attempt()['success']
+        assert dev.lookup(project,'lost')['operation']['outcome']=='unknown'
+        dll.write_bytes(b'changed')
+        assert attempt(Restart='never')['error']=='editor_active'
+
 with subprocess.Popen([sys.executable,'-c','import sys;sys.stdin.read()'],stdin=subprocess.PIPE) as child:
     with dev.watch_exit(child.pid) as exited:
         assert not exited(0)

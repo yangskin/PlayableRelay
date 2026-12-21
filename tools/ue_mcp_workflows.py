@@ -62,10 +62,24 @@ def powershell_runtime(project):
         yield target, manifest
 
 
+def resolve_engine(project, engine):
+    with powershell_runtime(project) as (root, manifest):
+        script = root / 'scripts/engine.ps1'
+        if manifest['files'].get('scripts/engine.ps1') != sha256(script.read_bytes()).hexdigest():
+            raise ValueError('Engine resolver differs from the installed manifest.')
+        shell = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+        result = subprocess.run([str(shell), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+            '-Command', "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new(); "
+            ". $env:RELAY_ENGINE_SCRIPT; (Get-RelayEngine -Project $env:RELAY_DESCRIPTOR -EngineRoot $env:RELAY_ROOT).Root"],
+            env=dict(os.environ, RELAY_DESCRIPTOR=str(project), RELAY_ROOT=engine or '', RELAY_ENGINE_SCRIPT=str(script)),
+            capture_output=True, encoding='utf8', timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
+        return result.stdout.strip() if result.returncode==0 else None
+
+
 WORKFLOWS = {
     'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
-    'build': ('Stop PIE, save, build and resume the bound editor. Check development_status on interruption.', ('EngineRoot','Target','Restart','EnvironmentChange')),
+    'build': ('Reuse current modules or checkpoint, build and resume. Inspect pending operations.', ('EngineRoot','Target','Restart','EnvironmentChange','BuildMode')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode','Map')),
@@ -77,7 +91,14 @@ WORKFLOWS = {
     'discover-editor-tools': ('Read native Unreal MCP schemas. Optional Probe=local tests read-only tools. Probe=fab-public also searches public Fab listings and sellers.', ('EngineRoot','ReportPath','Probe')),
 }
 
+OBSERVE = {'type':'object','properties':{
+    'actor':{'type':'string','minLength':1,'maxLength':128,'description':'@pawn or exact unique PIE name or label.'},
+    'component':{'type':'string','minLength':1,'maxLength':128}},
+    'required':['actor'],'additionalProperties':False}
+
 CAPTURE_PROPERTIES = {
+    'observe': OBSERVE,
+    'gameMode': {'type':'string'},
     'map': {'type': 'string'}, 'reportDir': {'type': 'string'},
     'duration': {'type': 'integer', 'minimum': 2, 'maximum': 90},
     'frameRate': {'type': 'integer', 'minimum': 1, 'maximum': 30},
@@ -187,7 +208,7 @@ def run_capture(project, action, params):
                 command.extend([flag, str(params[key])])
         with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
             request = Path(f.name)
-            request_data = {k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route') if k in params}
+            request_data = {k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route','observe','gameMode') if k in params}
             if start:
                 request_data.update(checkStart=True,gameMode=params.get('gameMode'),leaveOpen=leave_open)
             json.dump(request_data, f)
@@ -211,17 +232,21 @@ def run_capture(project, action, params):
         if receipt is not None:
             if start:
                 result['action'] = 'play' if leave_open else 'check-game-start'
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','image','editorPid','map','error','message','pieStopError') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','image','editorPid','map','error','message','pieStopError','repeat') if k in receipt}
                 if not receipt.get('entry',{}).get('ready'):
                     result.update(success=False, exitCode=1, error='game_entry_unconfirmed')
             elif verify:
                 result['action'] = 'verify-gameplay'
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry','motion','repeat') if k in receipt}
                 result['success'] = success and receipt.get('acceptance',{}).get('verdict') == 'passed'
                 if success and not result['success']:
                     result.update(exitCode=1, error='gameplay_' + receipt['acceptance']['verdict'])
+            elif 'observe' in params:
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','capture','motion','error','message','repeat') if k in receipt}
             else:
                 result['receipt'] = receipt
+            if receipt.get('runId'):
+                result['operationId'] = receipt['runId']
         diagnostic = proc.stderr.strip()
         if not receipt:
             diagnostic = (diagnostic + '\n' + proc.stdout.strip()).strip()
@@ -236,7 +261,7 @@ def run_capture(project, action, params):
         return result
     except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         return {'success': False, 'error': 'project_capture_unavailable', 'message': str(exc),
-                'recovery': 'Verify the installed project runtime and retry the named capture.'}
+                'recovery': 'Inspect project.development_status and the bound runtime before another action.'}
     finally:
         stack.close()
 
@@ -445,13 +470,15 @@ def register(server, project):
     def build(params):
         try:
             return development.rebuild(project, params, partial(run_workflow, project),
-                                       invoke, open_locked)
+                                       invoke, open_locked, resolve_engine)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
             return development.blocked('build_state_unknown', str(exc)[:350])
 
     def status(params):
         try:
-            report = development.status(project)
+            if params.get('operationId'):
+                return development.lookup(project,params['operationId'])
+            report = development.status(project, resolve_engine)
             rows = report['processes']
             report['entry'] = entry.plan(project)
             if len(rows)==1 and rows[0]['role']=='editor':
@@ -469,29 +496,32 @@ def register(server, project):
         try:
             if op=='close':
                 return development.close_editor(project,params,invoke)
-            with development.operation(project, op, uuid4().hex):
-                if op=='open':
-                    return open_locked(params)
-                rows = development.processes(project)
-                if len(rows)==1 and rows[0]['role']=='editor' and op=='test':
-                    closed = development.shutdown(project,rows[0],invoke,'auto')
-                    if not closed.get('success'):
-                        return closed
-                    result = run_workflow(project,op,params)
-                    result['editor'] = closed['receipt']
-                    if result.get('success') and not development.processes(project):
-                        resume = closed['receipt']['resume']
-                        opened = open_locked(dict(Mode=resume['mode'], **({'Map':resume['map']} if resume['map'] else {}),
-                                                  **{k:v for k,v in params.items() if k=='EngineRoot'}))
-                        result['resumed'] = opened.get('receipt') or opened.get('error')
-                        if not opened.get('success'):
-                            return development.blocked('tested_editor_pending','Check the existing launch.',test=result)
-                    return result
-                if rows:
-                    return development.blocked('project_busy','Inspect existing project processes first.')
-                return run_workflow(project, op, params)
+            with development.operation(project, op, uuid4().hex) as state:
+                return development.record_result(state, run_locked(op, params))
         except (OSError, RuntimeError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
             return development.blocked('editor_state_unknown', str(exc)[:350])
+
+    def run_locked(op, params):
+        if op=='open':
+            return open_locked(params)
+        rows = development.processes(project)
+        if len(rows)==1 and rows[0]['role']=='editor' and op=='test':
+            closed = development.shutdown(project,rows[0],invoke,'auto')
+            if not closed.get('success'):
+                return closed
+            result = run_workflow(project,op,params)
+            result['editor'] = closed['receipt']
+            if result.get('success') and not development.processes(project):
+                resume = closed['receipt']['resume']
+                opened = open_locked(dict(Mode=resume['mode'], **({'Map':resume['map']} if resume['map'] else {}),
+                                          **{k:v for k,v in params.items() if k=='EngineRoot'}))
+                result['resumed'] = opened.get('receipt') or opened.get('error')
+                if not opened.get('success'):
+                    return development.blocked('tested_editor_pending','Check the existing launch.',test=result)
+            return result
+        if rows:
+            return development.blocked('project_busy','Inspect existing project processes first.')
+        return run_workflow(project, op, params)
 
     def game_start(params, *, interactive=False):
         if (not isinstance(params,dict) or set(params)-{'Map','EngineRoot','GameMode'}
@@ -519,8 +549,8 @@ def register(server, project):
             return development.blocked('game_entry_unknown',str(exc)[:350])
 
     server.get_registry().register(ActionDef(id='editor.get_pie_runtime',command='relay_pie_runtime',
-        tags=('editor','pie','read'),description='Sample a single PIE world, mode, local controller and possession together.',
-        input_schema={'type':'object','properties':{},'additionalProperties':False},risk='low'))
+        tags=('editor','pie','read'),description='Sample single PIE possession and optional object and camera poses on one game thread.',
+        input_schema={'type':'object','properties':{'observe':OBSERVE},'additionalProperties':False},risk='low'))
     server.get_registry().register(ActionDef(id='editor.checkpoint_packages',command='relay_checkpoint_packages',
         tags=('editor','save'),description='Checkpoint dirty project maps and packages in one idle editor operation.',
         input_schema={'type':'object','properties':{'expected_pid':{'type':'integer','minimum':1},
@@ -537,7 +567,8 @@ def register(server, project):
                       'additionalProperties':False},risk='moderate'),partial(lifecycle,'close'))
     server.register_host_action(ActionDef(id='project.development_status', command='project_development_status',
         tags=('project','build'), description='Inspect build freshness, process ownership and last operation/play.',
-        input_schema={'type':'object','properties':{},'additionalProperties':False}, risk='low'), status)
+        input_schema={'type':'object','properties':{'operationId':{'type':'string','pattern':'^[a-f0-9]{32}$'}},
+                      'additionalProperties':False}, risk='low'), status)
 
     task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
     cpp_fields = {k: {'type': 'string'} for k in ('SourceFile', 'EngineRoot', 'Target')}
@@ -576,6 +607,8 @@ def register(server, project):
         if action == 'discover-editor-tools':
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'build':
+            schema['properties']['BuildMode'].update(enum=['auto','force'],default='auto',
+                description='Force UBT for explicit regression only. Failure guards still apply.')
             schema['properties']['Restart'].update(enum=['auto','offscreen','never','owned'], default='auto',
                 description='Auto includes editors opened outside the framework after project and PID verification.')
             schema['properties']['EnvironmentChange'].update(minLength=8,maxLength=240,

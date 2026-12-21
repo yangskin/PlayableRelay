@@ -27,6 +27,8 @@ param(
     [string] $Project,
     [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
+    [ValidateSet('auto','force')][string] $BuildMode,
+    [string] $EnvironmentChange,
     [string] $Map,
     [string] $ReportDir,
     [string] $TestName,
@@ -257,7 +259,7 @@ try {
             exit 2
         }
         $allowed = @{
-            'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
+            'build'=@('EngineRoot','Target','BuildMode','EnvironmentChange'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
             'find-object'=@('EngineRoot','Name','Map','ReportDir');
             'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
             'discover-editor-tools'=@('EngineRoot','ReportPath','Probe')

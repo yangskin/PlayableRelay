@@ -128,7 +128,7 @@ if module == 'ue_editor_mcp.server_unified' and os.environ.get('UE_MCP_PROJECT')
 
     project = Path(os.environ['UE_MCP_PROJECT'])
     marker = project.parent / 'Plugins/UEEditorMCP/.playablerelay-revision'
-    if marker.is_file() and marker.read_text('utf-8-sig').strip().endswith((':project-port-v1', ':project-port-v2')):
+    if marker.is_file() and marker.read_text('utf-8-sig').strip().endswith((':project-port-v1', ':project-port-v2', ':project-port-v3')):
         class ProjectConnection(connection.PersistentUnrealConnection):
             def connect(self):
                 with self._lock:

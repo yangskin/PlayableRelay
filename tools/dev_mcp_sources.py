@@ -157,7 +157,7 @@ def plugin(source, destination, revision):
                 data = data.replace(old, new)
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(data)
-    if revision.endswith((':project-port-v1', ':project-port-v2')):
+    if revision.endswith((':project-port-v1', ':project-port-v2', ':project-port-v3')):
         patch_endpoint(dst)
         module = Path(dst) / 'Source/UEEditorMCP'
         rules = module / 'UEEditorMCP.Build.cs'
@@ -166,13 +166,13 @@ def plugin(source, destination, revision):
         declaration = header.read_text('utf-8-sig').split('class FGetProjectIdentityAction', 1)[1]
         with header.open('a', encoding='utf-8') as stream:
             stream.write('\nclass FRelayAssetAction' + declaration.replace('get_project_identity', 'relay_asset_run'))
-            if revision.endswith(':project-port-v2'):
+            if revision.endswith((':project-port-v2', ':project-port-v3')):
                 stream.write('\nclass FRelayPIERuntimeAction' + declaration.replace('get_project_identity','relay_pie_runtime'))
                 stream.write('\nclass FRelayCheckpointAction' + declaration.replace('get_project_identity','relay_checkpoint_packages'))
         bridge = module / 'Private/MCPBridge.cpp'
         code = bridge.read_text('utf-8-sig')
         anchor = 'ActionHandlers.Add(TEXT("get_project_identity")'
-        if revision.endswith(':project-port-v2'):
+        if revision.endswith((':project-port-v2', ':project-port-v3')):
             code = code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_pie_runtime"), MakeShared<FRelayPIERuntimeAction>());\n\t' + anchor)
             code = code.replace(anchor, 'ActionHandlers.Add(TEXT("relay_checkpoint_packages"), MakeShared<FRelayCheckpointAction>());\n\t' + anchor)
         if code.count(anchor) != 1:
@@ -181,12 +181,19 @@ def plugin(source, destination, revision):
         action = module / 'Private/Actions/ProjectIdentityAction.cpp'
         with action.open('a', encoding='utf-8') as stream:
             stream.write(Path(__file__).with_name('ue_live_asset.inl').read_text('utf-8'))
-            if revision.endswith(':project-port-v2'):
-                stream.write('\n' + Path(__file__).with_name('ue_game_entry.inl').read_text('utf-8'))
+            if revision.endswith((':project-port-v2', ':project-port-v3')):
+                entry = Path(__file__).with_name('ue_game_entry.inl').read_text('utf-8')
+                if revision.endswith(':project-port-v3'):
+                    stream.write('\n' + Path(__file__).with_name('ue_pie_observe.inl').read_text('utf-8'))
+                    anchor = '    Data->SetBoolField(TEXT("possessed")'
+                    if entry.count(anchor) != 1:
+                        raise ValueError('Missing PIE sample anchor')
+                    entry = entry.replace(anchor, '    RelayObservePIE(PlayWorld, Player, Avatar, Params, Data);\n' + anchor)
+                stream.write('\n' + entry)
     descriptor = checked(dst, ["UEEditorMCP.uplugin"])
     with open(descriptor, encoding="utf-8-sig") as f:
         data = json.load(f)
-    if revision.endswith((':project-port-v1', ':project-port-v2')):
+    if revision.endswith((':project-port-v1', ':project-port-v2', ':project-port-v3')):
         data['Plugins'].append({'Name':'PythonScriptPlugin', 'Enabled':True})
     data["EnabledByDefault"] = True
     with open(descriptor, "w", encoding="utf-8") as f:
