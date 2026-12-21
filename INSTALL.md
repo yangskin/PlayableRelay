@@ -34,8 +34,8 @@ For a matching native skill, use the installed `scripts/start-project.ps1` for `
 $client = 'Codex'
 $project = Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'
 $sdd = 'Design/SDD'
-$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/3f963217221ffdeaa77d754bd7f7d869f68603ad/install.ps1'
-$expected = 'e3d1a447016df170549c018826cef99716c73594baeeaac155ef4042b9d0eaff'
+$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/23e46958253aba56a0a81eb87b12e04d189fe001/install.ps1'
+$expected = '81cbeb8769b823585b1fc65ceba54598984a357b7c99fb8eff5657b564a95c51'
 $file = Join-Path ([IO.Path]::GetTempPath()) ('playablerelay-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $web = New-Object Net.WebClient
