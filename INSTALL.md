@@ -28,14 +28,14 @@ For a matching native skill, use the installed `scripts/start-project.ps1` for `
 
 1. Use the requested project path. If the user specified a workspace, use it when empty or already managed by PlayableRelay. For a new project with no path preference, use the default `%USERPROFILE%\Unreal Projects\MyFirstUE`. Keep the default local design space `Design/SDD` unless the creator chose another. Preserve unrelated projects.
 2. For the launcher, choose `Codex`, `ClaudeCode`, or `Copilot` for those local clients. Use `WindowsAgent` for a local executor for ChatGPT or another Windows shell agent. This last option installs a callable local skill under LocalAppData. The [native client packages](clients/README.md) are available for in-client discovery.
-3. Fetch the pinned installer, check its SHA-256, and execute the saved file. The example defaults to a full deployment. Set `$client` for the current client. Set `$project` and `$sdd` to the requested paths, or keep their defaults. Use the same paths at every stage and on retry. For a plan-only request, change `-Mode Deploy` to `-Mode Plan`.
+3. Fetch the pinned installer, check its SHA-256, and execute the saved file. The example defaults to a full deployment. Set `$client` for the current client. Set `$project` and `$sdd` to the requested paths, or keep their defaults. Use the same paths at every stage and on retry. For a plan-only request, change `-Mode Deploy` to `-Mode Plan`. If memory is tight, add `-BuildMode serial` to the installer command for single-action compilation without UBA.
 
 ```powershell
 $client = 'Codex'
 $project = Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'
 $sdd = 'Design/SDD'
-$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/06d5f0445ff9aa6ecd1d50f4210b7c90145ec5f0/install.ps1'
-$expected = '56b8b81c1c39da2637d15b48c32dd1c895ba1b8382e4e962539a3398d7736da0'
+$uri = 'https://raw.githubusercontent.com/yangskin/PlayableRelay/6ad3dccf7410fabcbb551f1dff436d508ce21e2d/install.ps1'
+$expected = 'e7ab76601154751240ac5ab5a14a7de3a4c70e67d58eb0df8a60545cfbd11a6a'
 $file = Join-Path ([IO.Path]::GetTempPath()) ('playablerelay-' + [guid]::NewGuid().ToString('N') + '.ps1')
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $web = New-Object Net.WebClient
