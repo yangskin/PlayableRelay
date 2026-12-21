@@ -10,7 +10,7 @@ Trace the actual entry point and loaded class to its source, target and owning m
 - Use `project.locate_cpp_definition` for symbols. For missing definitions or IDE setup see [Clang and indexing](references/navigation.md).
 - For reflected APIs, renamed fields, module dependencies or plugin exports read [compatibility](references/reflection.md). Identify serialized consumers and Blueprint dependents before changes.
 - For UObject construction, delegates, tasks or teardown read [lifetime](references/lifetime.md).
-- Read project.build issues first. After interruption use project.development_status. Retry only after a relevant change. See [failure checks](references/diagnostics.md) for UHT, translation units, linking or behavior differing in play.
+- Read the first project.build issue and recovery. After interruption inspect project.development_status by operationId. Retry only after a relevant change or an advised mode change. See [failure checks](references/diagnostics.md).
 
 Use one authoritative write path. Name values by meaning and units. Keep brief comments for non-obvious invariants. Remove superseded paths within scope.
 

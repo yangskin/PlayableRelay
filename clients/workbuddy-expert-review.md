@@ -85,7 +85,7 @@ Trace the actual entry point and one authoritative writer. Use C++ for core rule
 
 ### Execute and verify
 
-Use project-bound UEEditorMCP. Without native stdio support use relay.cmd editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>" instead of a custom bridge. Verify project and PID. Reuse current builds. Inspect project.development_status after interruptions. Stop after two attempts without new evidence. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
+Use project-bound UEEditorMCP. Without stdio use relay.cmd editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>". Verify project and PID. Build only via project.build or relay.cmd build. Never run UBT or launch editors directly. After interruptions inspect project.development_status. Stop after two attempts without new evidence. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
 
 Preserve mandatory project checks. Report compilation, actual PIE, captures and personal play separately. Skip packaging by default. Only package for an explicit request for packaging, a game release or standalone delivery. Give launch steps and controls when delivering.
 

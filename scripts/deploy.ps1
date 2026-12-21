@@ -27,7 +27,7 @@ param(
     [string] $Project,
     [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
-    [ValidateSet('auto','force')][string] $BuildMode,
+    [ValidateSet('auto','force','serial')][string] $BuildMode,
     [string] $EnvironmentChange,
     [string] $Map,
     [string] $ReportDir,

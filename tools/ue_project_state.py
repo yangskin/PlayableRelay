@@ -44,6 +44,14 @@ def record_result(state, result):
         state['build'] = receipt['id']
         if receipt.get('log'):
             state['log'] = receipt['log']
+        if not result.get('success'):
+            # attempt.json gets replaced. Keep the actual advice with its operation,
+            # never the full build output or environment.
+            state['diagnosis'] = {k:receipt[k] for k in ('reason','retryBlocked','mode','nextBuildMode')
+                                  if k in receipt}
+            if receipt.get('issues'):
+                state['diagnosis']['first'] = receipt['issues'][0]
+            state['recovery'] = result.get('recovery','')[:280]
     if receipt.get('pid'):
         state['pid'] = receipt['pid']
     result['operationId'] = state['id']
@@ -286,14 +294,18 @@ def diagnose(log):
                                   retry=retry, count=0, detail=line[:280])
             exits[key]['count'] += 1
             continue
-        code = re.search(r'\b(?:C\d{4}|LNK\d{4}|MSB\d{4}|CS\d{4}|UHT\d+)\b', line)
-        if not re.search(r'\b(?:fatal error|error|exception)\b|错误|cannot open file|being used by another process', line, re.I) and not code:
+        # UBT prints Error=False for every *healthy* MSVC installation.
+        diagnostic = re.sub(r'\bError\s*=\s*(?:false|0)\b', '', line, flags=re.I)
+        code = re.search(r'\b(?:C\d{4}|LNK\d{4}|MSB\d{4}|CS\d{4}|UHT\d+)\b', diagnostic)
+        if not re.search(r'\b(?:fatal error|error|exception)\b|错误|cannot open file|being used by another process|permission denied|access is denied|拒绝访问|out of memory|paging file|disk full|insufficient disk', diagnostic, re.I) and not code:
             continue
         loc = re.search(r'([^:\r\n]*?\.(?:cpp|h|hpp|cs|inl))\((\d+)(?:,\d+)?\)', line, re.I)
         dll = re.search(r'UnrealEditor-[^\\/"\s:]+\.dll', line, re.I)
         if 'being used by another process' in line or '其他进程' in line:
             kind = 'file_in_use'
-        elif re.search(r'out of memory|paging file|disk full|insufficient disk', line, re.I):
+        elif re.search(r'permission denied|access is denied|拒绝访问', line, re.I):
+            kind = 'access_denied'
+        elif re.search(r'out of memory|paging file|disk full|insufficient disk|\bC(?:3859|1076)\b', line, re.I):
             kind = 'resources'
         elif code and code[0].startswith('LNK'):
             kind = 'symbol' if code[0] in ('LNK2001', 'LNK2019') else 'link'
@@ -326,7 +338,7 @@ def diagnose(log):
     if terminal:
         issues.insert(0 if not issues or issues[0]['kind']=='unknown' else 1, terminal[-1])
     report = {'issues':issues[:6], 'diagnostics':len(errors)+len(terminal),
-              'ubaRetried':bool(re.search('retry without UBA|NoUba', log, re.I))}
+              'ubaRetried':bool(re.search('retry without UBA', log, re.I))}
     if exits:
         report['processExits'] = list(exits.values())[-6:]
     if result:
@@ -421,8 +433,8 @@ def rebuild(project, params, workflow, invoke, reopen, resolve=None):
         return blocked('invalid_workflow_arguments', 'Use named build options.')
     params = dict(params)
     mode = params.pop('BuildMode', 'auto')
-    if mode not in ('auto','force'):
-        return blocked('invalid_build_mode','Use auto or force.')
+    if mode not in ('auto','force','serial'):
+        return blocked('invalid_build_mode','Use auto, force or serial.')
     policy = params.pop('Restart', 'auto')
     if policy not in ('auto', 'never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target', 'EnvironmentChange'}:
         return blocked('invalid_workflow_arguments', 'Read project.build schema.')
@@ -449,13 +461,14 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
     if same and previous.get('params')!=params and previous.get('reason')!='source':
         same = (not resolve or resolve(project,params.get('EngineRoot'))==
                 resolve(project,previous.get('params',{}).get('EngineRoot')))
-    if previous.get('blocked') and same:
+    serial_probe = (mode=='serial' and previous.get('summary',{}).get('nextBuildMode')=='serial')
+    if previous.get('blocked') and same and not serial_probe:
         if previous.get('reason','source') == 'source':
             return blocked('unchanged_compiler_error', 'Fix the indicated source before rebuilding.',
                            receipt=previous['summary'])
         if not change or change == previous.get('change'):
             return blocked('unchanged_build_failure',
-                           'Inspect the last log. Change the inputs or document a resolved external cause in EnvironmentChange.',
+                           previous.get('recovery') or 'Inspect the original log. Do not replay the failed action.',
                            receipt=previous['summary'])
     prior = next((r for r in reversed(read(project,'history').get('recent',[]))
                   if r['kind']=='build' and r.get('reason')!='interrupted_build'), None)
@@ -472,7 +485,7 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
         plan = decision(project, rows, state, params, resolve)
         if plan in ('wait','inspect') or (resume.get('mode') and not rows and mode!='force'):
             return blocked('build_state_pending','Check project.development_status and the existing editor.', build=state)
-        if mode=='force':
+        if mode in ('force','serial'):
             plan = 'build'
         if plan in ('reuse','disk_ready','reload'):
             summary = dict(id=built['id'], ok=True, reused=True, ubtInvoked=False,
@@ -498,16 +511,17 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
         return resume_build(project, summary, resume, params, policy, invoke, reopen, 'RELOADED build='+built['id'])
 
     def failure(summary, reason, error, recovery):
-        summary.update(ok=False, reason=reason)
+        summary.update(ok=False, reason=reason, mode=mode)
         count = previous.get('consecutive', 0)+1 if same and not change else 1
-        prevent = reason in ('source','process_exit','timeout','interrupted','missing_log') or count>=2
+        prevent = reason in ('source','process_exit','timeout','interrupted','missing_log',
+                             'access_denied','file_in_use','resources') or count>=2
         summary.update(consecutive=count, retryBlocked=prevent)
         save(project,'attempt', summary=summary, source=source, params=params, consecutive=count,
-             blocked=prevent, reason=reason, change=change)
+             blocked=prevent, reason=reason, change=change, recovery=recovery)
         return blocked(error, recovery, receipt=summary)
 
     try:
-        result = workflow('build', params)
+        result = workflow('build', dict(params, BuildMode='serial') if mode=='serial' else params)
     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
         result = dict(success=False, error='build_interrupted', message=str(exc)[:240])
     output = result.get('stdout', '')
@@ -524,27 +538,43 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
     if log.parent.resolve() != (project.parent / 'Saved/Logs').resolve() or not re.fullmatch(r'RelayBuild-[a-f0-9]{32}\.log', log.name):
         raise ValueError('Unexpected project build log path')
     detail = log.read_text('utf-8-sig', errors='replace') if log.is_file() else output
-    summary = {'id':token, 'log':str(log), 'ok':result['success']}
+    summary = {'id':token, 'log':str(log), 'ok':result['success'], 'mode':mode}
     if rows:
         summary['editor'] = closed['receipt']
     if not result['success']:
         summary.update(diagnose(detail))
         issues = summary['issues']
-        source_error = any(i.get('kind') == 'source' and i.get('code') in
-                      {'C4458','C2065','C2143','C2059','C2039','C2664','C2665','C2660','C2440'}
-                      and i.get('file') for i in issues)
-        if source_error:
+        kinds = {i['kind'] for i in issues}
+        if any(i.get('kind') in ('source','reflection') and i.get('file') for i in issues):
             reason = 'source'
-        elif any(row['kind']=='process_exit' for row in issues):
+        elif 'access_denied' in kinds:
+            reason = 'access_denied'
+        elif 'file_in_use' in kinds:
+            reason = 'file_in_use'
+        elif 'resources' in kinds:
+            reason = 'resources'
+        elif 'process_exit' in kinds and not kinds.intersection(('link','symbol','toolchain','reflection','source')):
             reason = 'process_exit'
         elif not issues and not summary.get('result'):
             reason = 'interrupted'
             summary['detail'] = 'No terminal UBT result or compiler diagnostic. Inspect the active process and log.'
         else:
             reason = 'diagnostic'
-        recovery = ('Inspect the terminal exit and toolchain before changing source. Do not repeat the same build.'
-                    if reason in ('process_exit','interrupted') else
-                    'Correct the first diagnostic and resolve independent blockers. See log for details.')
+        if (reason in ('process_exit','resources') and mode!='serial'
+                and not re.search(r'disk full|insufficient disk',detail,re.I)
+                and str(summary.get('result','')).lower().startswith('failed')
+                and not kinds.intersection(('source','reflection','link','symbol','toolchain'))):
+            summary['nextBuildMode'] = 'serial'
+            recovery = ('Terminal failure. Try project.build once with BuildMode=serial on the same target. '
+                        'It manages the editor and limits UBT to one local action. Never run UBT directly.')
+        elif reason in ('access_denied','file_in_use'):
+            recovery = ('Inspect the named file, its owner and active processes. Do not change permissions. '
+                        'Only after resolving the cause, report it in project.build EnvironmentChange.')
+        elif reason in ('process_exit','resources','interrupted'):
+            recovery = ('Stop. Inspect the failed process, memory and log. Do not edit source for an exit code '
+                        'or switch to direct UBT. Report an unresolved blocker.')
+        else:
+            recovery = 'Correct the first diagnostic. Recheck via project.build only. See the project log.'
         return failure(summary, reason, 'build_failed', recovery)
     if not log.is_file() or not log.stat().st_size:
         return failure(summary, 'missing_log', 'build_unconfirmed',

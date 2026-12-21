@@ -36,6 +36,28 @@ function New-Object { throw 'A second editor launch was attempted.' }
 '@)
     $pending = & $exe -NoProfile -NonInteractive -File $wrapper (Join-Path $root 'scripts/editor-workflow.ps1') $project $request | ConvertFrom-Json
     if ($pending.error -ne 'editor_start_pending' -or $pending.pid -ne 4242) { throw 'The cold-start retry did not preserve its process.' }
+    # Capture the actual native argument vector, without installing an engine.
+    $bin = [IO.Directory]::CreateDirectory((Join-Path $engineDir 'Engine/Binaries/ThirdParty/DotNet/10.0/win-x64'))
+    $fixture = Join-Path $directory 'fixture.ps1'
+    [IO.File]::WriteAllText($fixture,@'
+param($OutputFile)
+$ErrorActionPreference='Stop'
+Add-Type -OutputType ConsoleApplication -OutputAssembly $OutputFile -TypeDefinition 'public class Runner { public static void Main(string[] args) { System.Console.WriteLine("Result: ARGS " + string.Join("|", args)); } }'
+'@)
+    & $exe -NoProfile -NonInteractive -File $fixture (Join-Path $bin.FullName 'dotnet.exe')
+    if ($LASTEXITCODE) { throw 'Failed to build the argument fixture.' }
+    foreach ($serial in $false,$true) {
+        $options = @{EngineRoot=$engineDir}
+        if ($serial) { $options.BuildMode='serial' }
+        [IO.File]::WriteAllText($request,($options | ConvertTo-Json))
+        $output = & $exe -NoProfile -NonInteractive -File (Join-Path $root 'scripts/editor-workflow.ps1') -Action build -Project $project -RequestPath $request
+        $line = ($output -match 'ARGS ') -join ''
+        if ($LASTEXITCODE -or !$line.Contains('-WaitMutex|-NoHotReloadFromIDE|') -or !$line.Contains("-Project=$project|") -or
+            $line.Contains('-NoUBA|') -ne $serial -or $line.Contains('-MaxParallelActions=1|') -ne $serial) {
+            throw "Incorrect UBT arguments for serial=$serial. $line"
+        }
+    }
+    [IO.File]::WriteAllText($request,(@{EngineRoot=$engineDir} | ConvertTo-Json))
     $hash = [Security.Cryptography.SHA256]::Create()
     try { $key = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($project.ToUpperInvariant()))).Replace('-','') }
     finally { $hash.Dispose() }

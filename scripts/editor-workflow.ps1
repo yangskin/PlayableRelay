@@ -63,7 +63,7 @@ try {
         exit $LASTEXITCODE
     }
     $allowed = @{
-        'build'=@('EngineRoot','Target'); 'play'=@('EngineRoot','Map');
+        'build'=@('EngineRoot','Target','BuildMode'); 'play'=@('EngineRoot','Map');
         'generate-cpp-database'=@('EngineRoot','Target','SourceFile');
         'prepare-cpp-index'=@('EngineRoot','Target');
         'test'=@('EngineRoot','ReportDir','TestName'); 'find-object'=@('EngineRoot','Name','Map','ReportDir');
@@ -185,7 +185,12 @@ try {
         'build' {
             $held = @(Get-OpeningProjectEditor $descriptor)
             if ($held.Count) { throw "Bound editor active. Inspect PID $($held.ProcessId -join ',') before linking." }
-            if ($params.Target) { $argsUE.Target=$params.Target }; Invoke-RelayBuild @argsUE }
+            if ($params.Target) { $argsUE.Target=$params.Target }
+            if ($params.ContainsKey('BuildMode')) {
+                if ($params.BuildMode -cne 'serial') { throw 'Unexpected build mode.' }
+                $argsUE.Serial = $true
+            }
+            Invoke-RelayBuild @argsUE }
         'generate-cpp-database' { New-RelayCppDatabase @argsUE -SourceFile $params.SourceFile -Target $params.Target }
         'prepare-cpp-index' { New-RelayCppDatabase @argsUE -ProjectIndex -Target $params.Target }
         'play' {

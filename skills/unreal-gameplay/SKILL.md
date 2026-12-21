@@ -7,7 +7,7 @@ description: Design, implement or debug game rules, actions, AI, progression and
 
 For first gameplay in a new project, before source, config or asset edits read [brief decisions](references/first-game.md). Require `review-brief` to report `implementation-started` for the approved revision. Setup, samples and earlier approvals of another revision are insufficient.
 
-Split the brief into small playable goals. Prove one change at a time through player input, visible feedback and reset. After two attempts without new evidence, stop that hypothesis and report the first gap.
+Split the brief into small playable goals. Before adding the next system, prove the current goal in PIE with one player input and visible feedback. Check reset when relevant. Leave enjoyment to the creator. After two attempts without new evidence, stop that hypothesis and report the first gap.
 
 1. Trace the real trigger through its consumers. Check the map's GameMode override, selected pawn and controller classes, Blueprint overrides, component defaults, data and placed instances. Compare these with the C++ defaults. Check possession and the actual local player's input contexts.
 2. Find all writers and readers of the affected value. Capture one timeline from intent through validation, state mutation, event and display. Narrow a regression to the first incorrect value or missing transition. Fix that boundary before adding retries, delays, duplicate checks or extra cached state.

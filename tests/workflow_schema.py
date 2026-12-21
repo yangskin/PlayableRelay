@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as temp:
     assert 'project.development_status' in server.actions
     assert server.actions['editor.get_pie_runtime'].input_schema['properties']['observe']==capture.input_schema['properties']['observe']
     assert 'operationId' in server.actions['project.development_status'].input_schema['properties']
-    assert server.actions['project.build'].input_schema['properties']['BuildMode']['enum']==['auto','force']
+    assert server.actions['project.build'].input_schema['properties']['BuildMode']['enum']==['auto','force','serial']
     assert server.actions['editor.checkpoint_packages'].input_schema['required']==['expected_pid','map']
     assert server.actions['project.build'].input_schema['properties']['Restart']['default']=='auto'
     assert server.actions['project.close_editor'].input_schema['required']==['pid']

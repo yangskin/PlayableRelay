@@ -25,7 +25,7 @@ Read the matching entry. Add another only when its work begins. Open references 
 - [Editable Designer WBP with C++ FieldNotify MVVM](.agents/skills/unreal-ui-assembly/SKILL.md)
 - [Blueprint defaults, graphs or bindings](.agents/skills/unreal-blueprint/SKILL.md)
 - [Gameplay rules, input, authority or first implementation](.agents/skills/unreal-gameplay/SKILL.md)
-- [C++, build errors or indexing](.agents/skills/unreal-cpp/SKILL.md)
+- [C++ or indexing](.agents/skills/unreal-cpp/SKILL.md). Build only via `project.build` or `relay.cmd build`. Never run UBT directly.
 - [Supported Editor Python](.agents/skills/unreal-python/SKILL.md)
 - [Material or instance](.agents/skills/unreal-material/SKILL.md)
 - [Niagara effects](.agents/skills/unreal-niagara/SKILL.md)

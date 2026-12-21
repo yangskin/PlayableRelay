@@ -438,7 +438,7 @@ function Invoke-RelayToolchainProbe {
 }
 
 function Invoke-RelayBuild {
-    param($Engine, [string] $Project, [string] $Target)
+    param($Engine, [string] $Project, [string] $Target, [switch] $Serial)
     $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
     $selector = '-TargetType=Editor'
     if ($Target) {
@@ -451,9 +451,11 @@ function Invoke-RelayBuild {
     $log = Join-Path $logs.FullName ('RelayBuild-' + [guid]::NewGuid().ToString('N') + '.log')
     Write-Output "RELAY_ENGINE=$($Engine.Root)"
     Write-Output "BUILDING project=$($descriptor.FullName) selector=$selector log=$log"
+    $extra = @()
+    if ($Serial) { $extra = @('-NoUBA','-MaxParallelActions=1') }
     for ($attempt=0; $attempt -lt 3; $attempt++) {
-        & $runner $ubt $selector Win64 Development "-Project=$($descriptor.FullName)" -WaitMutex -NoHotReloadFromIDE "-Log=$log" |
-            Where-Object { $_ -match 'Using Visual Studio .* toolchain|\berror\b|^Result:' } | Out-Host
+        & $runner $ubt $selector Win64 Development "-Project=$($descriptor.FullName)" -WaitMutex -NoHotReloadFromIDE @extra "-Log=$log" |
+            Where-Object { $_ -match 'Using Visual Studio .* toolchain|\berror\b(?!\s*=\s*(false|0)\b)|^Result:' } | Out-Host
         # UE 5.9 rotates the shared Trace.uba before acquiring -WaitMutex. Concurrent
         # starts can terminate the CLR before UBT has even created its project log.
         if ($LASTEXITCODE -ne -532462766 -or [IO.File]::Exists($log) -or $attempt -eq 2) { break }

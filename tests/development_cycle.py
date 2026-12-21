@@ -106,13 +106,20 @@ assert [i['kind'] for i in diagnosis['issues']]==['source','file_in_use','link']
 assert not dev.diagnose('OtherCompilationError 5')['issues']
 assert dev.diagnose('LINK : error LNK2019: missing FThing')['issues'][0]['kind']=='symbol'
 
-retry = """Link [x64] Editor.lib: Exited with error code 9666. This action will retry without UBA
+retry = """Found Visual Studio toolchain (Version=14.44, Error=False)
+Link [x64] Editor.lib: Exited with error code 9666. This action will retry without UBA
 Link [x64] Editor.lib [NoUba]: Exited with error code 5 . The build will fail.
 Result: Failed (OtherCompilationError)"""
 report = dev.diagnose(retry)
 assert report['issues'][0]['exitCode']==5 and report['issues'][0]['stage']=='link'
 assert report['processExits'][0]['retry'] and report['result']=='Failed (OtherCompilationError)'
 assert len(dev.diagnose(retry.replace('Link','Compile'))['processExits'])==2
+assert len(report['issues'])==1 and report['ubaRetried']
+assert not dev.diagnose('Compile [NoUba]: Exited with error code 5')['ubaRetried']
+assert dev.diagnose('Example.cpp(2): fatal error C3859: Failed to create virtual memory')['issues'][0]['kind']=='resources'
+assert dev.diagnose('Example.cpp(2): fatal error C1083: missing header')['issues'][0]['kind']=='source'
+denied = 'Example.cpp(2): fatal error C1083: Cannot open Example.cpp.obj: Permission denied'
+assert dev.diagnose(denied)['issues'][0]['kind']=='access_denied'
 
 with TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
@@ -147,13 +154,28 @@ with TemporaryDirectory() as tmp:
     with patch.object(dev,'processes',return_value=[]):
         def attempt(params={}, runner=failed):
             return dev.rebuild(project,params,runner,None,None)
-        assert attempt()['receipt']['reason']=='process_exit'
+        original = attempt()
+        assert original['receipt']['reason']=='process_exit' and original['receipt']['nextBuildMode']=='serial'
         assert attempt()['error']=='unchanged_build_failure'
+        assert attempt({'BuildMode':'force'})['error']=='unchanged_build_failure'
+        def serial(name, params):
+            assert name=='build' and params=={'BuildMode':'serial'}
+            return failed()
+        limited = attempt({'BuildMode':'serial'}, serial)
+        assert limited['receipt']['mode']=='serial' and 'nextBuildMode' not in limited['receipt']
+        assert attempt({'BuildMode':'serial'})['error']=='unchanged_build_failure'
+        old = dev.lookup(project,original['operationId'])['operation']
+        assert old['diagnosis']['first']['exitCode']==5 and old['recovery']==original['recovery']
+        log.write_text(denied+'\n'+retry)
+        access = attempt({'EnvironmentChange':'Repaired compiler installation'})['receipt']
+        assert access['reason']=='access_denied' and 'nextBuildMode' not in access
+        assert attempt({'BuildMode':'serial'})['error']=='unchanged_build_failure'
         log.write_text('Enqueued tasks')
         assert attempt({'EnvironmentChange':'Linker repaired'})['receipt']['reason']=='interrupted'
         assert attempt({'EnvironmentChange':'Linker repaired'})['error']=='unchanged_build_failure'
         project.write_text('{"updated":true}')
         assert attempt(runner=lambda *_:dict(success=False,error='workflow_timeout'))['error']=='build_timeout'
+        assert attempt({'BuildMode':'serial'})['error']=='unchanged_build_failure'
         assert attempt()['error']=='unchanged_build_failure'
         assert dev.close_editor(project,{'pid':42},None)['error']=='editor_identity_mismatch'
         def incomplete(*args):
@@ -201,6 +223,7 @@ with TemporaryDirectory() as root:
         assert build()['error']=='build_failed'
         assert build()['error']=='unchanged_compiler_error' and len(attempts)==1
         assert dev.rebuild(project,dict(EngineRoot='',BuildMode='force'),workflow,None,None)['error']=='unchanged_compiler_error'
+        assert dev.rebuild(project,dict(BuildMode='serial'),workflow,None,None)['error']=='unchanged_compiler_error'
         cpp.write_text('b')
         dll = root/'Binaries/Win64/UnrealEditor-Demo.dll'
         dll.parent.mkdir(parents=True)

@@ -607,8 +607,8 @@ def register(server, project):
         if action == 'discover-editor-tools':
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'build':
-            schema['properties']['BuildMode'].update(enum=['auto','force'],default='auto',
-                description='Force UBT for explicit regression only. Failure guards still apply.')
+            schema['properties']['BuildMode'].update(enum=['auto','force','serial'],default='auto',
+                description='Use serial (one local action without UBA) only when advised. Force is for regression. Failure guards still apply.')
             schema['properties']['Restart'].update(enum=['auto','offscreen','never','owned'], default='auto',
                 description='Auto includes editors opened outside the framework after project and PID verification.')
             schema['properties']['EnvironmentChange'].update(minLength=8,maxLength=240,

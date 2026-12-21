@@ -1,6 +1,6 @@
 [project]
 name = "playablerelay"
-version = "0.2.0.dev41"
+version = "0.2.0.dev42"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = []
