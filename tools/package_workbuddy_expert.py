@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "clients/workbuddy-expert"
 OUTPUT = ROOT / "dist/experts"
 CLIENT = ROOT / "dist/clients/playablerelay-workbuddy-1.0.33.zip"
-CLIENT_SHA = "d1140b3e2d2c45343d0f968f93351ee33b76064be3565e440ce4a0bdd63e99bd"
+CLIENT_SHA = "6b5df8aa20e74750a3ea146716b21dde1901897af8d0de628709f7efc0e6334c"
 CONFIG = ".codebuddy-plugin/plugin.json"
 
 

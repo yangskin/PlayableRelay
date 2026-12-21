@@ -31,7 +31,7 @@ assert play.motion(turn[:1]*5)['status']=='inconclusive'
 assert play.motion(turn+turn)['status']=='inconclusive'
 
 with TemporaryDirectory() as tmp:
-    root = Path(tmp)
+    root = Path(tmp).resolve()
     project = root/'Reuse.uproject'
     project.write_text('{}')
     cfg = root/'Config/DefaultEngine.ini'
@@ -64,6 +64,7 @@ with TemporaryDirectory() as tmp:
         def attempt(**args):
             return dev.rebuild(project, args, None, unchanged, None, resolve)
         reused = attempt()
+        assert reused['success'], reused
         assert reused['receipt']['id']=='original' and reused['receipt']['reused']
         assert dev.lookup(project,reused['operationId'])['operation']['outcome']=='succeeded'
         assert dev.status(project,resolve)['buildAction']=='reuse'
