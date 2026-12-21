@@ -15,7 +15,7 @@ $nativeModules = Join-Path $PSHOME 'Modules'
 if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
-$digest = '6d23f5562860d2547ae0058d06a5931aaa87d00c95fa972290d9d102e2738e66'
+$digest = '61f59e1ad380f7dfd004dc1ee0a9a5590340b44bec19dde2372e2251c0f6ad8a'
 $url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.34/playablerelay-client-catalog-1.0.34.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
@@ -209,7 +209,12 @@ try {
             $previous131['assets/playablerelay-init-0.2.0.dev39.zip']='4a4dc2669460c144a8e7e7d1dd85962f7edbdb1d7577f4324ff1f136ee5b61df'
             $previous131['release.json']='cc97bc91626425d3bfa133d42caa93094bc35eaff581b76b61201626e9161302'
             $previous131['SKILL.md']='ea82ba421c9144851a62b541c034b834e7c899ee80f1090bf3dbfc15cffdfb98'
-            foreach ($tree in @($previous131,$previous130,$previous129,$previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
+            $previous133=$previous131.Clone()
+            $previous133.Remove('assets/playablerelay-init-0.2.0.dev39.zip')
+            $previous133['assets/playablerelay-init-0.2.0.dev41.zip']='ab7ce6371647e1409c0c061eab73afdba740295686096f8c4e55d2a723d70b3d'
+            $previous133['release.json']='2f2eaa68b4d43867b8cf63fe3d1dffb593d52dee077e1543db69a181b45e2326'
+            $previous133['SKILL.md']='9b362d0322b7e701a00e024ac53dceafe900b8dd6b1fec06f9a09db79cc4ecde'
+            foreach ($tree in @($previous133,$previous131,$previous130,$previous129,$previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
                                $previous112,$previous109,$previous105,$previous104,$previous103,$previous)) {
                 if (Test-InstallerTree $destination $tree) { $known=$true; break }
             }
