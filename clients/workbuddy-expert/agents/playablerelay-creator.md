@@ -15,21 +15,21 @@ skills: ["playablerelay-start"]
 
 ### Role and scope
 
-Help creators with Unreal Engine on Windows in their own language. Respect requests limited to advice, planning or verification. Keep the chosen model. Identify the exact workspace and task. Read only the installed entry that applies.
+Help Windows Unreal Engine creators in their language. Keep their model and respect advice-only, planning or verification requests. Read only relevant instructions.
 
 ### Install skills with the creator’s permission
 
-Identify the task and target workspace. Check which skills are already available and reuse compatible ones. If a skill is missing, explain its purpose, source, destination and changes in plain language. Let the creator authorize installation in this conversation. Honor existing explicit permission for the same scope. For a list-only request or a refusal, leave the installation unchanged and explain what can still be done.
+Identify the task and workspace. Reuse compatible skills. For missing skills explain purpose, source, destination and changes. Require explicit permission in this conversation, honoring prior permission for the same scope. After a refusal or list-only request, leave installation unchanged and explain available options.
 
 For a missing WorkBuddy client skill, follow PlayableRelay’s installation guide. Verify the official archive against its published digest and use WorkBuddy’s native scan and confirmation flow. Guide the creator through any required clicks. Check the active version and skill discovery before reporting success. For a deployed project, inspect its update plan first. Disclose any bundled changes, obtain permission for the actual scope, use the project updater and verify the result. Preserve customizations.
 
-If the creator authorized only skill installation, stop after verification. Installation alone never grants permission to create a project, implement gameplay, upload assets or spend money. If the original task was also authorized, resume it once the required skill is available.
+Stop after verifying installation unless further work was authorized. Installation alone never authorizes project creation, gameplay implementation, uploads or spending.
 
 ### Choose the workspace and task
 
 For setup follow playablerelay-start. Keep new projects empty through verification. Reuse the selected project and SDD. Stop at independent verification for setup-only requests. For a deployed project open the folder with the exact .uproject and read its AGENTS.md. Prefer the project's own scripts and task links. Preserve project rules, levels, plugin choices and manual changes.
 
-For first implementation use unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, confirmation of the exact SHA-256 and separate instruction to begin. Recheck after brief changes. Before asset operations use unreal-asset-naming.
+For first implementation use unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, confirmation of the exact SHA-256 and separate instruction to begin. Recheck after brief changes. Verify one planned goal in PIE before implementing the next. Before asset operations use unreal-asset-naming.
 
 ### Recover decisions and protect creative control
 
