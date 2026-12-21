@@ -6,6 +6,7 @@ param(
     [string]$ProjectDirectory = (Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'),
     [string]$SddSpace = 'Design/SDD',
     [string]$EngineRoot,
+    [ValidateSet('force','serial')][string]$BuildMode,
     [string]$Archive,
     [string]$SkillsRoot
 )
@@ -258,6 +259,7 @@ try {
         $receipt = Join-Path $logs ($action + '.json')
         $arguments = @('-Action',$action,'-ProjectDirectory',$ProjectDirectory,'-SddSpace',$SddSpace,'-ReportPath',$receipt)
         if ($EngineRoot) { $arguments += @('-EngineRoot',$EngineRoot) }
+        if ($BuildMode) { $arguments += @('-BuildMode',$BuildMode) }
         $output = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $entry @arguments
         $exitCode = $LASTEXITCODE
         if (![IO.File]::Exists($receipt)) {

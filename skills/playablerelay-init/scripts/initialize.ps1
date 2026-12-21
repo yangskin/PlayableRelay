@@ -4,6 +4,7 @@ param([switch] $PlanOnly, [switch] $Offline, [string] $InstallerDirectory,
     [ValidateSet('plan-project','provision-project','verify-project','agent-setup','review-brief','confirm-brief','start-implementation','plan-remove-environment','remove-environment','plan-remove-build-tools','remove-build-tools')][string]$Action,
     [ValidateSet('none','snake-3d','drawbridge')][string]$Example,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$ReportPath, [string]$EngineRoot, [string]$SddReceipt,
+    [ValidateSet('force','serial')][string]$BuildMode,
     [switch]$ValidationFixture, [string]$BriefSha256, [string]$CreatorStatement, [string]$ArgsFile,
     [ValidateSet('Project','UserTools')][string]$Scope, [string]$PlanSha256,
     [string]$ReferenceDirectory,[string]$ReferenceManifestSha256,[switch]$AcceptSharedImpact,[switch]$IncludeDownloads,[switch]$StopGitService)
@@ -23,7 +24,7 @@ if (!$Action) {
 }
 if ($PlanOnly -and $Action -notin 'plan-project','agent-setup') { throw 'For a read-only project plan use -Action plan-project.' }
 $arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $runtime 'scripts/deploy.ps1'),$Action)
-foreach ($key in 'ProjectDirectory','SddSpace','ReportPath','EngineRoot','SddReceipt','Example','BriefSha256','CreatorStatement','ArgsFile','Scope','PlanSha256','ReferenceDirectory','ReferenceManifestSha256') {
+foreach ($key in 'ProjectDirectory','SddSpace','ReportPath','EngineRoot','SddReceipt','BuildMode','Example','BriefSha256','CreatorStatement','ArgsFile','Scope','PlanSha256','ReferenceDirectory','ReferenceManifestSha256') {
     if ($PSBoundParameters[$key]) { $arguments += @("-$key",$PSBoundParameters[$key]) }
 }
 if ($PlanOnly -and $Action -eq 'agent-setup') { $arguments += '-PlanOnly' }

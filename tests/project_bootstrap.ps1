@@ -27,11 +27,15 @@ function Git([string[]]$argsGit,[string]$dir=$base,[switch]$Auth) {
 function Provision([string]$name) {
     $path=Join-Path $base ($name+'.json')
     $ErrorActionPreference='Continue'
-    $output=@(& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action provision-project -ProjectDirectory $game -SddSpace $sdd -EngineRoot (Join-Path $base 'missing-engine') -Offline -InstallerDirectory $installers -ReportPath $path 2>&1 | ForEach-Object { "$_" })
+    $options=@()
+    if ($name -eq 'resume') { $options=@('-BuildMode','serial') }
+    $output=@(& $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action provision-project -ProjectDirectory $game -SddSpace $sdd -EngineRoot (Join-Path $base 'missing-engine') -Offline -InstallerDirectory $installers -ReportPath $path @options 2>&1 | ForEach-Object { "$_" })
     $code=$LASTEXITCODE
     Assert-That (Test-Path -LiteralPath $path) "Missing $name JSON: $($output -join ' ')"
     $json=Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
     $report[$name]=$json
+    $expectedMode=if ($name -eq 'resume') { 'serial' } else { 'force' }
+    Assert-That ($json.buildMode -eq $expectedMode) "Lost build mode at $name"
     Assert-That ($code -eq 2 -and $json.status -eq 'engine-required' -and $json.stage -eq 'build' -and $json.nextAction -eq 'provision-project') "$name did not reach engine-required: $($output -join ' ')"
     foreach($check in 'environment','project','sdd','skills','memory','gitService') { Assert-That ($json.checks.$check -eq 'passed') "$name missing check $check" }
     Assert-That ([bool]$json.memoryRecordId) 'Missing real memory record ID.'

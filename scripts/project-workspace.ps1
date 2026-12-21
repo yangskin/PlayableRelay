@@ -393,6 +393,7 @@ try {
         $report.checks.gitService='passed'
     }
     $report.stage='build'
+    $report.buildMode=$BuildMode.ToLowerInvariant()
     $engineArgs=@{Project=$descriptor}
     if ($EngineRoot) { $engineArgs.EngineRoot=$EngineRoot }
     elseif ($prior -and $prior.engineRoot) { $engineArgs.EngineRoot=$prior.engineRoot }
@@ -416,7 +417,6 @@ try {
     }
     $report.stage='build'
     $argsUE=@('-Project',$descriptor,'-EngineRoot',$engine.Root)
-    $report.buildMode=$BuildMode.ToLowerInvariant()
     $null=Invoke-WorkspaceStep $deploy (@('build','-BuildMode',$report.buildMode)+$argsUE)
     $report.checks.build='passed'
     $report.stage='editor-mcp'
