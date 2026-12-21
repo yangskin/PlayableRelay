@@ -300,7 +300,7 @@ async def sample_entry(session, opts, record):
         problems = result['issues']
         require('identity_changed' not in problems and 'wrong_pie_world' not in problems,
                 'pie_identity_changed','The observed PIE world or project changed.')
-        if not (opts.check_start or opts.spec or opts.observe):
+        if not (opts.check_start or opts.spec or opts.observe or opts.expected_mode):
             return
         if first is None:
             first = sample
@@ -395,6 +395,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                     require(time.monotonic()-start-events[-1]['secondsFromStartAck']<5,
                             'reload_unconfirmed','World generation did not change. Check before sending more input.')
                 info.update(world=world,worldTimeSeconds=stamp)
+                frame_ack = time.monotonic()
                 if getattr(opts,'observe',None) and now>=next_pose:
                     result = await action(session,'editor.get_pie_runtime',{'observe':opts.observe})
                     sample = result.get('data',result)
@@ -406,7 +407,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                                         frameOffset=sample['seconds']-stamp if isinstance(stamp,(float,int)) else None)
                     next_pose = now+.25
                 frames.append({**info,'file':'frames/'+path.name,'requestSeconds':round(now-start,6),
-                               'ackSeconds':round(time.monotonic()-start,6)})
+                               'ackSeconds':round(frame_ack-start,6)})
                 next_frame = now+1/opts.fps
                 continue
             wake = next_frame
@@ -507,7 +508,7 @@ async def capture(opts, run, record):
                     record['image'] = save_png(frame,run/'startup.png',images)
                     require(record['entry']['ready'],'game_entry_mismatch',', '.join(record['entry']['issues']))
                 else:
-                    if opts.spec or opts.observe:
+                    if opts.spec or opts.observe or opts.expected_mode:
                         require(record['entry']['ready'],'game_entry_mismatch',', '.join(record['entry']['issues']))
                     frames = await record_game(session,opts,run,record,record['world']['world'],inputs,evidence)
         finally:
@@ -585,7 +586,7 @@ def capture_result(opts, record, op):
     op.update(report=record['report'], capture=record.get('capture','not_completed'),
               entry=record.get('entry',{}).get('ready'), gameplay=verdict)
     if reason:
-        op['reason'] = reason
+        op['reason'] = str(reason)[:100]
     if 'outcome' not in op:
         op['outcome'] = 'failed' if record['status']=='failed' or verdict in ('invalid','inconclusive','failed') else 'succeeded'
     scope = record.get('scope') or {k:record.get(k) for k in ('build','assets')}
@@ -595,11 +596,14 @@ def capture_result(opts, record, op):
              opts.expected_mode, opts.observe, opts.check_start]
     if not opts.spec and not opts.check_start:
         facts.append([opts.duration,opts.fps,record.get('requestedInputs')])
+    if record.get('entry',{}).get('issues'):
+        op['issues'] = record['entry']['issues'][:4]
     op['scope'] = sha256(json.dumps(facts,sort_keys=True).encode()).hexdigest()
     recent = development.read(opts.project,'history').get('recent',[])
     last = next((r for r in reversed(recent) if r.get('scope')==op['scope']),{})
     if (reason and last.get('reason')==reason and op['outcome']!='unknown'
-            and last.get('gameplay')==verdict and last.get('entry')==op['entry']):
+            and last.get('gameplay')==verdict and last.get('entry')==op['entry']
+            and last.get('issues')==op.get('issues') and last.get('outcome')!='unknown'):
         op['repeat'] = dict(previous=last['id'], reason=reason,
                             next='Stop this hypothesis. Inspect the previous evidence or change the relevant inputs.')
         record['repeat'] = op['repeat']

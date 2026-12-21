@@ -42,6 +42,10 @@ def record_result(state, result):
     receipt = result.get('receipt') or {}
     if receipt.get('id'):
         state['build'] = receipt['id']
+        if receipt.get('log'):
+            state['log'] = receipt['log']
+    if receipt.get('pid'):
+        state['pid'] = receipt['pid']
     result['operationId'] = state['id']
     return result
 
@@ -56,8 +60,27 @@ def remember(project, row):
     save(project, 'history', recent=(recent + [entry])[-24:], pending=pending)
 
 
+def inspect_operation(project):
+    last = read(project,'operation')
+    if last and not last.get('ended'):
+        import msvcrt
+        with (directory(project)/'operation.lock').open('a+b') as lease:
+            lease.seek(0)
+            try:
+                msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                last['state'] = 'active'
+            else:
+                last = read(project,'operation')
+                if not last.get('ended'):
+                    last.update(state='interrupted_check_processes',outcome='unknown')
+    if last.get('started'):
+        last['seconds'] = round((last.get('ended') or time.time()) - last['started'], 1)
+    return last
+
+
 def lookup(project, token):
-    last = read(project, 'operation')
+    last = inspect_operation(project)
     history = read(project, 'history')
     for row in [last, *history.get('recent', []), *history.get('pending', [])]:
         if row.get('id') == token:
@@ -115,7 +138,12 @@ def build_config(path):
     # Exclude only runtime entry choices under the UE maps section.
     lines = []
     maps = False
-    for line in path.read_text('utf-8-sig').splitlines():
+    data = path.read_bytes()
+    try:
+        text = data.decode('utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig')
+    except UnicodeDecodeError:
+        return hashlib.sha256(data).hexdigest()
+    for line in text.splitlines():
         if line.strip().startswith('['):
             maps = line.strip().lower() == '[/script/enginesettings.gamemapssettings]'
         if maps and line.partition('=')[0].strip().lower() in {
@@ -356,7 +384,7 @@ def decision(project, rows, state, params, resolve):
 
 def status(project, resolve=None):
     rows = processes(project)
-    last = read(project, 'operation')
+    last = inspect_operation(project)
     check = read(project, 'play')
     state = current(project, rows[0]['pid'] if rows else None, rows)
     if check.get('name'):
@@ -367,18 +395,6 @@ def status(project, resolve=None):
     if check and (check.get('build') != read(project, 'build').get('id')
                   or check.get('assets') != fingerprint(project, True) or state != 'current'):
         check['verdict'] = 'stale'
-    if last.get('phase') not in (None,'finished'):
-        import msvcrt
-        with (directory(project) / 'operation.lock').open('a+b') as lease:
-            lease.seek(0)
-            try:
-                msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError:
-                last['state'] = 'active'
-            else:
-                last['state'] = 'interrupted_check_processes'
-    if last.get('started'):
-        last['seconds'] = round((last.get('ended') or time.time()) - last['started'], 1)
     startup = read(project,'start')
     if startup and (state!='current' or startup.get('build') != read(project,'build').get('id')
                     or startup.get('assets')!=fingerprint(project,True)):
@@ -386,6 +402,8 @@ def status(project, resolve=None):
     pending = read(project, 'history').get('pending', [])
     attempt = read(project, 'attempt')
     plan = 'wait' if last.get('state')=='active' else decision(project, rows, state, {}, resolve)
+    if last.get('outcome')=='unknown' and last.get('kind')=='build':
+        plan = 'inspect'
     if (attempt.get('blocked') and attempt.get('source')==fingerprint(project)
             and not attempt.get('params',{}).get('Target')):
         plan = 'fix_failure'
@@ -425,7 +443,12 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
     rows = processes(project)
     if len(rows) > 1 or any(p.get('role','editor')!='editor' or Path(p['exe']).name.lower() != 'unrealeditor.exe' for p in rows):
         return blocked('project_busy', 'Wait for existing project operations.', pids=[r['pid'] for r in rows])
-    same = source == previous.get('source') and params == previous.get('params')
+    # Spelling an optional engine selector differently is not a compiler fix.
+    same = (source == previous.get('source') and
+            (params.get('Target') or '').casefold()==(previous.get('params',{}).get('Target') or '').casefold())
+    if same and previous.get('params')!=params and previous.get('reason')!='source':
+        same = (not resolve or resolve(project,params.get('EngineRoot'))==
+                resolve(project,previous.get('params',{}).get('EngineRoot')))
     if previous.get('blocked') and same:
         if previous.get('reason','source') == 'source':
             return blocked('unchanged_compiler_error', 'Fix the indicated source before rebuilding.',
@@ -434,6 +457,11 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
             return blocked('unchanged_build_failure',
                            'Inspect the last log. Change the inputs or document a resolved external cause in EnvironmentChange.',
                            receipt=previous['summary'])
+    prior = next((r for r in reversed(read(project,'history').get('recent',[]))
+                  if r['kind']=='build' and r.get('reason')!='interrupted_build'), None)
+    if prior and prior.get('phase')=='interrupted' and not change:
+        return blocked('interrupted_build','Inspect processes and the original UBT log. Record the resolved cause in EnvironmentChange.',
+                       previousOperationId=prior['id'])
     resume = read(project, 'resume')
     built = read(project, 'build')
     plan = 'build'

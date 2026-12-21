@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
 import ue_project_state as dev
 import ue_game_entry as entry
 import ue_play_checks as play
+import ue_mcp_capture as capture
 
 def pose(seconds, yaw, camera=0, **other):
     fields = dict(generation=1,world='A',actor='A.O',target='A.C',pawn='A.P',
@@ -74,6 +75,16 @@ with TemporaryDirectory() as tmp:
         dev.save(project,'operation',kind='open',id='lost',phase='open')
         assert attempt()['success']
         assert dev.lookup(project,'lost')['operation']['outcome']=='unknown'
+        dev.save(project,'operation',kind='build',id='lost-build',phase='build')
+        assert dev.lookup(project,'lost-build')['operation']['state']=='interrupted_check_processes'
+        for _ in range(2):
+            assert attempt()['error']=='interrupted_build'
+        assert attempt(Restart='never',EnvironmentChange='UBT confirmed exited')['error']=='editor_active'
+        config = cfg.read_text()
+        cfg.write_text(config,encoding='utf-16')
+        assert source==dev.fingerprint(project)
+        with patch.object(dev,'processes',return_value=[]):
+            assert attempt()['receipt']['loaded']=='disk_ready'
         dll.write_bytes(b'changed')
         assert attempt(Restart='never')['error']=='editor_active'
 
@@ -189,6 +200,7 @@ with TemporaryDirectory() as root:
             return dev.rebuild(project,{},workflow,no_action,no_action)
         assert build()['error']=='build_failed'
         assert build()['error']=='unchanged_compiler_error' and len(attempts)==1
+        assert dev.rebuild(project,dict(EngineRoot='',BuildMode='force'),workflow,None,None)['error']=='unchanged_compiler_error'
         cpp.write_text('b')
         dll = root/'Binaries/Win64/UnrealEditor-Demo.dll'
         dll.parent.mkdir(parents=True)
@@ -272,6 +284,15 @@ with TemporaryDirectory() as root:
     (scenarios/'move.json').write_text(json.dumps(spec))
     dev.save(project,'build',id='current-build')
     opts = SimpleNamespace(project=project,spec=spec,scenario='move',scenario_hash=play.load(project,'move')[1])
+    opts.expected_mode,opts.observe,opts.check_start = None,None,False
+    for n,route in enumerate([0,0,1]):
+        item = dict(report=f'run{n}',route=route,scope={'build':'current-build','scenario':opts.scenario_hash},
+                    status='failed',error='game_entry_mismatch',entry={'ready':False,'issues':['wrong_game_mode']})
+        with dev.operation(project,'capture',str(n)) as state:
+            capture.capture_result(opts,item,state)
+        assert ('repeat' in item)==(n==1)
+        receipt = dev.lookup(project,str(n))['operation']
+        assert receipt['phase']=='finished' and receipt['outcome']=='failed' and receipt['issues']==['wrong_game_mode']
     run = dict(editorPid=3)
     async def probe(session, name, params):
         if name == 'editor.get_project_identity':
@@ -299,6 +320,11 @@ assert verdict()=='passed' and verdict(events[:-1])=='failed'
 assert verdict([event(alive=False)]*113)=='inconclusive'
 assert verdict(events+[event(speed=10)])=='invalid'
 assert verdict(profile='assisted')=='assisted'
+motion_rules = dict(observe={'actor':'@pawn'},motion={'minAbsYaw':30,'maxAbsCameraYaw':1})
+play.validate(dict(spec,**motion_rules))
+assert verdict(run=dict(record,motion=play.motion(turn)),**motion_rules)=='passed'
+assert verdict(run=dict(record,motion=moving_view),**motion_rules)=='failed'
+assert verdict(**motion_rules)=='inconclusive'
 assert verdict(reloadKey='R')=='inconclusive'
 assert verdict(run=dict(record,inputs=[dict(key='R',event='press')],reloads=[{}]),reloadKey='R')=='passed'
 assert verdict([event(alive=True),event(alive=True)],steps=[{'alive':True}])=='inconclusive'

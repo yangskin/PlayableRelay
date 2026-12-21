@@ -487,7 +487,7 @@ def register(server, project):
                         and Path(identity.get('project_file') or '').resolve()==project):
                     report.update(map=identity.get('editor_map'),pie=invoke('editor.get_pie_state',{}).get('state'))
                 else:
-                    report['listener']='unconfirmed'
+                    report.update(listener='unconfirmed',buildAction='inspect')
             return report
         except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
             return development.blocked('state_unknown', str(exc)[:350])
