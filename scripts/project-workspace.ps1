@@ -4,7 +4,8 @@ param([ValidateSet('plan-project','provision-project','verify-project')][string]
     [ValidateSet('none','snake-3d','drawbridge')][string]$Example,
     [string]$ProjectDirectory, [string]$SddSpace, [string]$EngineRoot,
     [string]$InstallerDirectory, [switch]$Offline, [string]$ReportPath, [string]$SddReceipt,
-    [switch]$ValidationFixture)
+    [switch]$ValidationFixture,
+    [ValidateSet('force','serial')][string]$BuildMode='force')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $runtime = Split-Path -Parent $PSScriptRoot
@@ -110,7 +111,7 @@ function Get-WorkspaceProblem([string]$Stage, [string]$Detail) {
         'configure-mcp' { 'Inspect the MCP configure log for the missing pinned dependency or client configuration conflict.' }
         'memory' { 'Check the native project-memory-mcp server, local creator identity and memory-bank access. Rerun verify-project.' }
         'git-service' { 'Check loopback Gitea status, the registered relay remote and the reported local commit.' }
-        'build' { 'Read the UBT log named in the project log. Run doctor for the project and build the same target again.' }
+        'build' { 'Inspect project.development_status and the UBT log. Resolve the first error. If nextBuildMode is serial, resume this step once with -BuildMode serial.' }
         'runtime-prerequisites' { 'Inspect the signed VC++ x64 redistributable delivered with this engine and its installer log.' }
         'editor-mcp' { 'Check the project editor PID, Epic ModelContextProtocol, tool search, Fab and UEEditorMCP. Respect disabled plugins. Reconnect through project.open_editor after resolving the reported error.' }
         'playtest' { 'Open the Automation report for this attempt. Correct the failing assertion and rerun the same test.' }
@@ -415,7 +416,8 @@ try {
     }
     $report.stage='build'
     $argsUE=@('-Project',$descriptor,'-EngineRoot',$engine.Root)
-    $null=Invoke-WorkspaceStep $deploy (@('build','-BuildMode','force')+$argsUE)
+    $report.buildMode=$BuildMode.ToLowerInvariant()
+    $null=Invoke-WorkspaceStep $deploy (@('build','-BuildMode',$report.buildMode)+$argsUE)
     $report.checks.build='passed'
     $report.stage='editor-mcp'
     $verifiedMcp=Invoke-WorkspaceStep $mcp (@('-Action','Verify')+$argsUE)

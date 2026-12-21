@@ -8,6 +8,7 @@ param(
     [string]$EngineRoot,
     [string]$ReportPath,
     [string]$SddReceipt,
+    [ValidateSet('force','serial')][string]$BuildMode,
     [string]$FilePath,
     [string]$PathsFile,
     [string]$Message,
@@ -96,7 +97,7 @@ try {
         }
     }
     $arguments = @('-Action',$Action,'-ProjectDirectory',$ProjectDirectory,'-SddSpace',$SddSpace)
-    foreach ($key in 'EngineRoot','ReportPath','SddReceipt') {
+    foreach ($key in 'EngineRoot','ReportPath','SddReceipt','BuildMode') {
         if ($PSBoundParameters[$key]) { $arguments += @("-$key",$PSBoundParameters[$key]) }
     }
     if (!$service) {

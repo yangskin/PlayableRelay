@@ -5,7 +5,7 @@ description: Set up or verify Unreal projects on Windows. Recognize UE, UE5, Unr
 
 # Prepare an Unreal workspace
 
-Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev42. For another version follow its matching guide. Reuse the selected project and SDD space.
+Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev43. For another version follow its matching guide. Reuse the selected project and SDD space.
 
 ## Existing workspace
 
@@ -23,7 +23,7 @@ $entry = Join-Path $skillDirectory 'scripts/start-project.ps1'
 & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action plan-project -ProjectDirectory $project -SddSpace $sdd
 ```
 
-Stop after the receipt for a plan-only request. For setup, run `provision-project` and then `verify-project` with the same arguments. Relay handles missing Git, LFS, uv, Python, build tools and local private Git hosting. Keep each process alive through compilation and play testing. Stop on the first failure and retain its receipt. Read the JSON status, failed stage, log and next action. When UE is missing, guide the creator to install UE 5.9 using their Epic account, then resume with the same paths and optional `-EngineRoot`. Report readiness only after independent `verify-project` returns `ready` and `nextAction: null`. Include the verification receipt path. Check nativeMcp for a live Epic read and Fab schemas. Setup does not require a Fab login, a store search or an asset download.
+Stop after the receipt for a plan-only request. For setup, run `provision-project` and then `verify-project` with the same arguments. Relay handles missing Git, LFS, uv, Python, build tools and local private Git hosting. Keep each process alive through compilation and play testing. Keep the first failure receipt. Read its stage, log and recovery. On memory-limited machines use `-BuildMode serial` for provisioning and verification. Never replay an uncertain build. When UE is missing, guide the creator to install UE 5.9 using their Epic account, then resume with the same paths and optional `-EngineRoot`. Report readiness only after independent `verify-project` returns `ready` and `nextAction: null`. Include the verification receipt path. Check nativeMcp for a live Epic read and Fab schemas. Setup does not require a Fab login, a store search or an asset download.
 
 In a chat without access to the creator's Windows machine, give an authorized Windows agent the following UTF-8 JSON request, the chosen paths and this same skill. Set `action` to the **single** requested stage. The recipient saves the JSON and passes `-RequestFile <file>` in place of `-Action`. Wait for the resulting Windows JSON before reporting its status. A cloud sandbox is a separate machine.
 

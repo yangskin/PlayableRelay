@@ -253,6 +253,25 @@ jobs:
           "CLIENT_VERSION=$clientVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Verify reproducible release and standalone skill contents
         run: python tests/release_bundle.py
+      - name: Upgrade untouched project guides and preserve local edits
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = (Get-Item -LiteralPath "dist/PlayableRelay-$env:RELAY_VERSION.zip").FullName
+          $hashes = @{
+            '41'='ea23c2d56ba8fecd93b5a24c122c66f9f6e15d8d73c0bb20d2a489e1a34e3308'
+            '42'='e6c006a43f96b523d474087bf065e405282a78102cd7320cb90f6686e90fb474'
+          }
+          foreach ($v in '41','42') {
+            $name = "PlayableRelay-0.2.0.dev$v.zip"
+            gh release download "v0.2.0.dev$v" --pattern $name --dir $env:RUNNER_TEMP
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $previous = Join-Path $env:RUNNER_TEMP $name
+            if ((Get-FileHash $previous).Hash -ne $hashes[$v]) { throw "Historical ZIP changed: $name" }
+            .\tests\project_navigation_upgrade.ps1 -PreviousArchive $previous -Archive $zip
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Verify portable acquisition and reusable Unreal Skills
         run: |
           $init = (Get-Item -LiteralPath "dist/skills/playablerelay-init-$env:RELAY_VERSION.zip").FullName

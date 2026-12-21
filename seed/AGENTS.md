@@ -37,7 +37,7 @@ Read the matching entry. Add another only when its work begins. Open references 
 
 ## Editor and evidence
 
-Require ueEditor.ok and `mcp-status` with `{"check_editor":true}` verifying the project and PID before live work. Discover named schemas via `ue_actions_schema` on project-bound stdio. Search Epic by intent with `project.native_search`, inspect `project.native_schema`, combine tools via `project.native_call` and check provider and result. Document the specific missing step before using a UEEditorMCP extension. Never replay failed, denied or uncertain operations via another provider or bypass with scripts or editor launches. Check PIE and dirty packages before restart or close.
+Verify ueEditor.ok, project and PID via `mcp-status` with `{"check_editor":true}`. Use project-bound stdio and `ue_actions_schema`. Search Epic by intent with `project.native_search`, inspect `project.native_schema`, combine tools via `project.native_call` and check provider and result. State the gap before a UEEditorMCP extension. For game work leave managed MCP and runtime files intact. Never replay failed, denied or uncertain actions via another provider, script or editor launch. Check PIE and dirty packages before restart or close.
 
 Preserve hand tuning, plugins and repository ownership. Save scoped recovery points before destructive edits. Verify changed packages after reload. Save coherent changes with relevant shared records on the current personal mainline. Branch for requested alternatives. Sync only as authorized.
 

@@ -11,8 +11,10 @@
 | 动作 | 行为 | 成功状态 |
 | --- | --- | --- |
 | `plan-project` | 检查目录及已有工程的归属，列出拟执行步骤。可在只有 Windows PowerShell 的机器运行。 | `planned` |
-| `provision-project` | 准备开发工具、中性的验证工程、Skills、MCP 和私有仓库，推送工程，构建并运行环境探针。中断后对同一工程及 SDD 空间再次调用。 | `ready` |
+| `provision-project` | 准备开发工具、中性的验证工程、Skills、MCP 和私有仓库，推送工程，构建并运行环境探针。中断后先核实进程与回执，再从同一工程及 SDD 空间恢复。 | `ready` |
 | `verify-project` | 在已登记的工程上复查规格、Skills、Git 和两项 MCP，重新构建并运行工程 PIE 检查。 | `ready` |
+
+内存紧张时，首装和独立验证都可传 `-BuildMode serial`，按顺序在本机执行构建动作并关闭 UBA，仅影响本次调用。默认仍强制构建并使用引擎的并行策略。已失败的工程须先读 `project.development_status`。只有回执建议 `nextBuildMode=serial` 时才以此切换模式复测一次。
 
 部署报告中的 `playtest` 字段记录引擎自动化检查。日常验证按改动选择编译、自动化测试或编辑器试玩（PIE）。保存、同步和普通试玩默认不打包。只有明确要求打包、发布游戏或交付独立试玩版时，才使用 `package-playtest` 并提供版本、启动入口和按键。玩家自己操作后提供的反馈才记入玩家试玩记录。
 

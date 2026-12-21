@@ -187,7 +187,7 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 
 try {
     if ($Action -eq 'help') {
-        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-EngineRoot DIR] [-ReportPath JSON]'
+        Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-EngineRoot DIR] [-ReportPath JSON] [-BuildMode serial]'
         Write-Output 'relay.cmd review-brief | confirm-brief | start-implementation -ProjectDirectory DIR [-BriefSha256 SHA256 -CreatorStatement TEXT] [-ArgsFile REQUEST.json] [-ReportPath JSON]'
         Write-Output 'relay.cmd plan-remove-environment | remove-environment -Scope Project|UserTools [-ProjectDirectory DIR] [-PlanSha256 SHA256] [-ReportPath JSON]'
         Write-Output 'relay.cmd plan-remove-build-tools | remove-build-tools [-PlanSha256 SHA256 -AcceptSharedImpact] [-ReportPath JSON]'
@@ -220,7 +220,7 @@ try {
     }
     if ($Action -in 'plan-project','provision-project','verify-project') {
         $workspaceArgs = @{ Action=$Action; ProjectDirectory=$ProjectDirectory; SddSpace=$SddSpace }
-        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example','ValidationFixture') {
+        foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example','ValidationFixture','BuildMode') {
             if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
         }
         & (Join-Path $PSScriptRoot 'project-workspace.ps1') @workspaceArgs
@@ -431,6 +431,8 @@ try {
                     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
                     finally { $sha.Dispose() }
                     $stockGuides = @(
+                        '5408bb2fee02d36b96e141d7adfd6355a5c7d18ff0d44a8e6b2b57add8559bdf',
+                        'fce7cfa92b15c08d0590bb8056ceabb583b06df71f82f4cad4d4e8f8ab173b63',
                         'e74197353d7fad00e1b231b0896599984e835f01dacce925436c8827fcaf4ee0',
                         '69ec5d91598a8c9659e18fb14757e96d03f2ba9488dddbdf1679b753d9a8156c',
                         '366f19a28b9e622c18c18d756b01108ed17c6e4ae33c44646c7b6ec2ceb84e1e',

@@ -41,7 +41,10 @@ if ((Get-FileHash $rules).Hash -ne (Get-FileHash (Join-Path $candidate 'seed/AGE
 if ([IO.File]::ReadAllText($bridge) -cne 'Creator-owned instructions' -or
     (Git @('status','--porcelain','--','CLAUDE.md')) -cne $bridgeState) { throw 'Customized client instructions changed ownership.' }
 $paths=@(Git @('ls-files','--','CODEBUDDY.md','.github/copilot-instructions.md','.agents/skills/unreal-project-sync'))
-if ($paths.Count -ne 6) { throw 'The client guides or project skill were missing from Git.' }
+foreach ($expected in 'CODEBUDDY.md','.github/copilot-instructions.md','.agents/skills/unreal-project-sync/SKILL.md',
+    '.agents/skills/unreal-project-sync/references/restore.md','.agents/skills/unreal-project-sync/scripts/sync-project.ps1') {
+    if ($expected -cnotin $paths) { throw "Missing managed guide or project skill in Git: $expected" }
+}
 $naming='.agents/skills/unreal-asset-naming'
 if (![IO.File]::ReadAllText($rules).Contains("$naming/SKILL.md") -or
     @(Git @('ls-files','--',"$naming/SKILL.md","$naming/scripts/check_asset_name.py")).Count -ne 2) { throw 'Missing asset naming guide or checker.' }
