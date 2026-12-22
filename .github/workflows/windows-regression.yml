@@ -262,8 +262,9 @@ jobs:
           $hashes = @{
             '41'='ea23c2d56ba8fecd93b5a24c122c66f9f6e15d8d73c0bb20d2a489e1a34e3308'
             '42'='e6c006a43f96b523d474087bf065e405282a78102cd7320cb90f6686e90fb474'
+            '43'='c51d1a113d1681f0cb7a3beee1d7a216a11195616a08ddd5b8e77e12fd36be25'
           }
-          foreach ($v in '41','42') {
+          foreach ($v in '41','42','43') {
             $name = "PlayableRelay-0.2.0.dev$v.zip"
             gh release download "v0.2.0.dev$v" --pattern $name --dir $env:RUNNER_TEMP
             if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -5,7 +5,7 @@ description: Verify the live editor, open a map, inspect an instance or run PIE.
 
 # unreal-editor
 
-Use `mcp-status` with `{"check_editor":true,"inspect":{"kind":"level"}}` for the map and PID. If offline use `project.open_editor` and recheck. Match the project and both editor PIDs. Build, test and fresh PIE checks handle stopping play and saving project packages. Preserve other sessions.
+Use `mcp-status` with `{"check_editor":true,"inspect":{"kind":"level"}}` for the map and PID. If offline use `project.open_editor` and recheck. Match the project and both editor PIDs. Build, test and entry checks handle PIE and saving. `project.play` leaves PIE open. Plain `project.capture_gameplay` requires stopped PIE. Inspect live state before ending your own session. Preserve other sessions.
 
 Start with `project.native_status`, compare its PID to the live editor and check missingFab. Search with a query such as `{"query":"CompileBlueprint"}` and page through results with offset and limit. Inspect the exact tool with `{"tool":"BlueprintToolsets.BlueprintToolset.CompileBlueprint"}`. Send tool, arguments and matching access to `project.native_call`. Check the provider, nativeResult and editor state after execution. For Fab use [unreal-fab](../unreal-fab/SKILL.md).
 

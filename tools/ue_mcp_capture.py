@@ -434,7 +434,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
 
 async def capture(opts, run, record):
     inputs,categories,expected = read_sequence(opts)
-    if opts.observe:
+    if opts.observe or inputs:
         record['requestedInputs'] = inputs
     evidence = {category:{} for category in categories}
     record['acceptance'] = {'verdict':'inconclusive' if opts.spec else 'not_requested'}
@@ -579,6 +579,22 @@ def world_entries(node):
                 yield from world_entries(value)
 
 
+def capture_recovery(code, record, *, pending=False):
+    if pending:
+        return 'Check the original operationId in project.development_status. Do not replay uncertain actions.'
+    if code == 'active_pie':
+        return 'Inspect the active PIE first. Plain capture needs stopped PIE. Preserve other sessions.'
+    if code == 'scene_blank':
+        return 'Check the original frames and viewport. Review input and motion separately. Visual feedback is unverified.'
+    if code == 'native_capture_failed':
+        if record.get('requestedInputs') and not record.get('inputs'):
+            return 'No input acknowledged. Inspect the viewport and original run before drawing control conclusions.'
+        return 'Check the drawable viewport and capture log. Verify which inputs ran before diagnosing controls.'
+    if code == 'game_entry_mismatch':
+        return 'Inspect entry issues, the active map, GameMode and possession before testing dependent behavior.'
+    return 'Inspect the failed step and receipt. Continue independent work without replaying the failed action.'
+
+
 def capture_result(opts, record, op):
     verdict = record.get('acceptance',{}).get('verdict')
     reason = (record.get('error') or record.get('acceptance',{}).get('reason')
@@ -605,7 +621,7 @@ def capture_result(opts, record, op):
             and last.get('gameplay')==verdict and last.get('entry')==op['entry']
             and last.get('issues')==op.get('issues') and last.get('outcome')!='unknown'):
         op['repeat'] = dict(previous=last['id'], reason=reason,
-                            next='Stop this hypothesis. Inspect the previous evidence or change the relevant inputs.')
+                            next='Same gap. Compare prior evidence and investigate another cause or independent goal.')
         record['repeat'] = op['repeat']
 
 
@@ -641,7 +657,7 @@ def main():
                 if code in ('native_capture_pending','pie_stop_pending','save_unconfirmed') or record.get('pieStopError'):
                     op['outcome']='unknown'
                 record.update(error=code,message=str(exc),
-                              recovery='Inspect the first unmet condition and report before any further action.')
+                              recovery=capture_recovery(code, record, pending=op.get('outcome')=='unknown'))
             finally:
                 capture_result(opts,record,op)
                 if getattr(opts,'check_start',False):
@@ -660,7 +676,7 @@ def main():
                     if code in ('media_encode_failed', 'media_decode_failed') else
                     'Check the bound project, native capture schema, viewport, and matching run log. Do not replay an uncertain operation.')
         if getattr(opts,'check_start',False):
-            recovery = 'Inspect the startup receipt, map, live classes and project.development_status before another action.'
+            recovery = 'Check the startup receipt, map, live classes and project.development_status before retrying entry.'
         record.update(error=code, message=str(exc), recovery=recovery)
     record['endedUtc']=utc()
     if run.is_dir():

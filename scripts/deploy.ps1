@@ -431,6 +431,7 @@ try {
                     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
                     finally { $sha.Dispose() }
                     $stockGuides = @(
+                        'a39f7aa797082019a742370a1c0d2a10f6b03756d9a9ed590e6240ee24e14d84',
                         '5408bb2fee02d36b96e141d7adfd6355a5c7d18ff0d44a8e6b2b57add8559bdf',
                         'fce7cfa92b15c08d0590bb8056ceabb583b06df71f82f4cad4d4e8f8ab173b63',
                         'e74197353d7fad00e1b231b0896599984e835f01dacce925436c8827fcaf4ee0',

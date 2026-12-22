@@ -2,7 +2,7 @@
 
 Use the folder containing the exact .uproject. Resolve ambiguity before edits. Chat-only clients need an authorized Windows executor and actual receipts. Keep new levels empty through setup. Preserve existing projects. Create a scene or preset only on request.
 
-Setup ends with independent `verify-project` returning `ready` and `nextAction: null`. Before first game implementation follow Gameplay. Require a creator-authored or coauthored one-page `Design/GameBrief.md`, explicit confirmation of its exact SHA-256 and separate permission to begin. Recheck after changes. Follow `Design/SddSpace.md` for applicable specifications.
+Setup ends at independent `verify-project` with `ready` and `nextAction: null`. Resume verified projects from task state. Follow Gameplay for first implementation. Require a creator-authored or coauthored one-page `Design/GameBrief.md`, explicit confirmation of its exact SHA-256 and separate permission to begin. Recheck after changes. Follow `Design/SddSpace.md` for applicable specifications.
 
 ## Task boundary
 
@@ -37,7 +37,7 @@ Read the matching entry. Add another only when its work begins. Open references 
 
 ## Editor and evidence
 
-Verify ueEditor.ok, project and PID via `mcp-status` with `{"check_editor":true}`. Use project-bound stdio and `ue_actions_schema`. Search Epic by intent with `project.native_search`, inspect `project.native_schema`, combine tools via `project.native_call` and check provider and result. State the gap before a UEEditorMCP extension. For game work leave managed MCP and runtime files intact. Never replay failed, denied or uncertain actions via another provider, script or editor launch. Check PIE and dirty packages before restart or close.
+Verify ueEditor.ok, project and PID via `mcp-status` with `{"check_editor":true}`. Use project-bound stdio and `ue_actions_schema`. Search Epic by intent with `project.native_search`, inspect `project.native_schema`, combine tools via `project.native_call` and check provider and result. State the gap before a UEEditorMCP extension. Keep managed MCP and runtime intact. Track pending work to a terminal result. Never replay failed, denied or uncertain actions via another provider, script or editor launch. Continue safe independent work. Check PIE and dirty packages before restart or close.
 
 Preserve hand tuning, plugins and repository ownership. Save scoped recovery points before destructive edits. Verify changed packages after reload. Save coherent changes with relevant shared records on the current personal mainline. Branch for requested alternatives. Sync only as authorized.
 

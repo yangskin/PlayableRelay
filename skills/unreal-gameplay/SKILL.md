@@ -7,9 +7,9 @@ description: Design, implement or debug game rules, actions, AI, progression and
 
 For first gameplay in a new project, before source, config or asset edits read [brief decisions](references/first-game.md). Require `review-brief` to report `implementation-started` for the approved revision. Setup, samples and earlier approvals of another revision are insufficient.
 
-Split the brief into small playable goals. Before adding the next system, prove the current goal in PIE with one player input and visible feedback. Check reset when relevant. Leave enjoyment to the creator. After two attempts without new evidence, stop that hypothesis and report the first gap.
+Plan small playable goals. State who acts, when, what changes, what the player observes and how it resets if relevant. Test the riskiest assumption early. Missing evidence blocks only dependent conclusions. If attempts yield no new evidence, stop that hypothesis, retain the gap and investigate a different cause or continue independent work.
 
-1. Trace the real trigger through its consumers. Check the map's GameMode override, selected pawn and controller classes, Blueprint overrides, component defaults, data and placed instances. Compare these with the C++ defaults. Check possession and the actual local player's input contexts.
+1. Trace the trigger through its consumers. Compare GameMode, pawn, controller, Blueprint, component and placed overrides with C++ defaults. Check possession and the local player's input contexts.
 2. Find all writers and readers of the affected value. Capture one timeline from intent through validation, state mutation, event and display. Narrow a regression to the first incorrect value or missing transition. Fix that boundary before adding retries, delays, duplicate checks or extra cached state.
 3. Reuse the operation that owns all side effects. Changing a pawn pointer alone skips possession. Preserve existing input and designer tuning.
 
@@ -21,9 +21,9 @@ If a designer should control a gameplay value, follow the [Blueprint default wor
 
 ## Prove the change
 
-Select checks that can distinguish the old behavior from the new behavior.
+Verify the delivered behavior on one revision. Leave enjoyment to the creator.
 
-1. Assert initial state, a rejected attempt with no side effects, a successful transition and its observable result. Include repeat, boundary value, cancellation, reset or load where relevant. Count costs, grants and notifications when duplicates matter.
-2. Build only changed code. Compile edited Blueprints. Check persistence once on a clean reload without reapplying edits. In actual PIE, use the intended input or AI path on the target map. Check the state owner and the player's feedback separately. Repeat after restart, respawn or travel when the feature crosses that boundary.
+1. Check initial state, the transition and its observable result. Test rejection without side effects, repeats, limits, cancellation, reset or loading when relevant. Count grants and costs when duplicates matter.
+2. Build only changed code. Compile edited Blueprints. Check persistence once on a clean reload without reapplying edits. In actual PIE on the target map, verify the intended input or AI path, resulting state change and visible player feedback separately. Repeat after restart, respawn or travel when the feature crosses that boundary.
 3. For multiplayer, record the authority and each affected client's observations, including late join when applicable. Check which session types the bound tools can run. Report any unsupported setup as untested. A standalone run covers only standalone behavior.
 4. Follow [validation](../unreal-validation/SKILL.md). Record the contract, owner, changed paths, target, test names, map, inputs, expected and observed values, evidence and remaining gaps in the project's task record. Distinguish automated checks, visual inspection and player feedback.

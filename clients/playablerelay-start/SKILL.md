@@ -5,11 +5,11 @@ description: Set up or verify Unreal projects on Windows. Recognize UE, UE5, Unr
 
 # Prepare an Unreal workspace
 
-Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev43. For another version follow its matching guide. Reuse the selected project and SDD space.
+Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev44. For another version follow its matching guide. Reuse the selected project and SDD space.
 
 ## Existing workspace
 
-Open the exact .uproject directory. Respect project rules, uncommitted changes, plugin choices and existing levels. For a registered project use `verify-project`. Inspect an unmanaged project before offering attachment. For development, resume or assets follow its AGENTS.md and matching project skill. For saves and synchronization use the installed unreal-project-sync entry. Only when that entry is absent read [legacy transfer](references/legacy-sync.md). Review upgrades before changing an older runtime.
+Open the exact .uproject directory. Respect project rules, uncommitted changes, plugin choices and existing levels. Resume verified projects through AGENTS.md and the matching skill. Use `verify-project` for setup, invalid readiness or requested environment checks. Inspect unmanaged projects before offering attachment. For saves and synchronization use the installed unreal-project-sync entry. Only when that entry is absent read [legacy transfer](references/legacy-sync.md). Review upgrades before changing an older runtime.
 
 ## New workspace
 

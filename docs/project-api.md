@@ -119,6 +119,10 @@ For a single definition use `project.locate_cpp_definition` with a project-relat
 
 `project.install_template_assets` 接受 `Template`，例如 `TP_FirstPersonBP`、`TP_TopDownBP` 或 `TP_VehicleAdvBP`。它读取本机 UE 5.9 模板及其基础共享包，返回实际复制、复用的数量和地图列表。仍可调用 `project.install_platforming_template_assets` 获取跑酷变体。
 
+## Gameplay continuation
+
+Resume a verified project from its task and readiness receipts. Track the original operation until it finishes or needs intervention. A missing observation limits the corresponding claim. Continue authorized work that is independent of it. For gameplay captures, `requestedInputs` records the requested sequence and `inputs` records returned events. Check handling, actual state change and visible feedback separately. A failed capture does not establish a gameplay failure. A successful recording alone does not establish playability.
+
 ## Focused receipts
 
 Use the project relay with `-Project` and `-ArgsFile`. These options are additive. Existing clients retain full task results.

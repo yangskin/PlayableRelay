@@ -298,6 +298,13 @@ with TemporaryDirectory() as root:
 spec = dict(map='/Game/Test',profile='normal',category='LogGame',duration=5,initial={'alive':True},
             always={'speed':120},steps=[{'score':1},{'score':2}],inputs=[{'at':0,'key':'W','event':'press'}])
 play.validate(spec)
+assert 'active PIE' in capture.capture_recovery('active_pie', {})
+assert 'unverified' in capture.capture_recovery('scene_blank', {})
+assert 'operationId' in capture.capture_recovery('scene_blank', {}, pending=True)
+request = {'requestedInputs': spec['inputs']}
+assert 'No input acknowledged' in capture.capture_recovery('native_capture_failed', request)
+request['inputs'] = spec['inputs']
+assert 'No input acknowledged' not in capture.capture_recovery('native_capture_failed', request)
 with TemporaryDirectory() as root:
     root = Path(root).resolve()
     project = root/'Game.uproject'

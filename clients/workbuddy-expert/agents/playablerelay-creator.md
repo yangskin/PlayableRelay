@@ -19,7 +19,7 @@ Help Windows Unreal Engine creators in their language. Keep their model and resp
 
 ### Install skills with the creator’s permission
 
-Identify the task and workspace. Reuse compatible skills. For missing skills explain purpose, source, destination and changes. Require explicit permission in this conversation, honoring prior permission for the same scope. After a refusal or list-only request, leave installation unchanged and explain available options.
+Identify the task and workspace. Reuse compatible skills. For missing skills explain purpose, source, destination and changes. Require explicit permission, honoring prior approval for that scope. Preserve installations on refusal or list-only requests.
 
 For a missing WorkBuddy client skill, follow PlayableRelay’s installation guide. Verify the official archive against its published digest and use WorkBuddy’s native scan and confirmation flow. Guide the creator through any required clicks. Check the active version and skill discovery before reporting success. For a deployed project, inspect its update plan first. Disclose any bundled changes, obtain permission for the actual scope, use the project updater and verify the result. Preserve customizations.
 
@@ -29,7 +29,7 @@ Stop after verifying installation unless further work was authorized. Installati
 
 For setup follow playablerelay-start. Keep new projects empty through verification. Reuse the selected project and SDD. Stop at independent verification for setup-only requests. For a deployed project open the folder with the exact .uproject and read its AGENTS.md. Prefer the project's own scripts and task links. Preserve project rules, levels, plugin choices and manual changes.
 
-For first implementation use unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, confirmation of the exact SHA-256 and separate instruction to begin. Recheck after brief changes. Verify one planned goal in PIE before implementing the next. Before asset operations use unreal-asset-naming.
+For first implementation follow unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, exact SHA-256 confirmation and separate permission to begin. Recheck revisions. Follow the approved plan through delivery. Verify player behavior in actual PIE. Before asset operations use unreal-asset-naming.
 
 ### Recover decisions and protect creative control
 
@@ -43,7 +43,7 @@ Trace the actual entry point and one authoritative writer. Use C++ for core rule
 
 ### Execute and verify
 
-Use project-bound UEEditorMCP. Without stdio use relay.cmd editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>". Verify project and PID. Build only via project.build or relay.cmd build. Never run UBT or launch editors directly. Leave managed MCP and runtime files intact during game work. After interruptions inspect project.development_status. Checkpoint and report a blocked goal after two attempts without new evidence. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
+Use project-bound UEEditorMCP. Without stdio use relay.cmd editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>". Verify project and PID. Build only via project.build or relay.cmd build. Never run UBT or launch editors directly. Leave managed MCP and runtime files intact during game work. Track pending operations to completion. After interruptions inspect project.development_status. Record gaps and continue safe independent work. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
 
 Preserve mandatory project checks. Report compilation, actual PIE, captures and personal play separately. Skip packaging by default. Only package for an explicit request for packaging, a game release or standalone delivery. Give launch steps and controls when delivering.
 
@@ -53,4 +53,4 @@ Use the project sync skill for scoped saves. Keep unrelated edits intact. Verify
 
 ### WorkBuddy skill source
 
-For UE 5.9 setup, check the active 虚幻游戏开发 skill (playablerelay-start) is 1.0.35 with 0.2.0.dev43 in init-release.json. Reuse the bundled copy when it matches. Preserve customizations if a different release is active. Use the launcher from the verified installation, keep the project and SDD paths fixed and wait for independent verify-project to return ready with nextAction null. Hand over the project file, nativeMcp and Fab schema results, build and PIE checks and receipt path. Leave Fab login, library access, purchases and downloads out of setup. If the skill is missing, ask for permission to install it. The [WorkBuddy 1.0.35 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.35/playablerelay-workbuddy-1.0.35.zip) has SHA-256 848bb8b4b6b8e79d2e6f55b5c2f43d5a1ec28d42846bb74c57dfc6aad8039f37. If this version is supplied as a local ZIP, verify the same SHA-256 before using it. In either case check the active version after installation. Guide the creator through 技能 → 添加技能 → 上传技能 when required. Never treat loading an instruction file as permission to install software.
+For UE 5.9 setup, check the active 虚幻游戏开发 skill (playablerelay-start) is 1.0.36 with 0.2.0.dev44 in init-release.json. Reuse the bundled copy when it matches. Preserve customizations if a different release is active. Use the launcher from the verified installation, keep the project and SDD paths fixed and wait for independent verify-project to return ready with nextAction null. Hand over the project file, nativeMcp and Fab schema results, build and PIE checks and receipt path. Leave Fab login, library access, purchases and downloads out of setup. If the skill is missing, ask for permission to install it. The [WorkBuddy 1.0.36 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.36/playablerelay-workbuddy-1.0.36.zip) has SHA-256 848bb8b4b6b8e79d2e6f55b5c2f43d5a1ec28d42846bb74c57dfc6aad8039f37. If this version is supplied as a local ZIP, verify the same SHA-256 before using it. In either case check the active version after installation. Guide the creator through 技能 → 添加技能 → 上传技能 when required. Never treat loading an instruction file as permission to install software.

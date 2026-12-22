@@ -10,7 +10,7 @@
 
 新工程默认打开空关卡，不带示例物件、脚本或界面。需要场景时，可以指定 UE「新建关卡」中的预设或描述要创建的内容。
 
-首次配置面向 Windows 和 UE 5.9 正式版。标准包已内置 1.0.35 技能，轻量包可配合单独的技能 ZIP 使用。初始化版本为 0.2.0.dev43。专家先检查现有技能。如果缺少初始化技能，可授权安装 [「虚幻游戏开发」技能 1.0.35](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.35/playablerelay-workbuddy-1.0.35.zip)，如使用同版本的本地交付 ZIP，请核对 SHA-256 后扫描安装，并检查实际启用的版本。只授权安装技能时，检查完成后即停止。
+首次配置面向 Windows 和 UE 5.9 正式版。标准包已内置 1.0.36 技能，轻量包可配合单独的技能 ZIP 使用。初始化版本为 0.2.0.dev44。专家先检查现有技能。如果缺少初始化技能，可授权安装 [「虚幻游戏开发」技能 1.0.36](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.36/playablerelay-workbuddy-1.0.36.zip)，如使用同版本的本地交付 ZIP，请核对 SHA-256 后扫描安装，并检查实际启用的版本。只授权安装技能时，检查完成后即停止。
 
 工程通过独立验证后，专家会提供工程路径。首次实现玩法前，请确认策划案版本，再单独说明可以开始开发。
 

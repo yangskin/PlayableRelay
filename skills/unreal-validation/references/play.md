@@ -2,6 +2,8 @@
 
 Use project.development_status after interruption. Open the saved map with current modules. Verification checkpoints and starts fresh PIE. Use project.verify_gameplay with scenario "gate" for Design/Playtests/gate.json. Only use this when the game's own log exposes observable state. Otherwise capture media and report the specific evidence and gaps. Never change game rules to pass.
 
+For active control compare a stable baseline with the expected response during actual input. Check handling, actor identity and direction. Camera motion, falling and path length alone cannot establish control. If media fails, keep same-run input and state evidence. Diagnose the visual gap separately before claiming visible feedback. If the first frame failed, verify whether any input ran.
+
 For passive motion use `project.capture_gameplay` with `observe: {"actor":"@pawn"}` or an exact unique runtime name or label and optional `component`. No synthetic input is needed. For a deliberate level override supply `gameMode` as a class path. Compare object and camera separately in frames.json (centimeters, pitch/yaw/roll in degrees, game seconds, signed frame offset). Missing bindings, large offsets and changed instances cannot prove continuous motion. Check actual pixels separately.
 
 Scenarios can add the same observation and optional `motion` limits (`minDistance`, `minAbsYaw`, `maxCameraDistance`, `maxAbsCameraYaw`). Distances are sampled path lengths and yaw is net unwrapped change. Choose a rate slow enough to avoid aliasing. A failed or uncertain operation can be looked up with `project.development_status` and its `operationId`. Inspect the report before any new attempt.
