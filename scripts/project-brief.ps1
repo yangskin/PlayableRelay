@@ -17,7 +17,7 @@ try {
     $project=[IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ProjectDirectory)).TrimEnd('\','/')
     $ready=Join-Path $project 'Saved/PlayableRelay/environment-ready.json'
     $errorCode='environment_required'
-    $recovery='Run provision-project and verify-project for this workspace before reviewing its design.'
+    $recovery='Check the registered workspace and run verify-project -ProjectDirectory with its bound SDD space.'
     if (![IO.File]::Exists($ready)) { throw 'This checkout needs a successful environment verification.' }
     $hasher=[Security.Cryptography.SHA256]::Create()
     try { $key=[BitConverter]::ToString($hasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($project.ToUpperInvariant()))).Replace('-','') }

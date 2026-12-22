@@ -58,6 +58,14 @@ try {
         Assert-That (Test-Path -LiteralPath $first.specification -PathType Leaf) 'Missing SDD specification.'
         $tasks=Join-Path (Split-Path -Parent $first.specification) 'tasks.md'
         Assert-That (Test-Path -LiteralPath $tasks -PathType Leaf) 'Missing SDD acceptance tasks.'
+        Assert-That (!(Select-String -LiteralPath $tasks -SimpleMatch '[ ]')) 'Setup checklist leaked into development.'
+        $bindingReport=Join-Path $base 'bound-plan.json'
+        & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action plan-project -ProjectDirectory $game -ReportPath $bindingReport | Out-Null
+        $plan=Get-Content -Raw -LiteralPath $bindingReport | ConvertFrom-Json
+        Assert-That ($LASTEXITCODE -eq 0 -and $plan.sddSpace -eq $sdd) 'Registered plan lost the original SDD binding.'
+        & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action plan-project -ProjectDirectory $game -SddSpace (Split-Path -Parent $tasks) -ReportPath $bindingReport | Out-Null
+        $conflict=Get-Content -Raw -LiteralPath $bindingReport | ConvertFrom-Json
+        Assert-That ($LASTEXITCODE -eq 1 -and $conflict.problem.code -eq 'sdd_binding_conflict') 'Wrong SDD root was accepted.'
         $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-fab','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport','unreal-memory','unreal-visual-review','unreal-project-sync','unreal-model-generation','unreal-asset-naming'
         $expectedSkills += 'unreal-ui-assembly','unreal-gameplay'
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $game ".agents/skills/$name/SKILL.md") -PathType Leaf) "Missing $name" }
@@ -113,7 +121,7 @@ try {
             [IO.File]::AppendAllText($document,"Tampered in the disposable fixture.")
             [IO.File]::WriteAllText($stale,'{"status":"ready"}')
             $failedPath=Join-Path $base 'modified-payload.json'
-            & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action verify-project -ProjectDirectory $game -SddSpace $sdd -ReportPath $failedPath | Out-Null
+            & $ps -NoProfile -ExecutionPolicy Bypass -File $entry -Action verify-project -ProjectDirectory $game -ReportPath $failedPath | Out-Null
             $code=$LASTEXITCODE
             $failed=Get-Content -LiteralPath $failedPath -Raw | ConvertFrom-Json
             Assert-That ($code -eq 1 -and $failed.status -eq 'failed' -and $failed.stage -eq 'project' -and $failed.error -like '*SHA256 mismatch: docs/project-api.md*') 'Modified runtime file with the original manifest passed verification.'

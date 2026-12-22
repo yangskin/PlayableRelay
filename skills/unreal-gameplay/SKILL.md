@@ -7,7 +7,7 @@ description: Design, implement or debug game rules, actions, AI, progression and
 
 For first gameplay in a new project, before source, config or asset edits read [brief decisions](references/first-game.md). Require `review-brief` to report `implementation-started` for the approved revision. Setup, samples and earlier approvals of another revision are insufficient.
 
-Plan small playable goals. State who acts, when, what changes, what the player observes and how it resets if relevant. Test the riskiest assumption early. Missing evidence blocks only dependent conclusions. If attempts yield no new evidence, stop that hypothesis, retain the gap and investigate a different cause or continue independent work.
+Plan small playable goals. State who acts, when, what changes, what the player observes and how it resets if relevant. Test the riskiest assumption early. Continue the approved scope through delivery after setup checks and checkpoints. Pause for creator decisions or blockers. Missing evidence blocks only dependent conclusions. When evidence stops changing, record the gap and investigate another cause or independent goal.
 
 1. Trace the trigger through its consumers. Compare GameMode, pawn, controller, Blueprint, component and placed overrides with C++ defaults. Check possession and the local player's input contexts.
 2. Find all writers and readers of the affected value. Capture one timeline from intent through validation, state mutation, event and display. Narrow a regression to the first incorrect value or missing transition. Fix that boundary before adding retries, delays, duplicate checks or extra cached state.

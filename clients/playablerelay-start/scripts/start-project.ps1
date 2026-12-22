@@ -38,7 +38,6 @@ try {
     $history = $Action -cin 'save-project-changes','save-and-push','push-project','pull-project','clone-project'
     if (!$history -and $Action -cnotin 'plan-project','provision-project','verify-project','ensure-git-service') { throw 'Choose a supported project action.' }
     if ([string]::IsNullOrWhiteSpace($ProjectDirectory)) { throw 'Supply ProjectDirectory on the Windows host.' }
-    if (!$history -and $Action -ne 'ensure-git-service' -and [string]::IsNullOrWhiteSpace($SddSpace)) { throw 'Supply SddSpace on the Windows host.' }
     $saving=$Action -cin 'save-project-changes','save-and-push'
     if (($Action -eq 'clone-project') -ne [bool]$Destination) { throw 'Supply Destination only for clone-project.' }
     if ($saving) {
@@ -96,7 +95,8 @@ try {
             exit 0
         }
     }
-    $arguments = @('-Action',$Action,'-ProjectDirectory',$ProjectDirectory,'-SddSpace',$SddSpace)
+    $arguments = @('-Action',$Action,'-ProjectDirectory',$ProjectDirectory)
+    if ($SddSpace) { $arguments += @('-SddSpace',$SddSpace) }
     foreach ($key in 'EngineRoot','ReportPath','SddReceipt','BuildMode') {
         if ($PSBoundParameters[$key]) { $arguments += @("-$key",$PSBoundParameters[$key]) }
     }

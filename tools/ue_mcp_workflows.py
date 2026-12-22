@@ -549,7 +549,7 @@ def register(server, project):
             return development.blocked('game_entry_unknown',str(exc)[:350])
 
     server.get_registry().register(ActionDef(id='editor.get_pie_runtime',command='relay_pie_runtime',
-        tags=('editor','pie','read'),description='Sample single PIE possession and optional object and camera poses on one game thread.',
+        tags=('editor','pie','read'),description='Sample one PIE world generation, possession and optional object and camera poses atomically.',
         input_schema={'type':'object','properties':{'observe':OBSERVE},'additionalProperties':False},risk='low'))
     server.get_registry().register(ActionDef(id='editor.checkpoint_packages',command='relay_checkpoint_packages',
         tags=('editor','save'),description='Checkpoint dirty project maps and packages in one idle editor operation.',

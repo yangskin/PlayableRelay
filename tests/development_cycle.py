@@ -356,7 +356,11 @@ assert verdict(run=dict(record,motion=play.motion(turn)),**motion_rules)=='passe
 assert verdict(run=dict(record,motion=moving_view),**motion_rules)=='failed'
 assert verdict(**motion_rules)=='inconclusive'
 assert verdict(reloadKey='R')=='inconclusive'
-assert verdict(run=dict(record,inputs=[dict(key='R',event='press')],reloads=[{}]),reloadKey='R')=='passed'
+restart_input = [dict(key='R',event='press')]
+reload_proof = dict(previousGeneration='a', worldGeneration='b', playerReady=True, inputIndex=0)
+assert verdict(run=dict(record,inputs=restart_input,reloads=[reload_proof]),reloadKey='R')=='passed'
+for bad in ({}, dict(reload_proof, playerReady=False), dict(reload_proof, inputIndex=1), dict(reload_proof, worldGeneration='a')):
+    assert verdict(run=dict(record,inputs=restart_input,reloads=[bad]),reloadKey='R')=='inconclusive'
 assert verdict([event(alive=True),event(alive=True)],steps=[{'alive':True}])=='inconclusive'
 assert verdict(run=dict(record,clockConfirmed=False))=='inconclusive'
 assert verdict(routes=['gate'])=='failed' and verdict(events+[event(checkpoint='gate')], routes=['gate'])=='passed'

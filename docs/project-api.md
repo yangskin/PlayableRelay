@@ -1,5 +1,13 @@
 # 工程部署 API
 
+## 进入已验证的工程
+
+开发用 `task-begin` 和 `task-resume` 返回 `workspace` 导航。只有本机、工程、描述文件、独立验收回执及已记录的安装绑定匹配时，`setup` 才为 `verified`。编辑器状态 `unchecked` 表示尚未探测实时连接，不影响首装状态。首次开发仍需按简报原文和版本确认授权。只读历史查询保留原格式。
+
+已登记工程的计划、续装和复验可省略 `-SddSpace`。显式参数指向 SDD 根目录，子目录 `game-…` 用于本工程规格。绑定冲突时不会改写原绑定。独立验证的 `setupTasks` 记录中性工程的初装完成情况，开发计划中无需重复勾选空地图检查。
+
+原生输入期间旧世界被销毁时，`input_interrupted` 保留原始错误和不确定的输入结果。`transition=world_changed_player_ready` 仅表示同一工程和编辑器上的新世界已有本地玩家控制角色。核对重置和后续交互，禁止重发不确定的输入。
+
 ## 建模与 AssetCustoms（dev18）
 
 [英文建模技能](../skills/unreal-model-generation/SKILL.md) 包含可选的 Blender Lab MCP 安装、WorkBuddy 配置、腾讯云生成、Web GLB 转换和整套导入命令。本地转换只需要 Blender。云端调用通过本机 TokenHub Key 授权，默认预演。真实提交需要显式的 `--submit`，UE 写入另用 `--apply`。

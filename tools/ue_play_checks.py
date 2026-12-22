@@ -168,9 +168,14 @@ def assess(spec, events, record):
         return dict(result, verdict='invalid', reason='property_mismatch')
     if not record.get('inputs') or not record.get('clockConfirmed'):
         return dict(result, reason='input_or_game_clock_unconfirmed')
-    if 'reloadKey' in spec and (not record.get('reloads') or not any(
-            e.get('key')==spec['reloadKey'] and e.get('event')=='press' for e in record['inputs'])):
-        return dict(result, reason='world_reload_unconfirmed')
+    if 'reloadKey' in spec:
+        presses = {i for i,e in enumerate(record['inputs'])
+                   if e.get('key')==spec['reloadKey'] and e.get('event')=='press'}
+        observed = {r.get('inputIndex') for r in record.get('reloads', [])
+                    if r.get('playerReady') and r.get('previousGeneration') and r.get('worldGeneration')
+                    and r['previousGeneration'] != r['worldGeneration']}
+        if not presses or not presses.issubset(observed):
+            return dict(result, reason='world_reload_unconfirmed')
     steps = spec['steps']
     for state in states[1:]:
         if result['completed'] < len(steps) and matches(state, steps[result['completed']]):

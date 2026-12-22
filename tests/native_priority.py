@@ -47,6 +47,30 @@ class Priority(unittest.TestCase):
         self.epic.call.assert_called_once_with(native.SELECTED, {})
         self.extension.assert_not_called()
 
+    def test_input_travel_preserves_error_and_never_replays(self):
+        self.catalog[native.APPLY_INPUT] = entry('write')
+        before = dict(success=True, world='same', worldGeneration='a'*32, project=str(self.project), pid=42,
+                      begun=True, local=True, possessed=True, pawn='Hero')
+        after = dict(before, worldGeneration='b'*32)
+        self.epic.call.side_effect = RuntimeError('The target world was destroyed while this hold was pending.')
+        for sample, expected in [(after, 'world_changed_player_ready'), (before, 'unconfirmed'),
+                                 (dict(after, pid=43), 'unconfirmed'), (dict(after, possessed=False), 'unconfirmed'),
+                                 (dict(after, project='other.uproject'), 'unconfirmed'), (dict(success=False), 'unconfirmed')]:
+            self.server._execute_action = Mock(side_effect=[before]+[sample]*5)
+            self.epic.call.reset_mock()
+            with patch.object(native.time, 'sleep'):
+                result = self.run_action('project.native_call', tool=native.APPLY_INPUT, access='write')
+            self.epic.call.assert_called_once_with(native.APPLY_INPUT, {})
+            self.assertFalse(result['success'])
+            self.assertEqual(result['outcome'], 'unknown')
+            self.assertEqual(result['transition'], expected)
+        self.epic.call.side_effect = RuntimeError('unrelated')
+        self.server._execute_action = Mock(return_value=before)
+        result = self.run_action('project.native_call', tool=native.APPLY_INPUT, access='write')
+        self.assertEqual(result['error'], 'native_request_failed')
+        self.assertNotIn('transition', result)
+        self.extension.assert_not_called()
+
     def test_only_absence_can_fallback(self):
         self.catalog.clear()
         result = self.run_action('project.native_call', tool=native.SELECTED)

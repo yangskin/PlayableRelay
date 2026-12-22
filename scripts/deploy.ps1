@@ -219,7 +219,16 @@ try {
         exit 0
     }
     if ($Action -in 'plan-project','provision-project','verify-project') {
+        if ($Project -and $Action -eq 'verify-project') {
+            $descriptor = Get-Item -LiteralPath $Project -ErrorAction Stop
+            if ($descriptor.PSIsContainer -or $descriptor.Extension -ine '.uproject') { throw 'Select a .uproject file.' }
+            if ($ProjectDirectory -and (Get-Item -LiteralPath $ProjectDirectory).FullName -ne $descriptor.DirectoryName) {
+                throw 'Project and ProjectDirectory disagree.'
+            }
+            $ProjectDirectory = $descriptor.DirectoryName
+        }
         $workspaceArgs = @{ Action=$Action; ProjectDirectory=$ProjectDirectory; SddSpace=$SddSpace }
+        if ($Project -and $Action -eq 'verify-project') { $workspaceArgs.ExpectedDescriptor=$descriptor.FullName }
         foreach ($key in 'ReportPath','EngineRoot','InstallerDirectory','Offline','SddReceipt','Example','ValidationFixture','BuildMode') {
             if ($PSBoundParameters.ContainsKey($key)) { $workspaceArgs[$key] = $PSBoundParameters[$key] }
         }
@@ -431,6 +440,7 @@ try {
                     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
                     finally { $sha.Dispose() }
                     $stockGuides = @(
+                        'ce2c26cdf0ba6d1c7964a520cd49b826107ec80f8125d45af6a3602430480fad',
                         'a39f7aa797082019a742370a1c0d2a10f6b03756d9a9ed590e6240ee24e14d84',
                         '5408bb2fee02d36b96e141d7adfd6355a5c7d18ff0d44a8e6b2b57add8559bdf',
                         'fce7cfa92b15c08d0590bb8056ceabb583b06df71f82f4cad4d4e8f8ab173b63',

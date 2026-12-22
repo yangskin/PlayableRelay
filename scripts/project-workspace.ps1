@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([ValidateSet('plan-project','provision-project','verify-project')][string]$Action,
     [ValidateSet('none','snake-3d','drawbridge')][string]$Example,
-    [string]$ProjectDirectory, [string]$SddSpace, [string]$EngineRoot,
+    [string]$ProjectDirectory, [string]$SddSpace, [string]$EngineRoot, [string]$ExpectedDescriptor,
     [string]$InstallerDirectory, [switch]$Offline, [string]$ReportPath, [string]$SddReceipt,
     [switch]$ValidationFixture,
     [ValidateSet('force','serial')][string]$BuildMode='force')
@@ -122,6 +122,10 @@ function Get-WorkspaceProblem([string]$Stage, [string]$Detail) {
         $recovery = 'Wait for the existing operation to release its project lock, then repeat the same call.'
     }
     if ($Detail -like '*Use inspect and attach*') { $code = 'project_directory_in_use' }
+    if ($Detail -like '*bound to a different SDD space*') {
+        $code='sdd_binding_conflict'
+        $recovery='Omit -SddSpace to use the registered root. Keep the project specification subfolder separate.'
+    }
     if ($Detail -match 'editor_port_in_use|Port [0-9]+ is already in use') { $code = 'editor_port_in_use' }
     if ($Detail -like '*Gitea readiness timed out*') {
         $code = 'gitea_starting'
@@ -151,9 +155,19 @@ function Get-WorkspaceProblem([string]$Stage, [string]$Detail) {
     return [ordered]@{code=$code;stage=$Stage;retryable=$retry;action=$report.nextAction;recovery=$recovery;log=$report.log}
 }
 try {
-    if (!$ProjectDirectory -or !$SddSpace) { throw 'Supply both -ProjectDirectory and -SddSpace from the creator.' }
+    if (!$ProjectDirectory) { throw 'Supply -ProjectDirectory.' }
     $projectRoot = Get-WorkspacePath $ProjectDirectory
     $report.projectDirectory = $projectRoot
+    $statePath = Get-RelayChildPath $projectRoot '.playablerelay/project.json'
+    $state = if ([IO.File]::Exists($statePath)) { Read-RelayJson $statePath }
+    if ($state -and ($state.schema -ne 1 -or $state.id -notmatch '^[a-f0-9]{32}$')) { throw 'Unrecognized project registration.' }
+    $localSettings = Get-RelayChildPath $projectRoot 'Saved/PlayableRelay/workspace.local.json'
+    $prior = if ([IO.File]::Exists($localSettings)) { Read-RelayJson $localSettings }
+    if ($prior.projectId -and $prior.projectId -cne $state.id) { throw 'The local binding belongs to another project.' }
+    if ([string]::IsNullOrWhiteSpace($SddSpace)) {
+        if (!$state -or [string]::IsNullOrWhiteSpace($prior.sddSpace)) { throw 'Supply -SddSpace for an unbound project.' }
+        $SddSpace = $prior.sddSpace
+    }
     $localSdd = $true
     if ($SddSpace -match '^[a-z][a-z0-9+.-]*://') {
         $url = [uri]$SddSpace
@@ -166,9 +180,6 @@ try {
     }
     $report.sddSpace = if ($localSdd) { $sddRoot } else { $SddSpace }
     $report.sddMode = if ($localSdd) { 'directory' } else { 'linked-space' }
-    $statePath = Get-RelayChildPath $projectRoot '.playablerelay/project.json'
-    $state = if ([IO.File]::Exists($statePath)) { Read-RelayJson $statePath }
-    if ($state -and ($state.schema -ne 1 -or $state.id -notmatch '^[a-f0-9]{32}$')) { throw 'Unrecognized project registration.' }
     $registeredExample = if ($state.example) { $state.example } else { 'none' }
     if ($registeredExample -notin 'none','snake-3d','drawbridge') { throw 'Unknown registered project example.' }
     if ($Example -and $state -and $registeredExample -ne $Example) { throw 'This workspace already has a different example. Choose a new game directory.' }
@@ -186,6 +197,7 @@ try {
         $filename = $module + '.uproject'
     }
     $descriptor = Get-RelayChildPath $projectRoot $filename
+    if ($ExpectedDescriptor -and $ExpectedDescriptor -ne $descriptor) { throw 'Selected descriptor differs from the registered project.' }
     $report.projectFile = $descriptor
     $report.example = $Example
     if (!$state -and $Example -ne 'none' -and !$ValidationFixture) {
@@ -201,10 +213,8 @@ try {
             if (Test-Path -LiteralPath (Join-Path $parent.FullName $marker)) { throw 'Choose a standalone game directory outside the parent version-control workspace.' }
         }
     }
-    $localSettings = Get-RelayChildPath $projectRoot 'Saved/PlayableRelay/workspace.local.json'
-    if ([IO.File]::Exists($localSettings)) {
-        $prior = Read-RelayJson $localSettings
-        if ($prior.sddSpace -ne $report.sddSpace) { throw 'This checkout is already bound to a different SDD space. Use its original space to resume.' }
+    if ($prior -and ($prior.sddSpace -ne $report.sddSpace -or (!$localSdd -and $prior.sddSpace -cne $report.sddSpace))) {
+        throw 'This checkout is already bound to a different SDD space. Omit -SddSpace to reuse its root.'
     }
     $report.stages = @('environment','project','sdd','skills','configure-mcp','memory','git-service','runtime-prerequisites','build','editor-mcp','playtest')
     if ($Action -eq 'plan-project') {
@@ -271,7 +281,7 @@ try {
             Write-RelayJson $statePath $state
         }
         $selectedEngine = if ($EngineRoot) { Get-WorkspacePath $EngineRoot } elseif ($prior) { $prior.engineRoot }
-        Write-RelayJson $localSettings @{sddSpace=$report.sddSpace;engineRoot=$selectedEngine}
+        Write-RelayJson $localSettings @{projectId=$state.id;sddSpace=$report.sddSpace;engineRoot=$selectedEngine}
         Add-RelayMcpGitRules $projectRoot
         $null=Invoke-WorkspaceStep $deploy @('attach','-Project',$descriptor)
         Install-WorkspaceRuntime $release
@@ -289,19 +299,23 @@ try {
     $specFolder=Get-RelayChildPath $sddRoot $repoName
     $spec=Join-Path $specFolder 'spec.md'
     $tasks=Join-Path $specFolder 'tasks.md'
+    $setupTasks = "# Acceptance`n`n- [ ] Verify an empty startup map with no placed actors or sample interface.`n- [ ] Confirm PIE startup and record the viewport.`n"
+    $developmentTasks = "# Development tasks`n`nTrack the approved design here. Setup checks belong to the checkout's Saved/PlayableRelay/environment-ready.json.`n"
     if ($Action -eq 'provision-project') {
         $specContent = if ($state.attached) { "# Project acceptance`n`nRecord the project goals and verification criteria here.`n" } elseif ($Example -eq 'none') {
-            "# Environment verification`n`nBuild the empty project and verify that the configured map starts in PIE. Record creator design separately in Design/GameBrief.md.`n"
+            "# Game specification`n`nStart from Design/GameBrief.md in the game project. Empty-map checks apply only to initial setup.`n"
         } else { [IO.File]::ReadAllText((Join-Path $projectRoot 'Design/Gameplay.md')) }
         Write-NewWorkspaceFile $spec $specContent
         $taskContent = if ($state.attached) { "# Acceptance`n`n- [ ] Run the registered project automation test.`n" } elseif ($Example -eq 'none') {
-            "# Acceptance`n`n- [ ] Verify an empty startup map with no placed actors or sample interface.`n- [ ] Confirm PIE startup and record the viewport.`n"
+            $developmentTasks
         } else { [IO.File]::ReadAllText((Join-Path $runtime "examples/$Example/tasks.md")) }
         Write-NewWorkspaceFile $tasks $taskContent
-        $binding = if (!$localSdd) { $SddSpace } elseif ($specFolder.StartsWith(($projectRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) {
-            $specFolder.Substring($projectRoot.Length+1).Replace('\','/')
+        $binding = if (!$localSdd) { $SddSpace } elseif ($sddRoot -eq $projectRoot) { '.' }
+        elseif ($sddRoot.StartsWith(($projectRoot+'\'),[StringComparison]::OrdinalIgnoreCase)) {
+            $sddRoot.Substring($projectRoot.Length+1).Replace('\','/')
         } else { 'See Saved/PlayableRelay/workspace.local.json on this device' }
-        Write-NewWorkspaceFile (Get-RelayChildPath $projectRoot 'Design/SddSpace.md') ("# SDD`n`nWorkspace: $binding`nProject key: $repoName`n")
+        $folder = if (!$localSdd) { "Design/SDD/$repoName (local mirror)" } else { "$repoName under the SDD root" }
+        Write-NewWorkspaceFile (Get-RelayChildPath $projectRoot 'Design/SddSpace.md') ("# SDD`n`nSDD root: $binding`nSpecification folder: $folder`nProject key: $repoName`nOmit -SddSpace when resuming this checkout.`n")
     }
     foreach ($f in $spec,$tasks) { if (!([IO.File]::Exists($f)) -or !(Get-Item -LiteralPath $f).Length) { throw "Missing SDD document: $f" } }
     $report.specification=$spec
@@ -451,6 +465,13 @@ try {
     $report.projectId=$state.id
     $report.hostName=[Environment]::MachineName
     $report.verifiedUtc=[DateTime]::UtcNow.ToString('o')
+    if ($Action -eq 'verify-project' -and !$state.attached -and $Example -eq 'none') {
+        $report.setupTasks='complete'
+        # Only migrate the unchanged local seed. Linked readback digests must remain valid.
+        if ($localSdd -and [IO.File]::ReadAllText($tasks).Replace("`r`n","`n") -ceq $setupTasks) {
+            Set-RelayAtomicFile $tasks {param($temp) [IO.File]::WriteAllText($temp,$developmentTasks)}
+        }
+    }
     Write-RelayJson $readyPath $report
     $exitCode=0
 } catch {

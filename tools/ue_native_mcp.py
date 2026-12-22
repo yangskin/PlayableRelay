@@ -13,6 +13,7 @@ FAB = 'FabToolset.FabToolset'
 FAB_PUBLIC = {'SearchFabListings', 'SearchFabSellers', 'GetFabListingDetails'}
 FAB_EXPECTED = FAB_PUBLIC | {'SearchFabMyLibrary', 'FabSignIn', 'InstallFabListing'}
 PROVIDER = 'epic-unreal-mcp'
+APPLY_INPUT = 'InputToolset.InputToolset.ApplyInput'
 TOOL_ID = r'^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){2,}$'
 
 
@@ -295,6 +296,43 @@ ACTIONS = {
 }
 
 
+def pie_sample(server, project, pid):
+    # Epic ApplyInput does not identify the world generation or the replacement
+    # player. Only use the existing read-only, project-bound game-thread probe.
+    try:
+        response = server._execute_action('editor.get_pie_runtime', {})
+        sample = response.get('data', response)
+        if (response.get('success') and sample.get('pid') == pid
+                and Path(sample['project']).resolve() == project and sample.get('world')
+                and re.fullmatch(r'[0-9a-fA-F]{32}', sample.get('worldGeneration', ''))):
+            return sample
+    except (AttributeError, KeyError, TypeError, ValueError, RuntimeError, OSError):
+        pass
+    return None
+
+
+def interrupted_input(server, project, pid, before, message):
+    result = dict(success=False, provider=PROVIDER, tool=APPLY_INPUT, pid=pid,
+                  error='input_interrupted', nativeError='native_request_failed', message=message[:600],
+                  outcome='unknown', transition='unconfirmed',
+                  recovery='Inspect PIE identity, generation and possession. Do not repeat the input.')
+    if not before:
+        return result
+    result['previousGeneration'] = before['worldGeneration']
+    # Bounded observations only. Travel may still be constructing the controller.
+    for delay in (0, .1, .25, .5, 1):
+        if delay:
+            time.sleep(delay)
+        after = pie_sample(server, project, pid)
+        if not after or after['worldGeneration'] == before['worldGeneration']:
+            continue
+        if all(after.get(k) is True for k in ('begun', 'local', 'possessed')) and after.get('pawn'):
+            result.update(transition='world_changed_player_ready', worldGeneration=after['worldGeneration'],
+                          world=after['world'], recovery='Observe reset state and the next interaction. Do not repeat the input.')
+            break
+    return result
+
+
 def dispatch(server, project, operation, params, *, alias=None):
     try:
         original = params
@@ -333,7 +371,13 @@ def dispatch(server, project, operation, params, *, alias=None):
                 return dict(result, tool=name, schema=catalog[name])
             if alias:
                 params['arguments'] = native_args(name, original)
-            return dict(result, **execute(epic, catalog[name], params))
+            before = pie_sample(server, project, pid) if name == APPLY_INPUT else None
+            try:
+                return dict(result, **execute(epic, catalog[name], params))
+            except RuntimeError as exc:
+                if name == APPLY_INPUT and 'the target world was destroyed while this hold was pending' in str(exc).lower():
+                    return interrupted_input(server, project, pid, before, str(exc))
+                raise
     except (TypeError, ValueError, KeyError, PermissionError, RuntimeError, OSError,
             subprocess.SubprocessError, http.client.HTTPException) as exc:
         return {'success': False, 'provider': PROVIDER, 'error': 'native_request_failed',

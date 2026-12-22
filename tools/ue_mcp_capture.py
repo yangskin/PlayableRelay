@@ -317,6 +317,16 @@ async def sample_entry(session, opts, record):
     result['elapsedGameSeconds'] = sample['seconds']-first['seconds']
 
 
+async def reload_sample(session, project, pid):
+    # A repeated package path or a rewound clock cannot identify a new player.
+    result = await action(session, 'editor.get_pie_runtime', {})
+    sample = result.get('data', result)
+    require(sample.get('pid') == pid and Path(sample.get('project','')).resolve() == project,
+            'pie_identity_changed', 'Check the bound PIE project and PID.')
+    require(sample.get('worldGeneration'), 'reload_unconfirmed', 'Update the bound plugin to observe PIE generations.')
+    return sample
+
+
 async def record_game(session, opts, run, record, world, inputs, evidence):
     directory = run/'frames'
     directory.mkdir()
@@ -338,13 +348,16 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
     reload_pending = False
     record['clockConfirmed'] = False
     try:
-        while time.monotonic()<deadline or next_input<len(inputs):
+        while time.monotonic()<deadline or next_input<len(inputs) or reload_pending:
             now = time.monotonic()
             elapsed = game_elapsed + (now-last_ack) if clock is not None else now-start
             if frames and next_input<len(inputs) and elapsed>=inputs[next_input]['at'] and not reload_pending:
                 require(now < deadline+2, 'input_deadline','Input deadline missed. Review timing.')
                 step = inputs[next_input]
                 next_input += 1
+                restart = step['event']=='press' and step['key']==(opts.spec or {}).get('reloadKey')
+                if restart:
+                    previous = await reload_sample(session, opts.project, record['editorPid'])
                 if step['event']=='press':
                     held.add(step['key'])
                 reply = await action(session,'editor.send_pie_key',{'key':step['key'],'event':step['event'],'_evidence_id':record['runId']})
@@ -353,7 +366,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                 events[-1].update(gameSeconds=round(elapsed,3), scheduled=step['at'])
                 if step['event']=='release':
                     held.discard(step['key'])
-                elif step['key']==(opts.spec or {}).get('reloadKey'):
+                elif restart:
                     # A map transition can reuse the same path. Never repeat the press.
                     reload_pending = True
                     await asyncio.sleep(.25)
@@ -368,6 +381,14 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                 if frames and (reload_pending or inputs or getattr(opts,'observe',None)):
                     world = (await ready_world(session, record))['world']
                     now = time.monotonic()
+                if reload_pending:
+                    replacement = await reload_sample(session, opts.project, record['editorPid'])
+                    if (replacement['worldGeneration'] == previous['worldGeneration'] or not replacement.get('pawn')
+                            or not all(replacement.get(k) is True for k in ('local','begun','possessed'))):
+                        require(time.monotonic()-start-events[-1]['secondsFromStartAck']<5,
+                                'reload_unconfirmed','Confirm a new world and local player before sending more input.')
+                        await asyncio.sleep(.08)
+                        continue
                 images = []
                 evidence_id = record['runId'] if now-last_marker>=2 else None
                 if evidence_id:
@@ -381,19 +402,17 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                 stamp = frame.get('returnValue',{}).get('metadata',{}).get('worldTimeSeconds')
                 if isinstance(stamp,(float,int)):
                     if clock is not None:
-                        changed = world != frames[-1]['world'] or stamp < clock
-                        if changed:
-                            record['reloads'].append({'frame':len(frames),'before':clock,'after':stamp})
-                            reload_pending = False
-                        else:
+                        if not reload_pending and world == frames[-1]['world'] and stamp >= clock:
                             game_elapsed += stamp-clock
                             if stamp>clock:
                                 record['clockConfirmed'] = True
                     clock = stamp
                     last_ack = time.monotonic()
                 if reload_pending:
-                    require(time.monotonic()-start-events[-1]['secondsFromStartAck']<5,
-                            'reload_unconfirmed','World generation did not change. Check before sending more input.')
+                    record['reloads'].append(dict(frame=len(frames), before=previous['seconds'], after=stamp,
+                        previousGeneration=previous['worldGeneration'], worldGeneration=replacement['worldGeneration'],
+                        playerReady=True, inputIndex=len(events)-1))
+                    reload_pending = False
                 info.update(world=world,worldTimeSeconds=stamp)
                 frame_ack = time.monotonic()
                 if getattr(opts,'observe',None) and now>=next_pose:

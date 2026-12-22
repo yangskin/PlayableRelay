@@ -94,7 +94,7 @@ def state_file(project, handle):
     return extended_path(project.parent / '.playablerelay/mcp' / ('session-' + handle + '.json'))
 
 
-async def start(project, args, action):
+async def start(project, args, action, navigation):
     async with task_memory.connect(project, require_record_read=True) as call:
         if action == 'mcp-status':
             await memory(call, 'latest_memories', include_scopes=['project_shared'], top_k=1)
@@ -143,6 +143,11 @@ async def start(project, args, action):
             if len(history) >= 5:
                 break
         read_only = 'creator_reason' not in args
+        if not read_only:
+            from project_brief import task_state
+            state = await task_state(project, call)
+            if state:
+                navigation.update(state)
         with state_file(project, handle).open('x', encoding='utf-8') as out:
             json.dump(dict(keys, project=str(project), creator_reason=creator_reason,
                            read_only=read_only, records=records), out)
@@ -230,13 +235,16 @@ async def run(action, project, args):
     if 'inspect' in args and not (status and live and isinstance(args['inspect'], dict)):
         raise ValueError('Use inspect with mcp-status and check_editor=true')
     editor_state = await probe_editor(project, live, args.get('inspect'))
+    navigation = {}
     try:
-        mem = await asyncio.wait_for(start(project, args, action), 120)
+        mem = await asyncio.wait_for(start(project, args, action, navigation), 120)
     except Exception as exc:
         mem = failure(exc)
+    if navigation and mem['ok']:
+        navigation['editor'] = editor_state.get('live_editor', 'unverified')
     return {'ok': mem['ok'] and (editor_state['ok'] or not (status or live)),
             'project': project.name, 'transport': 'project-stdio', 'native_client': 'unverified',
-            'memory': mem, 'ueEditor': editor_state}
+            'memory': mem, 'ueEditor': editor_state, **({'workspace': navigation} if navigation and mem['ok'] else {})}
 
 
 if __name__ == '__main__':

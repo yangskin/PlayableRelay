@@ -38,7 +38,7 @@ def load_json(path):
 
 
 def require_ready(project):
-    recovery = "Run verify-project for this checkout. Follow its recovery action if the environment is incomplete."
+    recovery = "Use verify-project -ProjectDirectory for this registered checkout. Reuse its bound SDD space."
     try:
         receipt = load_json(project / "Saved/PlayableRelay/environment-ready.json")
         state = load_json(project / ".playablerelay/project.json")
@@ -57,8 +57,17 @@ def require_ready(project):
         required_checks = CHECKS - {"sdd"}
         if state.get("attached"):
             required_checks = required_checks - {"gitService"} | {"versionControl"}
+        manifest = project / ".playablerelay/runtime/release-manifest.json"
+        binding = project / "Saved/PlayableRelay/workspace.local.json"
+        local = load_json(binding) if receipt.get("sddSpace") else {}
+        sdd = receipt.get("sddSpace")
         valid = (
-            receipt["status"] == "ready" and receipt["action"] in ("verify-project", "provision-project")
+            receipt["status"] == "ready" and receipt["action"] == "verify-project"
+            and receipt["nextAction"] is None
+            and (not receipt.get("runtimeManifestSha256") or
+                 hashlib.sha256(manifest.read_bytes()).hexdigest() == receipt["runtimeManifestSha256"].lower())
+            and (not sdd or (local.get("projectId", state["id"]) == state["id"]
+                             and (local["sddSpace"] == sdd or ("://" not in sdd and Path(local["sddSpace"]) == Path(sdd)))))
             and receipt["projectId"] == state["id"] and state["seeded"] is True
             and Path(receipt["projectDirectory"]).resolve() == project
             and receipt["hostName"].casefold() == os.environ.get("COMPUTERNAME", socket.gethostname()).casefold()
@@ -73,6 +82,40 @@ def require_ready(project):
     if not valid:
         raise BriefError("environment_required", "This host and checkout need a successful environment verification.", recovery)
     return state["id"], descriptor
+
+
+async def task_state(descriptor, invoke):
+    """Compact navigation only. Never authorize an edit from a history preview."""
+    project = descriptor.parent
+    if not (project / ".playablerelay/project.json").is_file():
+        return None
+    try:
+        project_id, registered = require_ready(project)
+    except BriefError:
+        return {"setup": "unverified", "nextAction": "check-environment"}
+    if registered.resolve() != descriptor.resolve():
+        return {"setup": "mismatch", "nextAction": "check-project"}
+    result = {"setup": "verified"}
+    try:
+        brief = read_brief(project)
+        if brief["missingSections"]:
+            return dict(result, design="draft", nextAction="review-brief")
+        digest = brief["briefSha256"]
+        task = "creator-design-" + project_id
+        confirmed = await lookup(invoke, task, digest + "/confirm")
+        started = confirmed and await lookup(invoke, task, digest + "/start")
+        if read_brief(project)["briefSha256"] == digest:
+            status, action = design_state(confirmed, started)
+            return dict(result, design=status, nextAction=action)
+    except (BriefError, SopError, OSError, ValueError, RuntimeError, KeyError, TypeError):
+        pass
+    return dict(result, design="unchecked", nextAction="review-brief")
+
+
+def design_state(confirmed, started):
+    if confirmed and started:
+        return "implementation-started", "implement-approved-scope"
+    return ("confirmed", "start-implementation") if confirmed else ("awaiting-confirmation", "confirm-brief")
 
 
 def read_brief(project):
@@ -140,8 +183,7 @@ async def process(project, action, request):
             started = True
     if read_brief(project)["briefSha256"] != digest:
         raise BriefError("brief_revision_changed", "The file changed during review.", "Review the latest revision. Decisions are scoped to the digest they reference.")
-    status, next_action = ("implementation-started", "implement-approved-scope") if started else (
-        ("confirmed", "start-implementation") if confirmation else ("awaiting-confirmation", "confirm-brief"))
+    status, next_action = design_state(confirmation, started)
     return {**result, "status": status, "nextAction": next_action, "memoryTask": task}
 
 

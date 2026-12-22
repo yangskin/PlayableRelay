@@ -149,7 +149,7 @@ def check_binding(root, project, lock):
             raise ValueError('project MCP client configuration is not managed; preserve it and reconcile manually')
     rev = lock['editor']['revision']
     marker = read(root, ['Plugins', 'UEEditorMCP', '.playablerelay-revision']).decode('utf-8-sig').strip()
-    if marker not in (rev + ':ue59-support', rev + ':project-port-v1', rev + ':project-port-v2', rev + ':project-port-v3'):
+    if marker not in (rev + ':ue59-support', rev + ':project-port-v1', rev + ':project-port-v2', rev + ':project-port-v3', rev + ':project-port-v4'):
         raise ValueError('editor plugin is not the compatible managed version; preserve it and reconcile manually')
     for kind in ('editor', 'memory'):
         name = kind + '-' + lock[kind]['revision']
@@ -199,7 +199,7 @@ def prepare_migration(root, package, old_lock, new_lock, cache, publish):
         candidate.mkdir()
         sources.extract(archive(old['editor']), temp / 'old-editor', 'editor')
         sources.plugin(temp / 'old-editor', expected, before_marker)
-        suffix = ':project-port-v3' if (Path(package)/'tools/ue_pie_observe.inl').is_file() else ':project-port-v2' if (Path(package)/'tools/ue_game_entry.inl').is_file() else ':project-port-v1'
+        suffix = ':project-port-v4' if (Path(package)/'tools/ue_pie_generation.inl').is_file() else ':project-port-v3' if (Path(package)/'tools/ue_pie_observe.inl').is_file() else ':project-port-v2' if (Path(package)/'tools/ue_game_entry.inl').is_file() else ':project-port-v1'
         sources.plugin(folder, candidate, new['editor']['revision'] + suffix)
         before = sources.managed_files(expected)
         if sources.managed_files(plugin) != before:
@@ -250,7 +250,8 @@ def plan(root, project, package, cache=None, publish=False):
     changes = []
     marker = read(root, ['Plugins','UEEditorMCP','.playablerelay-revision']).decode().strip()
     if (old_lock != new_lock or ('tools/ue_live_asset.inl' in new['files'] and marker.endswith(':ue59-support'))
-            or ('tools/ue_pie_observe.inl' in new['files'] and not marker.endswith(':project-port-v3'))
+            or ('tools/ue_pie_generation.inl' in new['files'] and not marker.endswith(':project-port-v4'))
+            or ('tools/ue_pie_observe.inl' in new['files'] and not marker.endswith((':project-port-v3', ':project-port-v4')))
             or ('tools/ue_game_entry.inl' in new['files'] and marker.endswith(':project-port-v1'))):
         cache = Path(cache or Path(os.environ['LOCALAPPDATA'], 'PlayableRelay/downloads'))
         with redirect_stdout(sys.stderr):

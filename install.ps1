@@ -4,7 +4,7 @@ param(
     [ValidateSet('Deploy','Plan','Verify','Install')][string]$Mode = 'Deploy',
     [ValidateSet('WindowsAgent','Codex','ClaudeCode','Copilot')][string]$Client = 'WindowsAgent',
     [string]$ProjectDirectory = (Join-Path $env:USERPROFILE 'Unreal Projects\MyFirstUE'),
-    [string]$SddSpace = 'Design/SDD',
+    [string]$SddSpace,
     [string]$EngineRoot,
     [ValidateSet('force','serial')][string]$BuildMode,
     [string]$Archive,
@@ -17,7 +17,7 @@ if ($nativeModules -notin ($env:PSModulePath -split ';')) {
     $env:PSModulePath = $nativeModules + ';' + $env:PSModulePath
 }
 $digest = '7899695e28a3d307b6b6816bbfaf2da9e5de24159b468af2d7213504e1ba9bda'
-$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.36/playablerelay-client-catalog-1.0.36.zip'
+$url = 'https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.37/playablerelay-client-catalog-1.0.37.zip'
 $stage = $null
 $code = 'INSTALL_FAILED'
 $recovery = 'Check directory access and retry with the same project path.'
@@ -46,7 +46,7 @@ try {
             Codex { Join-Path $env:USERPROFILE '.agents/skills' }
             ClaudeCode { Join-Path $env:USERPROFILE '.claude/skills' }
             Copilot { Join-Path $env:USERPROFILE '.copilot/skills' }
-            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.36' }
+            WindowsAgent { Join-Path $env:LOCALAPPDATA 'PlayableRelay/client-skills/1.0.37' }
         }
     }
     $root = [IO.Directory]::CreateDirectory($SkillsRoot).FullName
@@ -226,7 +226,12 @@ try {
             $previous135['release.json']='51554ee45e7853c9b009648ea4fac0374bd5a2726c1eceb7679b231fc1f6d165'
             $previous135['SKILL.md']='ed34bd00179614d72bf50ebc90b4127b24e5cfff749dd26b61606fe7cada1ffe'
             $previous135['scripts/start-project.ps1']='2b36d2bbdbbd7ea32148fcea301b6d996718d3cd768a132d22fb9c4f89f0f86f'
-            foreach ($tree in @($previous135,$previous134,$previous133,$previous131,$previous130,$previous129,$previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
+            $previous136=$previous135.Clone()
+            $previous136.Remove('assets/playablerelay-init-0.2.0.dev43.zip')
+            $previous136['assets/playablerelay-init-0.2.0.dev44.zip']='1e9935559ec706cde421615b64091ab1f4e9d847eb59a1034e25f9cef974e723'
+            $previous136['release.json']='2b8593d2a65c24affb84232c43ca843649184f90cd955b4227af303a68142b59'
+            $previous136['SKILL.md']='2178a2d5929462cd7fa1db3532a7142220e8df7a55b24a87e4fed5c6266bfe03'
+            foreach ($tree in @($previous136,$previous135,$previous134,$previous133,$previous131,$previous130,$previous129,$previous128,$previous127,$previous121,$previous120,$previous119,$previous118,$previous117,$previous116,$previous115,$previous114,$previous113,
                                $previous112,$previous109,$previous105,$previous104,$previous103,$previous)) {
                 if (Test-InstallerTree $destination $tree) { $known=$true; break }
             }
@@ -248,7 +253,7 @@ try {
     $owned=$false
     $skill = Join-Path $destination 'SKILL.md'
     if ($Mode -eq 'Install') {
-        [ordered]@{status=$installStatus;version='1.0.36';skillPath=$skill;sha256=$digest} | ConvertTo-Json
+        [ordered]@{status=$installStatus;version='1.0.37';skillPath=$skill;sha256=$digest} | ConvertTo-Json
         exit 0
     }
     $code = 'DEPLOYMENT_FAILED'
@@ -263,7 +268,11 @@ try {
     $ps = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
     foreach ($action in $actions) {
         $receipt = Join-Path $logs ($action + '.json')
-        $arguments = @('-Action',$action,'-ProjectDirectory',$ProjectDirectory,'-SddSpace',$SddSpace,'-ReportPath',$receipt)
+        $arguments = @('-Action',$action,'-ProjectDirectory',$ProjectDirectory,'-ReportPath',$receipt)
+        if ($SddSpace) { $arguments += @('-SddSpace',$SddSpace) }
+        elseif (!(Test-Path -LiteralPath (Join-Path $ProjectDirectory '.playablerelay/project.json'))) {
+            $arguments += @('-SddSpace','Design/SDD')
+        }
         if ($EngineRoot) { $arguments += @('-EngineRoot',$EngineRoot) }
         if ($BuildMode) { $arguments += @('-BuildMode',$BuildMode) }
         $output = & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $entry @arguments

@@ -1,6 +1,6 @@
 ## First gameplay in a newly initialized project
 
-After `task-begin`, before changing gameplay source, config or assets, run `.playablerelay/runtime/relay.cmd review-brief -ProjectDirectory "<project folder>"` from the project root. Verify the returned status for the current `Design/GameBrief.md`. A working sample map and successful setup checks only establish the environment.
+After `task-begin`, before changing gameplay source, config or assets, run `.playablerelay/runtime/relay.cmd review-brief -ProjectDirectory "<project folder>"` from the project root. Verify the returned status for the current `Design/GameBrief.md`. A verified workspace already passed independent setup. An offline editor or an old setup checklist does not invalidate it.
 
 | Review status | Next step |
 | --- | --- |

@@ -43,7 +43,7 @@ class BriefContract(unittest.TestCase):
             dependency.touch()
         (self.root / '.playablerelay/project.json').write_text(json.dumps({'id': 'fixture-123', 'seeded': True}), encoding='utf-8')
         self.receipt = self.root / 'Saved/PlayableRelay/environment-ready.json'
-        self.ready = {'status': 'ready', 'action': 'verify-project', 'projectId': 'fixture-123',
+        self.ready = {'status': 'ready', 'action': 'verify-project', 'nextAction': None, 'projectId': 'fixture-123',
                       'projectDirectory': str(self.root), 'hostName': os.environ.get('COMPUTERNAME', socket.gethostname()),
                       'checks': {key: 'passed' for key in brief.CHECKS}}
         self.receipt.write_text(json.dumps(self.ready), encoding='utf-8')
@@ -75,10 +75,37 @@ class BriefContract(unittest.TestCase):
     def test_readiness_is_bound_to_host_and_checkout(self):
         self.receipt.unlink()
         self.error('environment_required', 'review-brief')
-        for key, value in [('projectDirectory', str(self.root / 'copy')), ('projectId', 'other'), ('hostName', 'different-host')]:
+        for key, value in [('projectDirectory', str(self.root / 'copy')), ('projectId', 'other'), ('hostName', 'different-host'),
+                           ('action', 'provision-project'), ('nextAction', 'verify-project'), ('runtimeManifestSha256', 'stale')]:
             bad = {**self.ready, key: value}
             self.receipt.write_text(json.dumps(bad), encoding='utf-8')
             self.error('environment_required', 'review-brief')
+
+    def test_task_navigation_is_advisory_and_revision_bound(self):
+        def state():
+            return asyncio.run(brief.task_state(self.root / 'RelaySeed.uproject', object()))
+        self.assertEqual(state()['design'], 'awaiting-confirmation')
+        self.assertNotIn('content', state())
+        args = dict(briefSha256=brief.read_brief(self.root)['briefSha256'], creatorStatement='fixture')
+        self.call('confirm-brief', **args)
+        self.assertEqual(state()['design'], 'confirmed')
+        self.call('start-implementation', **args)
+        self.assertEqual(state(), dict(setup='verified', design='implementation-started', nextAction='implement-approved-scope'))
+        self.file.write_text(DESIGN + 'Changed.', encoding='utf-8')
+        self.assertEqual(state()['design'], 'awaiting-confirmation')
+        self.file.write_text('# Draft', encoding='utf-8')
+        self.assertEqual(state()['design'], 'draft')
+        self.receipt.unlink()
+        self.assertEqual(state()['setup'], 'unverified')
+
+    def test_verified_binding_must_match(self):
+        local = self.receipt.parent / 'workspace.local.json'
+        for bad in (dict(sddSpace='Design/SDD/game-test'), dict(projectId='other', sddSpace='Design/SDD')):
+            local.write_text(json.dumps(bad), encoding='utf-8')
+            self.receipt.write_text(json.dumps(dict(self.ready, sddSpace='Design/SDD')), encoding='utf-8')
+            self.error('environment_required', 'review-brief')
+        local.write_text(json.dumps(dict(sddSpace='Design/SDD')), encoding='utf-8')
+        self.assertEqual(self.call('review-brief')['status'], 'awaiting-confirmation')
 
     def test_empty_and_incomplete_draft(self):
         self.file.write_text('# Empty\n', encoding='utf-8')

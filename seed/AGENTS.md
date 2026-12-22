@@ -2,7 +2,7 @@
 
 Use the folder containing the exact .uproject. Resolve ambiguity before edits. Chat-only clients need an authorized Windows executor and actual receipts. Keep new levels empty through setup. Preserve existing projects. Create a scene or preset only on request.
 
-Setup ends at independent `verify-project` with `ready` and `nextAction: null`. Resume verified projects from task state. Follow Gameplay for first implementation. Require a creator-authored or coauthored one-page `Design/GameBrief.md`, explicit confirmation of its exact SHA-256 and separate permission to begin. Recheck after changes. Follow `Design/SddSpace.md` for applicable specifications.
+Use task `workspace` for setup. When verified, resume without repeating `verify-project`. For first implementation follow Gameplay. Require a creator-authored or coauthored one-page `Design/GameBrief.md`, explicit confirmation of its exact SHA-256 and separate permission to begin. Recheck revisions. See `Design/SddSpace.md` for specifications.
 
 ## Task boundary
 
