@@ -2,6 +2,8 @@
 
 On `input_interrupted`, inspect `transition`. A new world and possessed pawn establish entry only. Check reset and the next interaction separately. Never resend an uncertain input.
 
+For a missed interaction, compare inputSummary (events), motion.lastSample (observed target XYZ and yaw, camera yaw, game seconds), the intended target and actual game state. Check timing and route before editing gameplay. A missed turn alone cannot prove a blocked path. Inspect frames.json for intermediate positions.
+
 Use project.development_status after interruption. Open the saved map with current modules. Verification checkpoints and starts fresh PIE. Use project.verify_gameplay with scenario "gate" for Design/Playtests/gate.json. Only use this when the game's own log exposes observable state. Otherwise capture media and report the specific evidence and gaps. Never change game rules to pass.
 
 For active control compare a stable baseline with the expected response during actual input. Check handling, actor identity and direction. Camera motion, falling and path length alone cannot establish control. If media fails, keep same-run input and state evidence. Diagnose the visual gap separately before claiming visible feedback. If the first frame failed, verify whether any input ran.

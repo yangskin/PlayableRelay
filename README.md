@@ -1,5 +1,7 @@
 # PlayableRelay
 
+**开发接续**　首个多步骤游戏在获准开工后，助手会用现有 SDD 任务表记录可试玩的目标。继续时优先看当前目标、剩余事项和阻碍，按实际输入、位置与反馈核对玩法。详见[任务与验收](docs/task-memory.md)。
+
 一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。
 
 **编译和试玩可以接续。** 中断后可以问「现在跑的是最新代码吗，上次测到了哪一步？」[构建复用和同局观测](docs/validation/dev41-workflow.md)说明了什么时候需要重编，如何查看操作结果，以及怎样分辨物体和镜头的运动。录像与玩法通过分开报告。需要自动判定胜负、重开或关卡路线时，参阅[玩法验收说明](docs/validation/dev39-play.md)。
@@ -39,11 +41,11 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 标准专家 1.0.29](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.37/playablerelay-workbuddy-expert-1.0.29.zip)，已内置技能 1.0.37。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.37/playablerelay-workbuddy-expert-1.0.29-lite.zip)时，请另行导入下方的独立技能。
+[下载 WorkBuddy 标准专家 1.0.30](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-expert-1.0.30.zip)，已内置技能 1.0.38。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-expert-1.0.30-lite.zip)时，请另行导入下方的独立技能。
 
-仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.37）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.37/playablerelay-workbuddy-1.0.37.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
+仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.38）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-1.0.38.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
 
-[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.37/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.37/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev45](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev45/playablerelay-init-0.2.0.dev45.zip)
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev46](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev46/playablerelay-init-0.2.0.dev46.zip)
 
 安装后在空工作区打开新对话，发送这句话。
 
@@ -56,7 +58,7 @@
 
 首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.37/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.37 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.38/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.38 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
@@ -82,11 +84,11 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.37/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.37 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.38/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.38 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.37)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.38)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 

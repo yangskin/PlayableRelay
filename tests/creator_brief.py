@@ -98,6 +98,39 @@ class BriefContract(unittest.TestCase):
         self.receipt.unlink()
         self.assertEqual(state()['setup'], 'unverified')
 
+    def test_plan_follows_approved_revision_not_task_wording(self):
+        descriptor = self.root / 'RelaySeed.uproject'
+        root = self.root / 'outside-design'
+        tasks = root / 'game-fixture-123/tasks.md'
+        tasks.parent.mkdir(parents=True)
+        self.receipt.write_text(json.dumps(dict(self.ready, sddSpace=str(root))), encoding='utf-8')
+        (self.receipt.parent / 'workspace.local.json').write_text(
+            json.dumps(dict(projectId='fixture-123', sddSpace=str(root))), encoding='utf-8')
+        digest = brief.read_brief(self.root)['briefSha256']
+        args = dict(briefSha256=digest, creatorStatement='fixture')
+        self.call('confirm-brief', **args)
+        self.assertNotIn('plan', asyncio.run(brief.task_state(descriptor, object(), [])))
+        self.call('start-implementation', **args)
+        binding = []
+        state = asyncio.run(brief.task_state(descriptor, object(), binding))
+        self.assertEqual(state['plan']['status'], 'check-plan')
+        self.assertFalse(tasks.exists())
+        doc = (f'- [ ] Old task\n<!-- relay:plan {digest} -->\n- [x] Entry\n- [ ] Move\n'
+               '- [ ] Reset\nBlocked: waiting for assets\n<!-- /relay:plan -->\n- [ ] Other')
+        tasks.write_text(doc, encoding='utf-8')
+        def plan():
+            return brief.refresh_plan(descriptor, binding)['plan']
+        self.assertEqual(plan(), dict(scope=state['plan']['scope'], status='open',
+                                     current='Move', remaining=2, blocker='waiting for assets'))
+        tasks.write_text(doc.replace('- [ ]','- [X]').replace('Blocked: waiting for assets',''), encoding='utf-8')
+        self.assertEqual(plan()['status'], 'review-evidence')
+        tasks.write_text(doc.replace(digest, '0'*64), encoding='utf-8')
+        self.assertEqual(plan()['status'], 'check-plan')
+        tasks.write_text(doc+doc, encoding='utf-8')
+        self.assertEqual(plan()['status'], 'check-plan')
+        self.file.write_text(DESIGN+'Changed', encoding='utf-8')
+        self.assertEqual(plan(), {'status':'review-brief'})
+
     def test_verified_binding_must_match(self):
         local = self.receipt.parent / 'workspace.local.json'
         for bad in (dict(sddSpace='Design/SDD/game-test'), dict(projectId='other', sddSpace='Design/SDD')):

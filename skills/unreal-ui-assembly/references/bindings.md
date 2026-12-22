@@ -5,6 +5,8 @@
 
 ## Wire an actual MVVM flow
 
+Before the first build decide source creation, assignment and load timing together. Avoid loading UI from class defaults before its dependencies are ready. Verify saved bindings survive an editor restart when initialization order matters.
+
 1. Trace one state transition from its authoritative model to a visible field. Choose how the WBP gets the ViewModel. Create an instance for local presentation, or assign the owning player's instance explicitly when opened. Set initial data, retain it for the correct lifetime, and detach subscriptions on close. Avoid global state across players.
 2. Expose typed `UPROPERTY(BlueprintReadOnly, FieldNotify)` fields with a category. Update via `UE_MVVM_SET_PROPERTY_VALUE`. Notify dependent computed fields when their inputs change. Expose commands with `UFUNCTION(BlueprintCallable)`. Build through the bound project and confirm reflected names before binding.
 3. Assemble the WBP, then add its ViewModel source and bind in View Bindings. Default to one-way ViewModel to view. For example, bind `StatusText` (FText) to a TextBlock's Text. Forward the Retry button's OnClicked in Blueprint to the ViewModel's Retry command. Use two-way updates only for genuinely editable values with validation and feedback-loop protection. Avoid polling, repeated SetText calls and conflicting property bindings.

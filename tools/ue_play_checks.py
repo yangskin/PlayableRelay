@@ -84,7 +84,11 @@ def motion(frames):
     if broken or len(valid)!=1 or len(spans)!=1:
         return dict(status='inconclusive', reason=broken or ('instance_changed' if len(spans)>1 else 'insufficient_samples'),
                     segments=len(spans), observations=valid[:4])
-    return dict(status='observed', **valid[0])
+    # A sampled pose, not the position at the instant an input was acknowledged.
+    last_pose = dict(xyz=[round(n, 2) for n in previous['object'][:3]],
+                     yaw=round(previous['object'][4], 2), cameraYaw=round(previous['camera'][4], 2),
+                     seconds=round(previous['seconds'], 3))
+    return dict(status='observed', lastSample=last_pose, **valid[0])
 
 
 def validate(spec):

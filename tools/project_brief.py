@@ -84,7 +84,72 @@ def require_ready(project):
     return state["id"], descriptor
 
 
-async def task_state(descriptor, invoke):
+def plan_summary(project, project_id, digest):
+    """Only summarize the current revision's bounded, creator-editable SDD block."""
+    scope = f'{project_id[:16]}/{digest[:12]}'
+    result = dict(scope=scope, status='check-plan')
+    try:
+        receipt = load_json(project / 'Saved/PlayableRelay/environment-ready.json')
+        root = receipt.get('sddSpace')
+        if not root or not re.fullmatch(r'[\w-]+', project_id):
+            return result
+        if '://' in root:
+            return dict(result, status='check-online')
+        base = Path(root)
+        if not base.is_absolute():
+            return result
+        folder = base / ('game-' + project_id[:16])
+        path = folder / 'tasks.md'
+        if folder.resolve().parent != base.resolve() or path.resolve().parent != folder.resolve():
+            return result
+        with path.open('rb') as stream:
+            raw = stream.read(65537)
+        if len(raw) > 65536:
+            return result
+        lines = [s.strip() for s in raw.decode('utf-8-sig').splitlines()]
+        start = f'<!-- relay:plan {digest} -->'
+        if lines.count(start) != 1:
+            return result
+        first = lines.index(start) + 1
+        end = lines.index('<!-- /relay:plan -->', first)
+        todo = []
+        count = 0
+        for line in lines[first:end]:
+            if line.startswith(('<!-- relay:plan ', '~~~', '```')):
+                return result
+            item = re.fullmatch(r'- \[([ xX])\]\s+(.+)', line)
+            if item:
+                count += 1
+                if item[1] == ' ':
+                    todo.append(item[2][:120])
+            elif line.startswith('Blocked:') and line[8:].strip():
+                result['blocker'] = line[8:].strip()[:120]
+        if not count:
+            return result
+        if todo:
+            result.update(status='open', remaining=len(todo), current=todo[0])
+        else:
+            result.update(status='review-evidence', remaining=0)
+        return result
+    except (OSError, RuntimeError, TypeError, ValueError, AttributeError):
+        return result
+
+
+def refresh_plan(descriptor, binding):
+    """A receipt can outlive its handle's design. Never silently switch scopes."""
+    if not binding:
+        return {}
+    try:
+        project_id, registered = require_ready(descriptor.parent)
+        digest = read_brief(descriptor.parent)['briefSha256']
+        if registered.resolve() == descriptor.resolve() and [project_id, digest] == binding:
+            return {'plan': plan_summary(descriptor.parent, project_id, digest)}
+    except (BriefError, OSError, ValueError):
+        pass
+    return {'plan': {'status': 'review-brief'}}
+
+
+async def task_state(descriptor, invoke, binding=None):
     """Compact navigation only. Never authorize an edit from a history preview."""
     project = descriptor.parent
     if not (project / ".playablerelay/project.json").is_file():
@@ -106,6 +171,9 @@ async def task_state(descriptor, invoke):
         started = confirmed and await lookup(invoke, task, digest + "/start")
         if read_brief(project)["briefSha256"] == digest:
             status, action = design_state(confirmed, started)
+            if started and binding is not None:
+                binding.extend((project_id, digest))
+                result['plan'] = plan_summary(project, project_id, digest)
             return dict(result, design=status, nextAction=action)
     except (BriefError, SopError, OSError, ValueError, RuntimeError, KeyError, TypeError):
         pass
@@ -184,6 +252,8 @@ async def process(project, action, request):
     if read_brief(project)["briefSha256"] != digest:
         raise BriefError("brief_revision_changed", "The file changed during review.", "Review the latest revision. Decisions are scoped to the digest they reference.")
     status, next_action = design_state(confirmation, started)
+    if started:
+        result['plan'] = plan_summary(project, project_id, digest)
     return {**result, "status": status, "nextAction": next_action, "memoryTask": task}
 
 

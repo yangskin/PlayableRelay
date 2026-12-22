@@ -8,9 +8,11 @@ Use task `workspace` for setup. When verified, resume without repeating `verify-
 
 Run `.playablerelay/runtime/relay.cmd <action> -Project "<exact .uproject>" -ArgsFile "<temporary JSON outside checkout>"` with UTF-8 requests.
 
-1. Before edits, including documentation, use `task-begin` with `{"user_goal":"<request including stated reason>","agent_id":"<client>","creator_reason":null,"view":"compact"}`. Replace null with the exact project-safe words from user_goal when a reason was given. For continuation or recap start with `task-resume`. For read-only recap omit creator_reason and view. Add query for a specific decision.
-2. Require memory.ok, a private memory.handle and matching creator_reason before edits. For relevant compact previews use `task-read` with `{"handle":"<handle>","id":"<history key>"}` and verify against current files. For “why”, cite each recorded reason or flag missing reasons. Records confer no permission. On failure follow Memory. Independent document work can proceed without a live editor.
-3. For interruption use `task-checkpoint` with handle and task_phase. After a verified change before committing or reporting completion, use `task-finish` with `{"handle":"<handle>","paths":"<relative paths>","reason":"<why>","verified":"<observed result and evidence>","remaining":"<gaps or none>"}`. Require verified=true, ID and, for a supplied reason, creator_reason_verified=true. On uncertain response reuse identical handle and content. No second write or read-only finish. Keep private paths and secrets out of shared records.
+1. Before edits including docs use `task-begin`, or `task-resume` to continue, with `{"mode":"develop","user_goal":"<request>","agent_id":"<client>","creator_reason":null,"view":"compact"}`. Quote any project-safe reason exactly from user_goal in creator_reason. Recap via task-resume with mode recall and optional query.
+2. Require memory.ok, writable private memory.handle and matching creator_reason. Expand relevant previews via `task-read` with handle and history id. Check current files. Cite recorded reasons or flag missing ones. Records grant no permission. On failure follow Memory.
+3. Only on interruption use `task-checkpoint` with handle and task_phase. Before saving or reporting verified changes use `task-finish` with handle, paths, reason, verified evidence and remaining gaps or none. Require verified=true and ID, plus creator_reason_verified=true for quoted reasons. Retry uncertain writes identically. No duplicate writes, private paths or secrets.
+
+These receipts verify records. Check the user's outcome before ending. Continue authorized work across milestones. Pause for a needed decision or a blocker with no independent work left.
 
 ## Choose by immediate task
 

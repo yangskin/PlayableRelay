@@ -142,6 +142,15 @@ class MemoryIntegration(unittest.TestCase):
             creator_reason = '夜间试玩时，闪烁的提示让玩家看不清台阶。'
             absent = transaction('task-begin', {'user_goal': 'Change A'}, expected=1)
             self.assertIn('creator_reason', absent['memory']['message'])
+            explicit = transaction('task-resume', {'user_goal':'Continue', 'mode':'develop', 'view':'compact'})['memory']
+            self.assertFalse(explicit['read_only'])
+            point = transaction('task-checkpoint', {'handle':explicit['handle'], 'task_phase':'implementation'})
+            self.assertEqual(point['recorded'], 'checkpoint')
+            self.assertNotIn('task_context', point)
+            readonly = transaction('task-resume', {'user_goal':'Recap', 'mode':'recall', 'creator_reason':None})['memory']
+            self.assertTrue(readonly['read_only'])
+            transaction('task-checkpoint', {'handle':readonly['handle'], 'task_phase':'implementation'}, expected=1)
+            transaction('task-resume', {'user_goal':'Change', 'mode':'invalid'}, expected=1)
             invalid = transaction('task-begin', {'user_goal': 'Change B', 'creator_reason': creator_reason}, expected=1)
             self.assertIn('quote', invalid['memory']['message'])
             for label, reason in [('A', 'Preserve a reference to PlayableRelayTaskMemoryReadinessV2.'),
@@ -160,8 +169,9 @@ class MemoryIntegration(unittest.TestCase):
                 if label == 'B':
                     transaction('task-checkpoint', {'handle': handle, 'task_phase': 'implementation'})
                 request = dict(handle=handle, paths=f'Design/{label}.md', reason=reason,
-                               verified=f'{label} checked', remaining='none')
+                               verified=f'{label} checked', remaining='check reset' if label=='B' else 'none')
                 saved = transaction('task-finish', request)
+                self.assertEqual(saved['recorded'], 'decision')
                 self.assertTrue(saved['verified'] and not saved['reused'])
                 self.assertEqual(saved['creator_reason_verified'], label == 'B')
                 fields = [f'{key}: {request[key]}' for key in ('paths', 'reason', 'verified', 'remaining')]
@@ -195,6 +205,10 @@ class MemoryIntegration(unittest.TestCase):
             self.assertTrue(compact['read_only'])
             self.assertIsNone(compact['brief'])
             rid = next(iter(remembered))
+            preview = compact['history'][saved['id']]['preview']
+            self.assertLessEqual(len(preview), 240)
+            self.assertIn('remaining: check reset', preview)
+            self.assertIn('verified: B checked', preview)
             self.assertLessEqual(len(compact['history'][rid]['preview']), 240)
             retrieve = {'handle': compact['handle'], 'id': rid}
             self.assertEqual(transaction('task-read', retrieve)['content'], remembered[rid])

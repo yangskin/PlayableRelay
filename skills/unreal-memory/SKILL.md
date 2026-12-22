@@ -5,7 +5,7 @@ description: Recover decisions, resolve task failures or resume a project handof
 
 # Task memory
 
-Use the task commands in AGENTS.md. For a decision or recap use task-resume with query and omit creator_reason to prevent writes. Compact history previews may be incomplete. Read the relevant full records before acting. Include only related shared journal files in a save.
+Use AGENTS.md. For recall use task-resume with mode recall and optional query. For edits resume with mode develop. Keep the same approved plan across handles. Expand truncated decisions with task-read. A finish verifies one decision. For further edits begin a fresh handle without waiting for another request. Save only related shared records.
 
 For a Lisp SOP handoff run `relay.cmd sop-status -Project "<project>" -Name "<id>"`. Check revision, evidence and remaining scope before `sop-run`. For legacy Markdown use `relay.cmd handoff -Project "<project>" -Name "<task>"`. Verify manually tuned values.
 

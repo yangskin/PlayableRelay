@@ -30,6 +30,13 @@ for mismatch in (dict(generation=2),dict(world='B'),dict(pawn='P2'),dict(target=
     assert play.motion(turn+[pose(2,-120,**mismatch)])['status']=='inconclusive'
 assert play.motion(turn[:1]*5)['status']=='inconclusive'
 assert play.motion(turn+turn)['status']=='inconclusive'
+assert play.motion(turn)['lastSample'] == dict(xyz=[0,0,0], yaw=-150, cameraYaw=0, seconds=1)
+assert 'lastSample' not in play.motion(turn+turn)
+partial = dict(status='failed', report='r', requestedInputs=[{}]*4,
+               inputs=[dict(handled=True),dict(handled=False),dict(handled=None)])
+capture.capture_result(SimpleNamespace(), partial, {})
+assert partial['inputSummary'] == dict(requested=4, acknowledged=3, handled=1, unhandled=1)
+assert partial['status']=='failed' and 'acceptance' not in partial
 
 with TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()

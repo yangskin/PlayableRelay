@@ -615,6 +615,11 @@ def capture_recovery(code, record, *, pending=False):
 
 
 def capture_result(opts, record, op):
+    if record.get('requestedInputs'):
+        events = record.get('inputs', [])
+        record['inputSummary'] = dict(requested=len(record['requestedInputs']), acknowledged=len(events),
+                                      handled=sum(e.get('handled') is True for e in events),
+                                      unhandled=sum(e.get('handled') is False for e in events))
     verdict = record.get('acceptance',{}).get('verdict')
     reason = (record.get('error') or record.get('acceptance',{}).get('reason')
               or record.get('motion',{}).get('reason'))

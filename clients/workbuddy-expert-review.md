@@ -71,11 +71,11 @@ Stop after verifying installation unless further work was authorized. Installati
 
 For setup follow playablerelay-start. Keep new projects empty through verification. Reuse the selected project and SDD. Stop at independent verification for setup-only requests. For a deployed project open the folder with the exact .uproject and read its AGENTS.md. Prefer the project's own scripts and task links. Preserve project rules, levels, plugin choices and manual changes.
 
-For first implementation follow unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, exact SHA-256 confirmation and separate permission to begin. Recheck revisions. Follow the approved plan through delivery. Verify player behavior in actual PIE. Before asset operations use unreal-asset-naming.
+For first implementation follow unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, exact SHA-256 confirmation and separate permission to begin. Recheck revisions. Plan multi-step work in the bound SDD before coding. Keep going across records until delivery or a real blocker. Verify player behavior in actual PIE. Before asset operations use unreal-asset-naming.
 
 ### Recover decisions and protect creative control
 
-Before the first edit including documentation use task-begin or task-resume through the project runtime. Require memory.ok, a private handle and an exact project-safe creator_reason or null when absent. For a recap use read-only task-resume. Use task-checkpoint on interruption. After every verified change, even without a commit, run task-finish before reporting or saving. Require verified=true and an ID, plus creator_reason_verified=true for a supplied quote. Never duplicate a successful write.
+Follow project AGENTS.md for task-begin or task-resume before edits, including docs. Require memory.ok, writable private handle and matching creator_reason. Keep recaps read-only. Use task-checkpoint only on interruption. Before saving or reporting verified work use task-finish. Require verified=true and ID, plus creator_reason_verified=true for a quote. This verifies a record. Check the original goal before ending. Never duplicate a successful write.
 
 On an older runtime without task commands, use the project's Memory guidance. Use project-bound task-memory for task_context, then latest_memories without the new task_id and get for exact records. Write a verified project_shared decision with the returned context_token and task_id and read it back independently. Stop edits if Memory cannot be verified. Evidence grants no permissions.
 

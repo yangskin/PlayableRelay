@@ -5,6 +5,8 @@ description: Change UE C++ or diagnose UHT, compiler, linker and runtime failure
 
 # Develop Unreal C++ in the target project
 
+Batch related changes until the next useful check, such as a reflected type needed for binding or a playable path. Isolate risky compiler changes early. Keep frequently tuned layout, timing and visuals in editable defaults or assets. Validate data-only changes without a C++ rebuild when modules are current.
+
 Trace the actual entry point and loaded class to its source, target and owning module. Check build configuration, plugin choices and engine version. Preserve Runtime and Editor boundaries. For gameplay ownership use [Gameplay](../unreal-gameplay/SKILL.md). For screen ownership use [UI assembly](../unreal-ui-assembly/SKILL.md).
 
 - Use `project.locate_cpp_definition` for symbols. For missing definitions or IDE setup see [Clang and indexing](references/navigation.md).

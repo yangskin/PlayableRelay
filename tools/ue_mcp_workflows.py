@@ -237,12 +237,12 @@ def run_capture(project, action, params):
                     result.update(success=False, exitCode=1, error='game_entry_unconfirmed')
             elif verify:
                 result['action'] = 'verify-gameplay'
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry','motion','repeat') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry','motion','inputSummary','repeat') if k in receipt}
                 result['success'] = success and receipt.get('acceptance',{}).get('verdict') == 'passed'
                 if success and not result['success']:
                     result.update(exitCode=1, error='gameplay_' + receipt['acceptance']['verdict'])
             elif 'observe' in params:
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','capture','motion','error','message','repeat') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','capture','motion','inputSummary','error','message','repeat') if k in receipt}
             else:
                 result['receipt'] = receipt
             if receipt.get('runId'):

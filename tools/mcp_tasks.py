@@ -37,6 +37,31 @@ async def memory(call, op, **args):
     return data
 
 
+def compact_record(content):
+    body = re.sub(r'^RelayDecision[0-9a-f]{32}\s*', '', content)
+    preview = body[:240]
+    if len(body) > 240 and body != content:
+        evidence, sep, remaining = body.rpartition('\n\nremaining: ')
+        if sep and '\n\nverified: ' in evidence:
+            verified = evidence.rsplit('\n\nverified: ', 1)[1]
+            preview = f'remaining: {remaining[:112]}\nverified: {verified[:104]}'
+    return dict(preview=preview, truncated=len(body) > 240)
+
+
+def recall_only(action, args):
+    mode = args.get('mode')
+    if 'mode' in args:
+        if mode not in ('develop', 'recall'):
+            raise ValueError('Choose mode develop or recall.')
+        if mode == 'recall' and (action != 'task-resume' or args.get('creator_reason') is not None):
+            raise ValueError('Use task-resume without a creator reason for recall.')
+        return mode == 'recall'
+    if action == 'task-begin' and 'creator_reason' not in args:
+        raise ValueError("Set creator_reason to the creator's project-safe reason quoted from user_goal, "
+                         "or JSON null when the creator supplied no reason. Retry task-begin before editing.")
+    return 'creator_reason' not in args
+
+
 async def editor(project, live, inspect=None):
     descriptor = json.loads(extended_path(project).read_text('utf-8-sig'))
     if any(p.get('Name') == 'UEEditorMCP' and not p.get('Enabled', True)
@@ -101,9 +126,7 @@ async def start(project, args, action, navigation):
             return {'ok': True, 'operation': 'latest_memories'}
         handle = uuid4().hex
         goal = required(args, 'user_goal').replace('\r\n', '\n').replace('\r', '\n')
-        if action == 'task-begin' and 'creator_reason' not in args:
-            raise ValueError("Set creator_reason to the creator's project-safe reason quoted from user_goal, "
-                             "or JSON null when the creator supplied no reason. Retry task-begin before editing.")
+        read_only = recall_only(action, args)
         creator_reason = None
         if args.get('creator_reason') is not None:
             creator_reason = required(args, 'creator_reason').replace('\r\n', '\n').replace('\r', '\n')
@@ -136,21 +159,20 @@ async def start(project, args, action, navigation):
             if not task_memory.is_readiness_record(project, rid, content):
                 if compact:
                     records[rid] = [row['path'], sha256(content.encode()).hexdigest()]
-                    preview = re.sub(r'^RelayDecision[0-9a-f]{32}\s*', '', content)
-                    history[rid] = {'preview': preview[:240], 'truncated': len(preview) > 240}
+                    history[rid] = compact_record(content)
                 else:
                     history[rid] = content
             if len(history) >= 5:
                 break
-        read_only = 'creator_reason' not in args
+        binding = []
         if not read_only:
             from project_brief import task_state
-            state = await task_state(project, call)
+            state = await task_state(project, call, binding)
             if state:
                 navigation.update(state)
         with state_file(project, handle).open('x', encoding='utf-8') as out:
             json.dump(dict(keys, project=str(project), creator_reason=creator_reason,
-                           read_only=read_only, records=records), out)
+                            read_only=read_only, records=records, binding=binding, compact=compact), out)
         return {'ok': True, 'handle': handle, 'task_id': keys['task_id'], 'history': history,
                 'brief': None if compact else ctx.get('task_brief'),
                 'creator_reason': creator_reason, 'read_only': read_only}
@@ -181,11 +203,17 @@ async def complete(project, args, checkpoint, state):
     state.pop('records', None)
     creator_reason = state.pop('creator_reason', None)
     if state.pop('read_only', False):
-        raise ValueError('This handle is for read-only recall. For development, run task-begin or task-resume '
-                         'with creator_reason before editing.')
+        raise ValueError('This handle is for read-only recall. For development use mode=develop with task-resume.')
+    binding = state.pop('binding', None)
+    compact = state.pop('compact', False)
+    from project_brief import refresh_plan
     async with task_memory.connect(project, require_record_read=True) as call:
         if checkpoint:
-            return await memory(call, 'checkpoint', task_phase=required(args, 'task_phase'), **state)
+            phase = required(args, 'task_phase')
+            result = await memory(call, 'checkpoint', task_phase=phase, **state)
+            if compact:
+                result = dict(ok=True, operation='checkpoint', task_id=state['task_id'], task_phase=phase)
+            return dict(result, recorded='checkpoint', **refresh_plan(project, binding))
         body = '\n\n'.join(f'{k}: {required(args, k)}' for k in ('paths', 'reason', 'verified', 'remaining'))
         if creator_reason is not None:
             body = f"creator_reason: {creator_reason}\n\n{body}"
@@ -203,7 +231,8 @@ async def complete(project, args, checkpoint, state):
         content = await task_memory.record_body(independent, saved, rid, **state)
         if text.replace('\r\n', '\n').replace('\r', '\n') != content:
             raise RuntimeError('Decision readback mismatch. Inspect the existing record before retrying.')
-    return {'ok': True, 'verified': True, 'id': rid, 'path': saved, 'task_id': state['task_id'],
+    return {'ok': True, 'verified': True, 'recorded': 'decision', **refresh_plan(project, binding),
+            'id': rid, 'path': saved, 'task_id': state['task_id'],
             'reused': bool(matches), 'creator_reason_verified': creator_reason is not None,
             'decision_sha256': sha256(text.encode()).hexdigest()}
 
