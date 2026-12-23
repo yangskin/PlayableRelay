@@ -69,7 +69,10 @@ with TemporaryDirectory() as root:
     assert cpp.rules_key(files,context)!=cpp.rules_key(files,{'engine':'B'})
     db = root/'Intermediate/PlayableRelay/clangd/compile_commands.json'
     db.parent.mkdir(parents=True)
-    db.write_text(json.dumps([{'file':str(source)}]))
+    rsp = root/'Editor Shared.rsp'
+    rsp.write_bytes(b'-clang')
+    db.write_text(json.dumps([dict(file=str(source),command=f'clang-cl @"{rsp}" /c A.cpp'),
+                              dict(file=str(source),arguments=['clang-cl','@'+str(rsp)])]))
     clangd = root/'LLVM/bin/clangd.exe'
     clangd.parent.mkdir(parents=True)
     clangd.touch()
@@ -82,6 +85,10 @@ with TemporaryDirectory() as root:
     assert cpp.diagnostic(syntax,'file')['line']==1
     with patch.dict(os.environ,LLVM_PATH=str(root/'LLVM')),patch.object(dev,'build_context',return_value=context):
         assert cpp.after_build(project,{},files,context,generate)['status']=='generated'
+        rsp.write_bytes(b'-MSVC')
+        frozen = json.loads(db.read_text())
+        copy = Path(frozen[1]['arguments'][1][1:])
+        assert copy.as_posix() in frozen[0]['command'] and copy.read_bytes()==b'-clang'
         assert cpp.after_build(project,{},changed,context,None)['status']=='reused'
         def check(command,**options):
             assert '--check-locations=false' in command and options['timeout']==75
@@ -90,6 +97,9 @@ with TemporaryDirectory() as root:
         with patch.object(cpp.subprocess,'run',check):
             report = cpp.check(project,{},changed,dict(inputs=files),lambda *_:root,token)
             assert report['status']=='syntax_error',report
+        copy.write_bytes(b'changed')
+        assert cpp.cached(project,changed,context) is None
+        copy.write_bytes(b'-clang')
         db.write_text('[]')
         assert cpp.cached(project,changed,context) is None
 

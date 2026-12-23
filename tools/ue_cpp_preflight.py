@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from uuid import uuid4
 
 import ue_project_state as state
 
@@ -22,12 +23,58 @@ def signature(path):
     return [stat.st_size,stat.st_mtime_ns]
 
 
+def freeze_responses(database, project, context):
+    """MSVC and GenerateClangDatabase overwrite the same Shared.rsp in UE 5.9."""
+    entries = json.loads(database.read_text('utf-8-sig'))
+    copies = {}
+    roots = (project.parent.resolve(), Path(context['engine']).resolve())
+    target = database.parent/'responses'
+    pattern = re.compile(r'(?<!\S)(?P<prefix>@"|"@|@)(?P<path>[^"\r\n]+?\.rsp)(?P<end>"?)(?=\s|$)',re.I)
+    for entry in entries:
+        def replace(match):
+            source = Path(match['path'])
+            if not source.is_absolute():
+                source = Path(entry['directory'])/source
+            source = source.resolve(strict=True)
+            if not any(source.is_relative_to(root) for root in roots):
+                raise ValueError('Unbound compiler response file')
+            if source not in copies:
+                data = source.read_bytes()
+                digest = sha256(data).hexdigest()
+                target.mkdir(parents=True,exist_ok=True)
+                item = target/(digest+'.rsp')
+                if not item.is_file() or state.digest(item)!=digest:
+                    temporary = item.with_suffix('.'+uuid4().hex+'.tmp')
+                    temporary.write_bytes(data)
+                    temporary.replace(item)
+                copies[source] = item
+            return match['prefix']+copies[source].as_posix()+match['end']
+
+        if 'arguments' in entry:
+            entry['arguments'] = [pattern.sub(replace,a) for a in entry['arguments']]
+        if 'command' in entry:
+            entry['command'] = pattern.sub(replace,entry['command'])
+    if copies:
+        temporary = database.with_suffix('.'+uuid4().hex+'.tmp')
+        temporary.write_text(json.dumps(entries,ensure_ascii=False),'utf8')
+        temporary.replace(database)
+    return sorted({item.stem for item in copies.values()})
+
+
 def cached(project, files, context):
     index = state.read(project,'cpp-index')
     if not context or index.get('rules')!=rules_key(files,context,True):
         return None
     receipt = index['receipt']
     db = project.parent/'Intermediate/PlayableRelay/clangd/compile_commands.json'
+    if 'responses' not in index:
+        return None
+    for digest in index['responses']:
+        if not re.fullmatch('[a-f0-9]{64}',digest):
+            return None
+        copy = db.parent/'responses'/(digest+'.rsp')
+        if not copy.is_file() or state.digest(copy)!=digest:
+            return None
     clang = Path(receipt['clangd']).resolve()
     roots = [Path(os.environ['ProgramFiles'])/'LLVM']
     if os.getenv('LLVM_PATH'):
@@ -49,8 +96,10 @@ def generate(project,params,files,context,workflow):
     result = workflow('prepare-cpp-index',params)
     if result.get('success') and context:
         receipt = result['receipt']
+        responses = freeze_responses(Path(receipt['database']),project,context)
         state.save(project,'cpp-index',rules=rules_key(files,context,True),receipt=receipt,
-                   digest=state.digest(Path(receipt['database'])),clang=signature(Path(receipt['clangd'])))
+                   digest=state.digest(Path(receipt['database'])),clang=signature(Path(receipt['clangd'])),
+                   responses=responses)
     return result
 
 

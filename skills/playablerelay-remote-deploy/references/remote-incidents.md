@@ -614,3 +614,5 @@ The agent later recorded victory, then continued editing after a failed managed 
 ## dev47 cold clangd preamble
 
 The first candidate generated 24 compile commands. Both incremental checks expired in the 20-second preamble window. A separate read-only check on the same error took 37.20 seconds for the preamble alone and reported expected_expression at line 5 after 43 seconds. The revised preflight checks one changed unit before a managed shutdown and skips per-location IDE exercises. Verify an actual diagnostic, unchanged PID and zero UBT launches separately from database generation, successful builds and PIE.
+
+The revised preflight stopped that error in 44.25 seconds without closing the editor or invoking UBT. A later IDE check on RelayChecks exposed a second cache dependency. Normal MSVC builds rewrote Shared.rsp while compile_commands.json stayed identical. Preserve the Clang response data with the database and verify both after another MSVC build. Never suppress an include diagnostic to certify a cache hit.
