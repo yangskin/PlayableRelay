@@ -1,6 +1,7 @@
 """Resolve a C++ use to its declaration with clangd and a UBT compile database."""
 
 import argparse
+import atexit
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ from queue import Empty, Queue
 import shutil
 import subprocess
 import sys
-from threading import Thread
+from threading import Lock, Thread, Timer
 from time import monotonic
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
@@ -70,7 +71,71 @@ def response(inbox, pipe, request_id, deadline):
             return message["result"]
 
 
+class Session:
+    """One open document per stdio host. No indexing service or shared port."""
+    def __init__(self, key, source, command):
+        self.key = key
+        self.uri = source.as_uri()
+        self.content = None
+        self.sequence = 1
+        self.inbox = Queue()
+        self.version = subprocess.run([command[0], "--version"], capture_output=True, text=True,
+                                      check=True, timeout=15).stdout.splitlines()[0]
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def definition(self, source, content, line, column, deadline):
+        pipe = self.process.stdin
+        if self.content is None:
+            Thread(target=read_messages, args=(self.process.stdout, self.inbox), daemon=True).start()
+            send(pipe, {"id": 1, "method": "initialize", "params": {
+                "processId": os.getpid(), "rootUri": source.parent.as_uri(), "capabilities": {}}})
+            response(self.inbox, pipe, 1, deadline)
+            send(pipe, {"method": "initialized", "params": {}})
+            send(pipe, {"method": "textDocument/didOpen", "params": {"textDocument": {
+                "uri": self.uri, "languageId": "cpp", "version": 1, "text": content}}})
+        elif self.content != content:
+            send(pipe, {"method": "textDocument/didChange", "params": {
+                "textDocument": {"uri": self.uri, "version": self.sequence},
+                "contentChanges": [{"text": content}]}})
+        self.content = content
+        self.sequence += 1
+        send(pipe, {"id": self.sequence, "method": "textDocument/definition", "params": {
+            "textDocument": {"uri": self.uri}, "position": {"line": line, "character": column}}})
+        return response(self.inbox, pipe, self.sequence, deadline) or []
+
+    def close(self):
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait(timeout=5)
+        self.process.stdin.close()
+        self.process.stdout.close()
+
+
+_lock = Lock()
+_active = _timer = None
+
+
+def discard():
+    global _active, _timer
+    if _timer:
+        _timer.cancel()
+        _timer = None
+    if _active:
+        old, _active = _active, None
+        old.close()
+
+
+@atexit.register
+def expire(session=None, sequence=None):
+    with _lock:
+        if session is None or (session is _active and sequence == session.sequence):
+            discard()
+
+
 def locate(args):
+    global _active, _timer
+    start = monotonic()
     source = args.file.resolve(strict=True)
     database = (args.compile_db / "compile_commands.json").resolve(strict=True)
     content = source.read_text("utf-8-sig")
@@ -84,30 +149,28 @@ def locate(args):
     executable = find_clangd(args.clangd)
     if not executable:
         raise FileNotFoundError("Install LLVM clangd or the Visual Studio C++ Clang tools, then retry.")
-    version = subprocess.run([executable, "--version"], capture_output=True, text=True, check=True, timeout=15).stdout.splitlines()[0]
-    uri = source.as_uri()
     command = [executable, f"--compile-commands-dir={database.parent}", "--background-index=0", "--log=error"]
-    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=sys.stderr) as process:
-        inbox = Queue()
-        Thread(target=read_messages, args=(process.stdout, inbox), daemon=True).start()
-        deadline = monotonic() + args.timeout
+    epoch = getattr(args, "session_key", None)
+    key = (epoch, executable, Path(executable).stat().st_mtime_ns, source, database)
+    with _lock:
+        reuse = bool(epoch and _active and _active.key == key and _active.process.poll() is None)
+        if not reuse:
+            discard()
+            _active = Session(key, source, command)
+        if _timer:
+            _timer.cancel()
         try:
-            send(process.stdin, {"id": 1, "method": "initialize", "params": {
-                "processId": None, "rootUri": source.parent.as_uri(), "capabilities": {}}})
-            response(inbox, process.stdin, 1, deadline)
-            send(process.stdin, {"method": "initialized", "params": {}})
-            send(process.stdin, {"method": "textDocument/didOpen", "params": {"textDocument": {
-                "uri": uri, "languageId": "cpp", "version": 1, "text": content}}})
-            send(process.stdin, {"id": 2, "method": "textDocument/definition", "params": {
-                "textDocument": {"uri": uri}, "position": {"line": args.line - 1, "character": utf16_column}}})
-            found = response(inbox, process.stdin, 2, deadline) or []
-            send(process.stdin, {"id": 3, "method": "shutdown", "params": None})
-            response(inbox, process.stdin, 3, deadline)
-            send(process.stdin, {"method": "exit"})
-            process.wait(timeout=10)
-        finally:
-            if process.poll() is None:
-                process.kill()
+            version = _active.version
+            found = _active.definition(source, content, args.line-1, utf16_column, monotonic()+args.timeout)
+            if epoch:
+                _timer = Timer(90, expire, args=(_active, _active.sequence))
+                _timer.daemon = True
+                _timer.start()
+            else:
+                discard()
+        except BaseException:
+            discard()
+            raise
     locations = []
     for match in ([found] if isinstance(found, dict) else found):
         target_uri = urlsplit(match["uri"])
@@ -119,7 +182,8 @@ def locate(args):
     if not locations:
         raise ValueError("No declaration found. Regenerate the database for this module and verify the source line.")
     return {"status": "found", "symbol": args.symbol, "file": str(source), "line": args.line,
-            "clangd": executable, "version": version, "database": str(database), "locations": locations}
+            "clangd": executable, "version": version, "database": str(database), "locations": locations,
+            "sessionReused": reuse, "lookupSeconds": round(monotonic()-start, 3)}
 
 
 if __name__ == "__main__":

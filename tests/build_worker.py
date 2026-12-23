@@ -27,6 +27,8 @@ with TemporaryDirectory() as root:
         assert submit()['operationId']==token and launch.call_count==1
         assert submit(Target='OtherEditor')['error']=='project_busy'
         assert submit(Target='../bad')['error']=='invalid_target'
+        assert submit(CppPreflight='always')['error']=='invalid_preflight'
+        assert submit(CppPreflight='clangd',BuildMode='force')['error']=='invalid_preflight'
         assert worker.query(project)['operation']['outcome']=='queued'
         assert not worker.query(project,token,120)['success']
         try:
@@ -36,6 +38,20 @@ with TemporaryDirectory() as root:
             pass
     logs = root/'Saved/Logs'
     logs.mkdir()
+    (logs/'Test.log').write_text(
+        'WorkingDirectory/4242/tmp\n'
+        '[2025.01.01-00.00.01:500]Current driver is denylisted.\n'
+        '[2025.01.01-00.00.03:500]Message dialog closed, result: No\n'
+        '[2025.01.01-00.00.04:200]Server started on an assigned port\n'
+        '[2025.01.01-00.00.07:000]Engine is initialized.\n'
+        '[2025.01.01-00.00.07:100]Cmd: MAP LOAD FILE=Map\n')
+    assert worker.editor_timing(project,4242,1735689600)==dict(driverDialogEstimateSeconds=2,
+        listenerAtSeconds=4.2,engineInitializedAtSeconds=7,mapLoadAtSeconds=7.1)
+    assert not worker.editor_timing(project,424,1735689600)
+    assert not worker.editor_timing(project,4242,1735689700)
+    assert cpp.check_timing('I[23:59:59.800] Building AST...\nI[00:00:01.200] All checks completed\n'
+                            'Built preamble of size 10 for file in 2.4 seconds') == dict(
+        astAndDiagnosticsSeconds=1.4,preambleBytes=10,preambleSeconds=2.4)
     calls = []
     def fail(action,params):
         calls.append(params)
@@ -51,6 +67,9 @@ with TemporaryDirectory() as root:
         assert result['error']=='build_failed'
         assert calls==[{},dict(BuildMode='serial')],calls
         record = worker.query(project,token)['operation']
+        assert 'clangd' not in record and 'stages' not in record
+        detail = worker.query(project,token,details=True)['operation']
+        assert detail['clangd']['status']=='off' and len(detail['stages'])>2
         assert record['outcome']=='failed' and record['ubtCount']==2 and record['mode']=='serial',record
         source.write_text('int n = 2;')
         assert dev.status(project)['buildAction']=='fix_failure'

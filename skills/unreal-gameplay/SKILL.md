@@ -7,7 +7,7 @@ description: Design, implement or debug game rules, actions, AI, progression and
 
 For first gameplay in a new project, before source, config or asset edits read [brief decisions](references/first-game.md). Require `review-brief` to report `implementation-started` for the approved revision. Setup, samples and earlier approvals of another revision are insufficient.
 
-Group work by playable outcome. Implement related pieces together. Check the riskiest assumption early, then continue the approved scope through delivery. Missing evidence blocks only dependent conclusions. If evidence stops changing, investigate another cause or proceed independently.
+Group work by playable outcome. Check the riskiest assumption early. Collect independent issues in one play session, fix them together and continue through delivery. Missing evidence blocks only dependent conclusions. If evidence stalls, investigate another cause or proceed independently.
 
 1. Trace the trigger through its consumers. Compare GameMode, pawn, controller, Blueprint, component and placed overrides with C++ defaults. Check possession and the local player's input contexts.
 2. Find all writers and readers of the affected value. Capture one timeline from intent through validation, state mutation, event and display. Narrow a regression to the first incorrect value or missing transition. Fix that boundary before adding retries, delays, duplicate checks or extra cached state.

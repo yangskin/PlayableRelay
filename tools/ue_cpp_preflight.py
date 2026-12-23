@@ -213,7 +213,12 @@ def navigation(project,params,resolve):
         context = state.build_context(project,resolve(project,params.get('EngineRoot')),params.get('Target'))
         receipt = cached(project,files,context)
         if receipt and source in units(receipt):
-            return dict(success=True,receipt=dict(receipt,source=str(source)))
+            # didChange covers this translation unit. Other inputs and UHT
+            # output changes require a fresh language server.
+            files.pop(relative,None)
+            inputs = [context,files,state.read(project,'build').get('id'),state.read(project,'cpp-index').get('digest')]
+            epoch = sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest()
+            return dict(success=True,receipt=dict(receipt,source=str(source)),sessionKey=epoch)
     except (OSError,KeyError,TypeError,ValueError,RuntimeError,AttributeError,subprocess.SubprocessError):
         pass
     return None
@@ -230,6 +235,21 @@ def diagnostic(output, relative):
     if any(re.search('include|file_not_found|preamble|pp_|module',e[0]) for e in errors):
         return None
     return dict(kind='syntax',file=relative,line=int(line),code=code,detail=message[:150])
+
+
+def check_timing(output):
+    """Extract only observed milestones. clangd timestamps wrap at midnight."""
+    stamps = {}
+    for match in re.finditer(r'^I\[(\d\d):(\d\d):(\d\d\.\d+)\] (Building preamble|Building AST|All checks completed)',output,re.M):
+        h,m,s,label = match.groups()
+        stamps[label] = int(h)*3600 + int(m)*60 + float(s)
+    result = {}
+    preamble = re.search(r'Built preamble of size (\d+).*? in (\d+(?:\.\d+)?) seconds',output)
+    if preamble:
+        result.update(preambleBytes=int(preamble[1]),preambleSeconds=float(preamble[2]))
+    if 'Building AST' in stamps and 'All checks completed' in stamps:
+        result['astAndDiagnosticsSeconds'] = round((stamps['All checks completed']-stamps['Building AST'])%86400,3)
+    return result
 
 
 def check(project,params,files,built,resolve,token):
@@ -268,6 +288,7 @@ def check(project,params,files,built,resolve,token):
                                       cwd=project.parent,stdout=stream,stderr=subprocess.STDOUT,
                                       creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),timeout=75)
             output = log.read_text('utf8',errors='replace')
+            report['timing'] = check_timing(output)
             report['checked']+=1
             if (str(receipt['database']).casefold() not in output.casefold()
                     or 'All checks completed' not in output or 'fallback command' in output.lower()):

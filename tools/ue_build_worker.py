@@ -1,6 +1,7 @@
 """Single-flight project builds. The desktop owns the worker, the project owns the receipt."""
 import asyncio
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
@@ -73,7 +74,58 @@ def pending(project):
     return row if row.get('phase') == 'queued' and time.time()-row['started'] <= 90 else {}
 
 
-def query(project, token=None, wait=0):
+def editor_timing(project, pid, restore_start, start_ticks=None):
+    """Best effort only. Never delay, retry or fail a build to obtain metrics."""
+    result = {}
+    try:
+        if start_ticks:
+            launched = int(start_ticks)/10_000_000 - 62135596800
+            if restore_start <= launched <= time.time():
+                result['processStartSeconds'] = round(launched-restore_start,3)
+        # Read a bounded prefix of this launch's project log. Other PIDs,
+        # rotated logs and unrecognized timestamp formats provide no evidence.
+        log = project.parent/'Saved/Logs'/(project.stem+'.log')
+        if log.resolve() != log or not log.is_file():
+            return result
+        with log.open('rb') as stream:
+            lines = stream.read(3*1024*1024).decode('utf-8-sig','replace')
+        if not re.search(r'WorkingDirectory[/\\]'+str(int(pid))+r'[/\\]',lines):
+            return result
+        warning = None
+        end = time.time()
+        for line in lines.splitlines():
+            if not line.startswith('[') or not any(k in line for k in (
+                    'Current driver is denylisted.', 'Message dialog closed,', 'warning dialog will not be shown',
+                    'Server started on an assigned port', 'Engine is initialized.', 'Cmd: MAP LOAD FILE=')):
+                continue
+            try:
+                at = datetime.strptime(line[1:24],'%Y.%m.%d-%H.%M.%S:%f').replace(tzinfo=timezone.utc).timestamp()
+            except ValueError:
+                continue
+            if not restore_start <= at <= end:
+                continue
+            if 'Current driver is denylisted.' in line:
+                warning = at
+            elif 'warning dialog will not be shown' in line:
+                warning = None
+            elif 'Message dialog closed,' in line and warning is not None:
+                result['driverDialogEstimateSeconds'] = round(at-warning,3)
+                warning = None
+            elif 'Server started on an assigned port' in line:
+                result.setdefault('listenerAtSeconds',round(at-restore_start,3))
+            elif 'Engine is initialized.' in line:
+                result.setdefault('engineInitializedAtSeconds',round(at-restore_start,3))
+            elif 'Cmd: MAP LOAD FILE=' in line:
+                result['mapLoadAtSeconds'] = round(at-restore_start,3)
+                break
+    except (OSError, ValueError, TypeError, OverflowError, RuntimeError):
+        pass
+    return result
+
+
+def query(project, token=None, wait=0, details=False):
+    if type(details) is not bool:
+        return state.blocked('invalid_details','Use a boolean for details.')
     if type(wait) is not int or not 0 <= wait <= 55:
         return state.blocked('invalid_wait', 'Wait 0–55 seconds.')
     token = token or state.read(project, 'latest-build').get('id')
@@ -102,6 +154,15 @@ def query(project, token=None, wait=0):
     row['seconds'] = round((row.get('ended') or time.time())-row['started'],1)
     compact = {k:row[k] for k in ('id','kind','phase','outcome','seconds','reason','diagnosis','recovery',
                'build','pid','loaded','reused','log','clangd','index','ubtSeconds','ubtCount','mode') if k in row}
+    if details:
+        compact['stages'] = [{k:s[k] for k in ('phase','seconds') if k in s} for s in row.get('stages',[])]
+        if 'editorTiming' in row:
+            compact['editorTiming'] = row['editorTiming']
+    elif 'clangd' in compact:
+        if compact['clangd'].get('status')=='off':
+            compact.pop('clangd')
+        else:
+            compact['clangd'] = {k:v for k,v in compact['clangd'].items() if k!='timing'}
     return dict(success=True, operation=compact)
 
 

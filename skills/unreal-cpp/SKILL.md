@@ -5,7 +5,7 @@ description: Change UE C++ or diagnose UHT, compiler, linker and runtime failure
 
 # Develop Unreal C++ in the target project
 
-If the next step is more related code, keep editing. Build when a new type is needed for placement or binding, before running changed code, or to isolate a specific compiler risk. Reuse current modules for data edits. Keep tuning in assets or defaults.
+Batch related code and known fixes. Build at the first consumer needing new types, before running changed code, or to isolate a concrete compiler risk. Expose tuning as editable data so adjustments reuse loaded modules.
 
 Trace the actual entry point and loaded class to its source, target and owning module. Check build configuration, plugin choices and engine version. Preserve Runtime and Editor boundaries. For gameplay ownership use [Gameplay](../unreal-gameplay/SKILL.md). For screen ownership use [UI assembly](../unreal-ui-assembly/SKILL.md).
 

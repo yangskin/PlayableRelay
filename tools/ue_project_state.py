@@ -492,6 +492,9 @@ def rebuild(project, params, workflow, invoke, reopen, resolve=None):
     mode = params.pop('BuildMode', 'auto')
     if mode not in ('auto','force','serial'):
         return blocked('invalid_build_mode','Use auto, force or serial.')
+    preflight = params.pop('CppPreflight', 'off')
+    if preflight not in ('off','clangd') or (preflight=='clangd' and mode!='auto'):
+        return blocked('invalid_preflight','Request clangd only with an automatic build.')
     policy = params.pop('Restart', 'auto')
     if policy not in ('auto', 'never', 'offscreen', 'owned') or set(params) - {'EngineRoot', 'Target', 'EnvironmentChange'}:
         return blocked('invalid_workflow_arguments', 'Read project.build schema.')
@@ -500,12 +503,14 @@ def rebuild(project, params, workflow, invoke, reopen, resolve=None):
     if params.get('EnvironmentChange') and not 8 <= len(params['EnvironmentChange'].strip()) <= 240:
         return blocked('invalid_environment_change','Describe the resolved external blocker in 8–240 characters.')
     request = dict(params,BuildMode=mode,Restart=policy)
+    if preflight!='off':
+        request['CppPreflight'] = preflight
     if execution=='background':
         return worker.submit(project,request)
     token = os.getenv('RELAY_BUILD_OPERATION') or uuid4().hex
     with operation(project, 'build', token) as op:
         worker.start(project,token,request)
-        result = build_locked(project, dict(params), workflow, invoke, reopen, policy, token, resolve, mode)
+        result = build_locked(project, dict(params), workflow, invoke, reopen, policy, token, resolve, mode, preflight)
         initial = result.get('receipt') or {}
         if (os.getenv('RELAY_BUILD_OPERATION') and mode=='auto' and result.get('error')=='build_failed'
                 and initial.get('nextBuildMode')=='serial' and read(project,'attempt').get('crashScope')
@@ -517,7 +522,7 @@ def rebuild(project, params, workflow, invoke, reopen, resolve=None):
         return record_result(op,result)
 
 
-def build_locked(project, params, workflow, invoke, reopen, policy, token, resolve, mode):
+def build_locked(project, params, workflow, invoke, reopen, policy, token, resolve, mode, preflight='off'):
     change = params.pop('EnvironmentChange', '').strip()
     if change and not 8 <= len(change) <= 240:
         return blocked('invalid_environment_change','Describe the resolved external blocker in 8–240 characters.')
@@ -580,7 +585,9 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
                     save(project,'resume')
                 return dict(success=True, exitCode=0, action='build', receipt=summary,
                             stdout='REUSED build='+built['id']+' '+plan)
-    if plan=='build' and resolve and built.get('context') and built.get('inputs') and rows and mode=='auto':
+    # Starting a cold checker in a build worker cannot reuse the interactive LSP.
+    if (plan=='build' and preflight=='clangd' and resolve and built.get('context')
+            and built.get('inputs') and rows and mode=='auto'):
         worker.stage(project,'preflight')
         check = cpp.check(project,params,before,built,resolve,token)
         worker.stage(project,'checked',clangd=check)
@@ -588,8 +595,9 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
             return blocked('clangd_syntax_error','Correct the indicated syntax. Use force for a confirmed clangd mismatch.',
                            receipt=dict(id=token,issues=[check['first']],ubtInvoked=False))
     elif plan=='build' and not (mode=='serial' and worker.latest(project).get('firstAttempt')):
-        reason = 'cold' if not built.get('inputs') else 'no_editor' if not rows else 'explicit_mode'
-        worker.stage(project,'checked',clangd=dict(status=reason,checked=0))
+        reason = ('off' if preflight=='off' else 'cold' if not built.get('inputs')
+                  else 'no_editor' if not rows else 'unavailable')
+        worker.stage(project,'checked',clangd=dict(status=reason,checked=0,seconds=0))
     if rows:
         worker.stage(project,'checkpoint',previousPid=rows[0]['pid'])
         closed = shutdown(project, rows[0], invoke, policy, remember=True)
@@ -709,6 +717,7 @@ def resume_build(project, summary, resume, params, policy, invoke, reopen, messa
         if params.get('EngineRoot'):
             args['EngineRoot'] = params['EngineRoot']
         worker.stage(project,'restore',expectedMap=resume.get('map'))
+        restore_start = time.time()
         opened = reopen(args)
         # Slow startup can outlive the launcher's listener window. Observe only
         # the already returned PID. Never issue another launch here.
@@ -727,7 +736,7 @@ def resume_build(project, summary, resume, params, policy, invoke, reopen, messa
                         break
                     level = identity.get('editor_map')
                     if not resume.get('map') or level==resume['map']:
-                        opened = dict(success=True,receipt=dict(pid=expected,map=level))
+                        opened = dict(success=True,receipt=dict(pid=expected,map=level,startTicks=rows[0].get('start')))
                         save(project,'owner',identity=owner(rows[0]))
                         break
                 time.sleep(2)
@@ -737,7 +746,10 @@ def resume_build(project, summary, resume, params, policy, invoke, reopen, messa
             return blocked('built_editor_pending', 'Inspect the existing launch. Do not rebuild.', receipt=summary,
                            editorError=opened.get('error'))
         summary.update({k:opened['receipt'][k] for k in ('pid','map','initialMap','mapPolls') if k in opened['receipt']})
-        worker.stage(project,'ready',pid=summary['pid'])
+        verified = round(time.time()-restore_start,3)
+        timing = worker.editor_timing(project,summary['pid'],restore_start,opened['receipt'].get('startTicks'))
+        timing.update(mode=resume['mode'],mapVerifiedAtSeconds=verified)
+        worker.stage(project,'ready',pid=summary['pid'],editorTiming=timing)
         summary['loaded'] = current(project, summary['pid'])
         live = invoke('editor.get_project_identity', {})
         save(project, 'attempt', summary=summary)

@@ -111,7 +111,7 @@ UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原
 每次选一个新的 ZIP 文件名。可选 `-ControlsFile "Design/Playtest.md"` 指定该提交内相对工程根的玩家说明，默认使用 `Design/Gameplay.md`。`-Map /Game/Maps/L_Empty` 指定需要烘焙的地图，默认采用工程配置。控制台先给出本次构建日志，成功后返回 ZIP 路径、SHA-256、完整提交和启动文件。接收者解压整个 ZIP 后阅读 `PLAYTEST.md` 并启动游戏。`playtest-manifest.json` 可用于核对每个运行文件。收到试玩反馈后记录对应提交、实际操作、观察与期望，再生成下一版。
 ### 接续正在启动的编辑器
 
-`project.open_editor` 成功时返回编辑器 PID 和工程。多个客户端同时打开时，`editor_open_in_progress` 表示另一客户端正在启动。若 UE 进程已存在而监听尚未就绪，`editor_start_pending` 会在能唯一识别进程时返回 PID。稍后对同一工程重试该动作，并用 `editor.get_project_identity` 核对身份。`editor_port_in_use` 表示端口上已有别的工程或进程，`editor_build_id_mismatch` 提示按选定引擎重新编译对应模块。
+`project.open_editor` 默认 Mode=auto，复用当前会话，冷启动采用离屏模式。请求 Mode=window 或 project.play 时，受管离屏会话会先保存再以窗口模式打开。可见窗口不会因自动化请求降级。成功时返回编辑器 PID、模式和工程。多个客户端同时打开时，`editor_open_in_progress` 表示另一客户端正在启动。若 UE 进程已存在而监听尚未就绪，`editor_start_pending` 会在能唯一识别进程时返回 PID。稍后对同一工程重试该动作，并用 `editor.get_project_identity` 核对身份。`editor_port_in_use` 表示端口上已有别的工程或进程，`editor_build_id_mismatch` 提示按选定引擎重新编译对应模块。
 
 ### C++ navigation on UE 5.9
 
@@ -121,7 +121,9 @@ On an interactive Windows desktop, submit `project.build` with `Execution=backgr
 
 Read `project.development_status` with `operationId` and `waitSeconds` (0–55), or `relay.cmd build-status -Project <file> -OperationId <id> -WaitSeconds 45`. With a wait and no ID this finds the latest build. Query success means the receipt exists. Wait through queued/running and inspect succeeded/failed/unknown. The detailed local record in `Saved/PlayableRelay/Development/builds/<id>.json` retains input digest, parameters, phases, logs and module evidence beyond recent history. Unknown outcomes require inspection. A terminal process exit 5 or 9666 without source diagnostics permits one background serial recovery. Unrelated source edits cannot reset a repeated failure.
 
-Ordinary builds reuse the bound clang database or defer generation. Explicit `project.prepare_cpp_index` selects the IDE database under `Intermediate/PlayableRelay/clangd` via optional EngineRoot and Target. On installed UE 5.9 the generator can change shared UBT responses even with a separate JSON output folder. Auto builds never invoke it. A preflight can read an unambiguous prior MSVC unit into private snapshots for advisory checks. Only a verified clang database can gate an incremental .cpp-only syntax error. Read the check status and origin. UHT, linker, module and PIE evidence remain separate.
+Use `details=true` or `build-status -Details` to inspect phase durations. Editor milestones are cumulative offsets from restore start. Listener availability, map load and verified map are distinct. The driver dialog estimate requires matching log markers and is included in wall time. Missing fields mean no observation.
+
+Ordinary builds skip clangd checks and database generation. For diagnostics with an active editor, request `CppPreflight=clangd` or `build -Async -CppPreflight clangd` in auto mode. A private MSVC snapshot is advisory. Only a verified database can gate a .cpp-only syntax error. Explicit `project.prepare_cpp_index` can change shared UBT responses on UE 5.9. With that index, definition lookups on one file reuse clangd within one stdio host for up to 90 idle seconds. Changes to other source inputs, build ID or index invalidate the session.
 
 A stale build may report changedInputs. Recognized map choices invalidate play evidence independently of code. Recognized Recast runtime settings can request a reload without UBT. Unknown configuration changes stay conservative. Use the same bound build entry and inspect the result.
 

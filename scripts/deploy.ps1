@@ -28,6 +28,8 @@ param(
     [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
     [ValidateSet('auto','force','serial')][string] $BuildMode,
+    [ValidateSet('off','clangd')][string] $CppPreflight,
+    [switch] $Details,
     [switch] $Async,
     [ValidatePattern('^[a-f0-9]{32}$')][string] $OperationId,
     [ValidateRange(0,55)][int] $WaitSeconds=0,
@@ -272,7 +274,7 @@ try {
         }
         $allowed = @{
             'build-status'=@()
-            'build'=@('EngineRoot','Target','BuildMode','EnvironmentChange'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
+            'build'=@('EngineRoot','Target','BuildMode','CppPreflight','EnvironmentChange'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
             'find-object'=@('EngineRoot','Name','Map','ReportDir');
             'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
             'discover-editor-tools'=@('EngineRoot','ReportPath','Probe')
@@ -281,6 +283,7 @@ try {
         if ($Action -eq 'build' -and $Async) { $request.Execution='background' }
         if ($Action -eq 'build-status') {
             $request.waitSeconds=$WaitSeconds
+            if ($Details) { $request.details=$true }
             if ($OperationId) { $request.operationId=$OperationId }
         }
         foreach ($key in $allowed[$Action]) { if ($PSBoundParameters.ContainsKey($key) -and $PSBoundParameters[$key]) { $request[$key]=[string]$PSBoundParameters[$key] } }

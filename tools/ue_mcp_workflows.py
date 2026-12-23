@@ -1,15 +1,14 @@
 """Register this project's build and validation workflows on its UEEditorMCP server."""
-from functools import partial
+from functools import lru_cache, partial
 from hashlib import sha256
 import json
-import importlib.util
 import os
 import re
 from pathlib import Path
 import subprocess
 import sys
 import time
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from uuid import uuid4
 from contextlib import contextmanager, ExitStack
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -81,7 +80,7 @@ def resolve_engine(project, engine):
 WORKFLOWS = {
     'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
-    'build': ('Reuse or checkpoint, build and resume. Prefer Execution=background. Query project.development_status by operationId.', ('EngineRoot','Target','Restart','EnvironmentChange','BuildMode')),
+    'build': ('Reuse or checkpoint, build and resume. Prefer Execution=background. Query project.development_status by operationId.', ('EngineRoot','Target','Restart','EnvironmentChange','BuildMode','CppPreflight')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode','Map')),
@@ -270,6 +269,14 @@ def run_capture(project, action, params):
         stack.close()
 
 
+@lru_cache(maxsize=1)
+def navigation_client(verified):
+    # Staging paths may change between calls on long Windows paths.
+    client = ModuleType('relay_cpp_lookup')
+    exec(compile(verified,'ue_locate_cpp.py','exec'),client.__dict__)
+    return client
+
+
 def locate_cpp_definition(project, params):
     required = {'SourceFile', 'Line', 'Symbol'}
     if (not isinstance(params, dict) or not required <= params.keys() or params.keys() - required - {'EngineRoot', 'Target'}
@@ -286,13 +293,13 @@ def locate_cpp_definition(project, params):
         with powershell_runtime(project) as (root, manifest):
             name = 'tools/ue_locate_cpp.py'
             script = extended_path(root / name)
-            if sha256(script.read_bytes()).hexdigest() != manifest['files'].get(name):
+            payload = script.read_bytes()
+            if sha256(payload).hexdigest() != manifest['files'].get(name):
                 raise ValueError('The installed clangd client differs from the release manifest.')
-            spec = importlib.util.spec_from_file_location('relay_cpp_lookup', script)
-            client = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(client)
+            client = navigation_client(payload)
             result = client.locate(SimpleNamespace(file=Path(receipt['source']), compile_db=Path(receipt['database']).parent,
                                                    clangd=receipt.get('clangd', 'clangd'), timeout=240,
+                                                   session_key=build.get('sessionKey'),
                                                    line=params['Line'], symbol=params['Symbol']))
         return {'success': True, 'receipt': dict(result, target=receipt['target'], log=receipt['log'])}
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -427,10 +434,10 @@ def register(server, project):
         raise ValueError('Configure an existing .uproject as the UEEditorMCP target.')
     from ue_native_mcp import register_native
     register_native(server, project, ActionDef)
-    def open_locked(params):
+    def open_locked(params, *, restoring=False):
         if not isinstance(params,dict):
             return development.blocked('invalid_workflow_arguments','Read project.open_editor schema.')
-        if (set(params)-{'EngineRoot','Map','Mode'} or params.get('Mode','window') not in ('window','offscreen')
+        if (set(params)-{'EngineRoot','Map','Mode'} or params.get('Mode','auto') not in ('auto','window','offscreen')
                 or not all(isinstance(v,str) and v for v in params.values())):
             return development.blocked('invalid_workflow_arguments','Check the editor mode, engine and map.')
         if 'Map' in params:
@@ -443,11 +450,19 @@ def register(server, project):
             return development.blocked('project_busy','Inspect bound processes before launching.', pids=[p['pid'] for p in rows])
         if rows and development.read(project,'closing').get('identity') == development.owner(rows[0]):
             return development.blocked('exit_pending','Inspect the existing shutdown request.',pid=rows[0]['pid'])
-        if rows and params.get('Map'):
+        # Keep existing desktop sessions visible. An explicit window request
+        # (including interactive PIE) can promote a managed offscreen editor.
+        promote = bool(rows and rows[0]['offscreen'] and params.get('Mode')=='window')
+        params = dict(params,Mode='window' if promote or (rows and not rows[0]['offscreen'])
+                      or params.get('Mode')=='window' else 'offscreen')
+        if rows and (params.get('Map') or promote):
             live = invoke('editor.get_project_identity', {})
-            if (live.get('pid')==rows[0]['pid'] and live.get('editor_map')
-                    and live['editor_map']!=params['Map']):
-                closed = development.shutdown(project,rows[0],invoke,'auto')
+            if not live.get('success') or live.get('pid')!=rows[0]['pid'] or not live.get('editor_map'):
+                return development.blocked('editor_identity_mismatch','Check the active project listener.')
+            if promote or live['editor_map']!=params['Map']:
+                if promote and 'Map' not in params and live['editor_map'].startswith('/Game/'):
+                    params['Map'] = live['editor_map']
+                closed = development.shutdown(project,rows[0],invoke,'offscreen' if promote else 'auto')
                 if not closed.get('success'):
                     return closed
         result = run_workflow(project, 'open-editor', params)
@@ -462,6 +477,9 @@ def register(server, project):
                 return pending
             if receipt.get('status') == 'started':
                 development.save(project, 'owner', identity=development.owner(rows[0]))
+            receipt['mode'] = 'offscreen' if rows[0]['offscreen'] else 'window'
+            if restoring:
+                receipt['startTicks'] = rows[0].get('start')
         return result
 
     def invoke(name, args):
@@ -476,14 +494,14 @@ def register(server, project):
     def build(params):
         try:
             return development.rebuild(project, params, partial(run_workflow, project),
-                                       invoke, open_locked, resolve_engine)
+                                       invoke, partial(open_locked,restoring=True), resolve_engine)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
             return development.blocked('build_state_unknown', str(exc)[:350])
 
     def status(params):
         try:
-            if 'waitSeconds' in params or (params.get('operationId') and development.read(project,worker.key(params['operationId']))):
-                return worker.query(project,params.get('operationId'),params.get('waitSeconds',0))
+            if 'waitSeconds' in params or params.get('details') or (params.get('operationId') and development.read(project,worker.key(params['operationId']))):
+                return worker.query(project,params.get('operationId'),params.get('waitSeconds',0),params.get('details',False))
             if params.get('operationId'):
                 return development.lookup(project,params['operationId'])
             queued = worker.pending(project)
@@ -579,6 +597,7 @@ def register(server, project):
     server.register_host_action(ActionDef(id='project.development_status', command='project_development_status',
         tags=('project','build'), description='Inspect build freshness, process ownership and last operation/play.',
         input_schema={'type':'object','properties':{'operationId':{'type':'string','pattern':'^[a-f0-9]{32}$'},
+                      'details':{'type':'boolean','description':'Include build phase timings.'},
                       'waitSeconds':{'type':'integer','minimum':0,'maximum':55,'description':'Wait for this ID or latest build. Check operation.outcome.'}},
                       'additionalProperties':False}, risk='low'), status)
 
@@ -619,6 +638,8 @@ def register(server, project):
         if action == 'discover-editor-tools':
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'build':
+            schema['properties']['CppPreflight'].update(enum=['off','clangd'],default='off',
+                description='Optional cold diagnostics for auto builds. Not required for compilation.')
             schema['properties']['Execution']={'type':'string','enum':['sync','background'],
                 'description':'Background returns an ID immediately. Wait in short calls until outcome is succeeded, failed or unknown.'}
             schema['properties']['BuildMode'].update(enum=['auto','force','serial'],default='auto',
@@ -628,7 +649,8 @@ def register(server, project):
             schema['properties']['EnvironmentChange'].update(minLength=8,maxLength=240,
                 description='Only after resolving an external failure. State what changed. Never retry an uncertain operation.')
         if action == 'open-editor':
-            schema['properties']['Mode']['enum'] = ['window','offscreen']
+            schema['properties']['Mode'].update(enum=['auto','window','offscreen'],default='auto',
+                description='Auto reuses the session or opens offscreen. Use window for visible interaction.')
         if action == 'install-template-assets':
             schema['required'] = ['Template']
         if action == 'find-object':

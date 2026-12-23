@@ -93,6 +93,9 @@ with tempfile.TemporaryDirectory() as temp:
     assert server.actions['project.build'].input_schema['properties']['BuildMode']['enum']==['auto','force','serial']
     assert server.actions['editor.checkpoint_packages'].input_schema['required']==['expected_pid','map']
     assert server.actions['project.build'].input_schema['properties']['Restart']['default']=='auto'
+    assert server.actions['project.build'].input_schema['properties']['CppPreflight']['default']=='off'
+    assert server.actions['project.open_editor'].input_schema['properties']['Mode']['default']=='auto'
+    assert server.actions['project.development_status'].input_schema['properties']['details']['type']=='boolean'
     assert server.actions['project.close_editor'].input_schema['required']==['pid']
     start = server.actions['project.check_game_start']
     assert start.input_schema['additionalProperties'] is False
@@ -164,6 +167,23 @@ with tempfile.TemporaryDirectory() as temp:
     with patch.dict('os.environ', {'SystemRoot':'C:/Windows'}), patch.object(workflows.subprocess,'run',return_value=result), patch.object(workflows.development,'processes',return_value=[]):
         response = server.actions['project.open_editor'].handler({})
         assert response['error'] == pending['error'] and response['pid'] == 4242 and response['receipt'] == pending
+    editor = dict(pid=42,start='15',exe='Editor',role='editor',offscreen=True)
+    with patch.object(workflows, 'run_workflow',return_value=dict(success=False,error='probe')) as run, \
+            patch.object(workflows.development,'processes',return_value=[]) as rows, \
+            patch.object(workflows.development,'shutdown',return_value=dict(success=True)) as close, \
+            patch.object(server,'_execute_action',create=True,return_value=observe(42,'/Game/Test')):
+        open_editor = server.actions['project.open_editor'].handler
+        assert open_editor({})['error']=='probe'
+        assert run.call_args.args[2]['Mode']=='offscreen'
+        rows.return_value = [dict(editor,offscreen=False)]
+        open_editor({'Mode':'offscreen'})
+        assert run.call_args.args[2]['Mode']=='window'
+        rows.return_value = [editor]
+        open_editor({})
+        assert run.call_args.args[2]['Mode']=='offscreen' and not close.called
+        open_editor({'Mode':'window'})
+        assert close.call_args.args[-1]=='offscreen'
+        assert run.call_args.args[2]==dict(Mode='window',Map='/Game/Test')
     (runtime / files[0]).write_text('tampered', encoding='utf-8')
     assert capture.handler({})['error'] == 'project_capture_unavailable'
 print('WORKFLOW_SCHEMA_OK')

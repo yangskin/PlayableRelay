@@ -101,10 +101,11 @@ async def check(project, output, probe=None):
         definitions = [('FRelayChecksModule', 'IMPLEMENT_MODULE(FRelayChecksModule', 'RelayChecks.h'),
                        ('HasBegunPlay', 'World->HasBegunPlay()', 'World.h')] if empty else [('HasWon', 'SetCollected(HasWon())', 'RelaySample.h'),
                                          ('SetActorEnableCollision', 'SetActorEnableCollision(false)', 'Actor.h')]
-        for symbol, snippet, header in definitions:
+        for i, (symbol, snippet, header) in enumerate(definitions):
             line = next(i for i, text in enumerate(source, 1) if snippet in text)
             found = (await action('project.locate_cpp_definition', {'SourceFile': cpp, 'Symbol': symbol, 'Line': line}, symbol))['receipt']
             assert Path(found['clangd']) == server, found
+            assert found['sessionReused'] == bool(i), found
             assert any(Path(item['file']).name == header and item['line'] > 0 for item in found['locations']), found
 
         log = output / 'ide-clangd.log'
