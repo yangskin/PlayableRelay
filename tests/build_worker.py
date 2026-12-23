@@ -53,6 +53,7 @@ with TemporaryDirectory() as root:
         record = worker.query(project,token)['operation']
         assert record['outcome']=='failed' and record['ubtCount']==2 and record['mode']=='serial',record
         source.write_text('int n = 2;')
+        assert dev.status(project)['buildAction']=='fix_failure'
         assert dev.rebuild(project,{},fail,None,None)['error']=='unchanged_build_failure'
         assert len(calls)==2
         for i in range(27):
@@ -83,6 +84,7 @@ with TemporaryDirectory() as root:
         assert cpp.after_build(project,{},files,context,generate)['status']=='generated'
         assert cpp.after_build(project,{},changed,context,None)['status']=='reused'
         def check(command,**options):
+            assert '--check-locations=false' in command and options['timeout']==75
             options['stdout'].write((str(db)+'\n'+syntax).encode())
             return type('Result',(),{'returncode':1})
         with patch.object(cpp.subprocess,'run',check):

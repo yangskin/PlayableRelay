@@ -429,9 +429,11 @@ def status(project, resolve=None):
     plan = 'wait' if last.get('state')=='active' else decision(project, rows, state, {}, resolve)
     if last.get('outcome')=='unknown' and last.get('kind')=='build':
         plan = 'inspect'
-    if (attempt.get('blocked') and attempt.get('source')==fingerprint(project)
-            and not attempt.get('params',{}).get('Target')):
-        plan = 'fix_failure'
+    if (plan!='wait' and attempt.get('blocked') and not attempt.get('params',{}).get('Target')):
+        inventory = {}
+        if (attempt.get('source')==fingerprint(project,inventory=inventory)
+                or attempt.get('crashScope')==cpp.rules_key(inventory,attempt.get('params',{}))):
+            plan = 'fix_failure'
     return dict(success=True, build=state, buildAction=plan,
                 uncertain=[row['id'] for row in pending],
                 lastStart={k:startup.get(k) for k in ('status','report','entry')} if startup else None,
@@ -539,13 +541,16 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
                     save(project,'resume')
                 return dict(success=True, exitCode=0, action='build', receipt=summary,
                             stdout='REUSED build='+built['id']+' '+plan)
-    if plan=='build' and resolve and built.get('context') and built.get('inputs'):
+    if plan=='build' and resolve and built.get('context') and built.get('inputs') and rows and mode=='auto':
         worker.stage(project,'preflight')
         check = cpp.check(project,params,before,built,resolve,token)
         worker.stage(project,'checked',clangd=check)
-        if check['status']=='syntax_error' and mode=='auto':
+        if check['status']=='syntax_error':
             return blocked('clangd_syntax_error','Correct the indicated syntax. Use force for a confirmed clangd mismatch.',
                            receipt=dict(id=token,issues=[check['first']],ubtInvoked=False))
+    elif plan=='build' and not (mode=='serial' and worker.latest(project).get('firstAttempt')):
+        reason = 'cold' if not built.get('inputs') else 'no_editor' if not rows else 'explicit_mode'
+        worker.stage(project,'checked',clangd=dict(status=reason,checked=0))
     if rows:
         worker.stage(project,'checkpoint',previousPid=rows[0]['pid'])
         closed = shutdown(project, rows[0], invoke, policy, remember=True)

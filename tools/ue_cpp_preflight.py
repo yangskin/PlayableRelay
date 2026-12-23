@@ -118,8 +118,8 @@ def check(project,params,files,built,resolve,token):
     start = time.monotonic()
     report = dict(status='unavailable',checked=0)
     try:
-        changed = sorted(p for p,h in files.items() if built['inputs'].get(p)!=h)
-        candidates = [p for p in changed if p.lower().endswith('.cpp')]
+        changed = sorted(p for p in files.keys() | built['inputs'].keys() if built['inputs'].get(p)!=files.get(p))
+        candidates = [p for p in changed if p in files and p.lower().endswith('.cpp')]
         if not candidates:
             report['status']='no_changed_cpp'
             return report
@@ -130,20 +130,19 @@ def check(project,params,files,built,resolve,token):
             return report
         available = units(receipt)
         report.update(status='not_indexed',changed=len(candidates))
-        for relative in candidates[:3]:
+        # One cold UE preamble can already cost more than an incremental UBT
+        # invocation. Bound the work to the most recently edited indexed unit.
+        for relative in sorted(candidates,key=lambda p:(project.parent/p).stat().st_mtime_ns,reverse=True):
             source = (project.parent/relative).resolve(strict=True)
             if source not in available or not source.is_relative_to(project.parent):
                 continue
-            left = 30-(time.monotonic()-start)
-            if left<=0:
-                report['status']='budget'
-                break
+            report['file'] = relative
             log = state.directory(project)/'builds'/f'{token}-{report["checked"]}.clangd.log'
             with log.open('wb') as stream:
-                proc = subprocess.run([receipt['clangd'],'--check='+str(source),'--tweaks=none',
+                proc = subprocess.run([receipt['clangd'],'--check='+str(source),'--tweaks=none','--check-locations=false',
                                        '--compile-commands-dir='+str(Path(receipt['database']).parent)],
                                       cwd=project.parent,stdout=stream,stderr=subprocess.STDOUT,
-                                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),timeout=min(20,left))
+                                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),timeout=75)
             output = log.read_text('utf8',errors='replace')
             report['checked']+=1
             if (str(receipt['database']).casefold() not in output.casefold()
@@ -158,6 +157,7 @@ def check(project,params,files,built,resolve,token):
                 report['status']='advisory'
                 break
             report['status']='clean'
+            break
     except subprocess.TimeoutExpired:
         report['status']='timeout'
     except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError):
