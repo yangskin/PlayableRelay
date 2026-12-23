@@ -27,6 +27,7 @@ def freeze_responses(database, project, context):
     """MSVC and GenerateClangDatabase overwrite the same Shared.rsp in UE 5.9."""
     entries = json.loads(database.read_text('utf-8-sig'))
     copies = {}
+    visiting = set()
     roots = (project.parent.resolve(), Path(context['engine']).resolve())
     target = database.parent/'responses'
     pattern = re.compile(r'(?<!\S)(?P<prefix>@"|"@|@)(?P<path>[^"\r\n]+?\.rsp)(?P<end>"?)(?=\s|$)',re.I)
@@ -39,7 +40,16 @@ def freeze_responses(database, project, context):
             if not any(source.is_relative_to(root) for root in roots):
                 raise ValueError('Unbound compiler response file')
             if source not in copies:
-                data = source.read_bytes()
+                if source in visiting or len(visiting)>=16:
+                    raise ValueError('Cyclic or deeply nested compiler response files')
+                visiting.add(source)
+                # UE emits command -> .cpp.obj.rsp -> .Shared.rsp. Hash from
+                # the leaves so even the indirect includes stay immutable.
+                raw = source.read_bytes()
+                encoding = ('utf-16' if raw.startswith((b'\xff\xfe',b'\xfe\xff'))
+                            else 'utf-8-sig' if raw.startswith(b'\xef\xbb\xbf') else 'utf-8')
+                data = pattern.sub(replace,raw.decode(encoding)).encode(encoding)
+                visiting.remove(source)
                 digest = sha256(data).hexdigest()
                 target.mkdir(parents=True,exist_ok=True)
                 item = target/(digest+'.rsp')
@@ -67,7 +77,7 @@ def cached(project, files, context):
         return None
     receipt = index['receipt']
     db = project.parent/'Intermediate/PlayableRelay/clangd/compile_commands.json'
-    if 'responses' not in index:
+    if index.get('responseVersion')!=2:
         return None
     for digest in index['responses']:
         if not re.fullmatch('[a-f0-9]{64}',digest):
@@ -99,7 +109,7 @@ def generate(project,params,files,context,workflow):
         responses = freeze_responses(Path(receipt['database']),project,context)
         state.save(project,'cpp-index',rules=rules_key(files,context,True),receipt=receipt,
                    digest=state.digest(Path(receipt['database'])),clang=signature(Path(receipt['clangd'])),
-                   responses=responses)
+                   responses=responses,responseVersion=2)
     return result
 
 

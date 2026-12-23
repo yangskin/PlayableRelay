@@ -71,8 +71,10 @@ with TemporaryDirectory() as root:
     db.parent.mkdir(parents=True)
     rsp = root/'Editor Shared.rsp'
     rsp.write_bytes(b'-clang')
-    db.write_text(json.dumps([dict(file=str(source),command=f'clang-cl @"{rsp}" /c A.cpp'),
-                              dict(file=str(source),arguments=['clang-cl','@'+str(rsp)])]))
+    obj = root/'A.cpp.obj.rsp'
+    obj.write_bytes(f'"A.cpp"\r\n@"{rsp}"\r\n/FIA.h'.encode('utf-8-sig'))
+    db.write_text(json.dumps([dict(file=str(source),command=f'clang-cl @"{obj}"'),
+                              dict(file=str(source),arguments=['clang-cl','@'+str(obj)])]))
     clangd = root/'LLVM/bin/clangd.exe'
     clangd.parent.mkdir(parents=True)
     clangd.touch()
@@ -87,8 +89,11 @@ with TemporaryDirectory() as root:
         assert cpp.after_build(project,{},files,context,generate)['status']=='generated'
         rsp.write_bytes(b'-MSVC')
         frozen = json.loads(db.read_text())
-        copy = Path(frozen[1]['arguments'][1][1:])
-        assert copy.as_posix() in frozen[0]['command'] and copy.read_bytes()==b'-clang'
+        top = Path(frozen[1]['arguments'][1][1:])
+        assert top.as_posix() in frozen[0]['command'] and top!=obj
+        copy = Path(top.read_text('utf-8-sig').splitlines()[1][2:-1])
+        assert copy!=rsp and copy.read_bytes()==b'-clang'
+        assert len(dev.read(project,'cpp-index')['responses'])==2
         assert cpp.after_build(project,{},changed,context,None)['status']=='reused'
         def check(command,**options):
             assert '--check-locations=false' in command and options['timeout']==75
@@ -102,5 +107,8 @@ with TemporaryDirectory() as root:
         copy.write_bytes(b'-clang')
         db.write_text('[]')
         assert cpp.cached(project,changed,context) is None
+        obj.write_bytes(f'@"{obj}"'.encode('utf-16'))
+        db.write_text(json.dumps([dict(file=str(source),command=f'clang-cl @"{obj}"')]))
+        assert cpp.after_build(project,{},files,context,generate)['status']=='unavailable'
 
 print('Background build, serial guard, durable history, clangd and cache contracts passed.')
