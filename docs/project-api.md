@@ -115,9 +115,15 @@ UE 工程操作通过工程绑定的 UEEditor MCP stdio 通道执行。提供原
 
 ### C++ navigation on UE 5.9
 
-The bound UEEditor MCP exposes `project.prepare_cpp_index` for IDEs. It accepts optional `EngineRoot` and `Target`, and returns a project compilation database, entry count, target and UBT log. New workspaces include a root `.clangd` pointing to `Intermediate/PlayableRelay/clangd`. Regenerate the index after changing modules, targets or build rules.
+### Project builds and recovery
 
-For a single definition use `project.locate_cpp_definition` with a project-relative `SourceFile`, one-based integer `Line` and identifier `Symbol`. It generates the source-specific database and returns the clangd executable and version, resolved declaration paths and lines. Existing clients can still call `project.generate_cpp_database` for a single translation unit.
+On an interactive Windows desktop, submit `project.build` with `Execution=background` or `relay.cmd build -Project <file> -Async`. A project-bound worker owns checkpoint, editor exit, UBT, restore and load verification. Synchronous callers keep the original default. A matching pending request joins its ID. A conflicting one reports busy.
+
+Read `project.development_status` with `operationId` and `waitSeconds` (0–55), or `relay.cmd build-status -Project <file> -OperationId <id> -WaitSeconds 45`. With a wait and no ID this finds the latest build. Query success means the receipt exists. Wait through queued/running and inspect succeeded/failed/unknown. The detailed local record in `Saved/PlayableRelay/Development/builds/<id>.json` retains input digest, parameters, phases, logs and module evidence beyond recent history. Unknown outcomes require inspection. A terminal process exit 5 or 9666 without source diagnostics permits one background serial recovery. Unrelated source edits cannot reset a repeated failure.
+
+The bound UEEditor MCP exposes `project.prepare_cpp_index` for IDEs. Optional `EngineRoot` and `Target` select a compilation database under `Intermediate/PlayableRelay/clangd`. A successful build refreshes it when the engine, toolchain, module rules or translation units change. Subsequent builds check up to three changed indexed .cpp files before editor shutdown (30 s total). Only isolated syntax diagnostics from a completed check on .cpp-only edits gate auto builds. Check the local clangd logs for coverage. UHT, linker, module and PIE checks remain separate.
+
+For a single definition use `project.locate_cpp_definition` with a project-relative `SourceFile`, one-based integer `Line` and identifier `Symbol`. It reuses a matching database or generates one for that source and returns the clangd executable and version, resolved declaration paths and lines. Existing clients can still call `project.generate_cpp_database` for a single translation unit.
 
 ## 多工程和既有工程
 

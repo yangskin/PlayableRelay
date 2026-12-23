@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','play',
+    [ValidateSet('help','check','create','inspect','attach','doctor','setup','probe','install-toolchain','build','build-status','play',
                  'test','package-playtest','find-object','handoff','history','save','restore','plan-update','update','rollback','verify','tool-python','prepare-offline','agent-setup','git-service',
                  'plan-project','provision-project','verify-project','review-brief','confirm-brief','start-implementation','sop-validate','sop-run','sop-status','mcp-status','task-begin','task-resume','task-read','compare-evidence','task-checkpoint','task-finish','task-memory','discover-editor-tools',
                  'record-actor-properties','compare-actor-properties','plan-remove-environment','remove-environment','plan-remove-build-tools','remove-build-tools',
@@ -28,6 +28,9 @@ param(
     [string] $EngineRoot = $env:UE_5_9_ROOT,
     [string] $Target,
     [ValidateSet('auto','force','serial')][string] $BuildMode,
+    [switch] $Async,
+    [ValidatePattern('^[a-f0-9]{32}$')][string] $OperationId,
+    [ValidateRange(0,55)][int] $WaitSeconds=0,
     [string] $EnvironmentChange,
     [string] $Map,
     [string] $ReportDir,
@@ -259,7 +262,7 @@ try {
         & $python -I (Join-Path $packageRoot 'tools/mcp_runtime_upgrade.py') @cacheArgs --project $descriptor --package $packageRoot --action $operation
         exit $LASTEXITCODE
     }
-    if ($Action -in 'build','play','test','find-object','package-playtest','discover-editor-tools') {
+    if ($Action -in 'build','build-status','play','test','find-object','package-playtest','discover-editor-tools') {
         $descriptor = Resolve-RelayProject $Project
         $version = (Get-Content -Raw -Encoding UTF8 (Join-Path $packageRoot 'offline/tool-python.lock.json') | ConvertFrom-Json).standalone_archive.version
         $python = Join-Path $env:LOCALAPPDATA "PlayableRelay/runtimes/python-$version/python.exe"
@@ -268,12 +271,18 @@ try {
             exit 2
         }
         $allowed = @{
+            'build-status'=@()
             'build'=@('EngineRoot','Target','BuildMode','EnvironmentChange'); 'play'=@('EngineRoot','Map'); 'test'=@('EngineRoot','ReportDir','TestName');
             'find-object'=@('EngineRoot','Name','Map','ReportDir');
             'package-playtest'=@('EngineRoot','Revision','Destination','ControlsFile','Map');
             'discover-editor-tools'=@('EngineRoot','ReportPath','Probe')
         }
         $request = @{}
+        if ($Action -eq 'build' -and $Async) { $request.Execution='background' }
+        if ($Action -eq 'build-status') {
+            $request.waitSeconds=$WaitSeconds
+            if ($OperationId) { $request.operationId=$OperationId }
+        }
         foreach ($key in $allowed[$Action]) { if ($PSBoundParameters.ContainsKey($key) -and $PSBoundParameters[$key]) { $request[$key]=[string]$PSBoundParameters[$key] } }
         $requestFile = Join-Path ([IO.Path]::GetTempPath()) ('relay-mcp-' + [guid]::NewGuid().ToString('N') + '.json')
         try {
@@ -440,6 +449,7 @@ try {
                     try { $digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prior))).Replace('-','') }
                     finally { $sha.Dispose() }
                     $stockGuides = @(
+                        '7a612b22854d1d18d1ce9465286f9c1a96937db07f2a6871aecfc2fbc813c10b',
                         '2729995ebee6950f41eb28fce2a4ad57af46616802d2a418e4f9af9fb893bf83',
                         'ce2c26cdf0ba6d1c7964a520cd49b826107ec80f8125d45af6a3602430480fad',
                         'a39f7aa797082019a742370a1c0d2a10f6b03756d9a9ed590e6240ee24e14d84',

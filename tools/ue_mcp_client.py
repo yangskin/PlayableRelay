@@ -62,6 +62,8 @@ def main():
             raise ValueError('Expected a JSON object.')
         if opts.workflow or opts.action:
             action = opts.action or 'project.' + opts.workflow.replace('-', '_')
+            if opts.workflow == 'build-status':
+                action = 'project.development_status'
             tool, data = 'ue_actions_run', {'action_id': action, 'params': data}
         else:
             tool = opts.tool

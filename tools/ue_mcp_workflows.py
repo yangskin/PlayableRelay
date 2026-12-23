@@ -17,6 +17,8 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).parent))
 import ue_asset_contract
 import ue_project_state as development
+import ue_build_worker as worker
+import ue_cpp_preflight as cpp
 import ue_game_entry as entry
 
 
@@ -79,7 +81,7 @@ def resolve_engine(project, engine):
 WORKFLOWS = {
     'install-template-assets': ('Install assets and base shared packs from an installed UE Blueprint template such as TP_FirstPersonBP, TP_TopDownBP or TP_VehicleAdvBP.', ('EngineRoot','Template')),
     'install-platforming-template-assets': ('Add the installed UE 5.9 Third Person Platforming blueprint template, shared input, characters and level assets to the bound project. Returns the map and pawn paths. Preserves existing assets and game configuration.', ('EngineRoot',)),
-    'build': ('Reuse current modules or checkpoint, build and resume. Inspect pending operations.', ('EngineRoot','Target','Restart','EnvironmentChange','BuildMode')),
+    'build': ('Reuse or checkpoint, build and resume. Prefer Execution=background. Query project.development_status by operationId.', ('EngineRoot','Target','Restart','EnvironmentChange','BuildMode')),
     'generate-cpp-database': ('Generate the UE Editor compilation database for one project C++ source file. Returns database, source and target.', ('EngineRoot','Target','SourceFile')),
     'prepare-cpp-index': ('Generate the bound Editor target compilation database for project and project plugin source. Returns its stable clangd directory, entry count and UBT log.', ('EngineRoot','Target')),
     'open-editor': ('Open or reuse the bound project editor and wait for its MCP listener.', ('EngineRoot','Mode','Map')),
@@ -272,7 +274,9 @@ def locate_cpp_definition(project, params):
             or type(params['Line']) is not int or params['Line'] < 1 or not isinstance(params['Symbol'], str)
             or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', params['Symbol'])):
         return {'success': False, 'error': 'invalid_cpp_location', 'recovery': 'Supply the project source, one-based line and one identifier.'}
-    build = run_workflow(project, 'generate-cpp-database', {k: v for k, v in params.items() if k not in ('Line', 'Symbol')})
+    build = cpp.navigation(project, params, resolve_engine)
+    if not build:
+        build = run_workflow(project, 'generate-cpp-database', {k: v for k, v in params.items() if k not in ('Line', 'Symbol')})
     if not build['success']:
         return build
     try:
@@ -476,8 +480,13 @@ def register(server, project):
 
     def status(params):
         try:
+            if 'waitSeconds' in params or (params.get('operationId') and development.read(project,worker.key(params['operationId']))):
+                return worker.query(project,params.get('operationId'),params.get('waitSeconds',0))
             if params.get('operationId'):
                 return development.lookup(project,params['operationId'])
+            queued = worker.pending(project)
+            if queued:
+                return dict(worker.query(project,queued['id']),buildAction='wait')
             report = development.status(project, resolve_engine)
             rows = report['processes']
             report['entry'] = entry.plan(project)
@@ -567,7 +576,8 @@ def register(server, project):
                       'additionalProperties':False},risk='moderate'),partial(lifecycle,'close'))
     server.register_host_action(ActionDef(id='project.development_status', command='project_development_status',
         tags=('project','build'), description='Inspect build freshness, process ownership and last operation/play.',
-        input_schema={'type':'object','properties':{'operationId':{'type':'string','pattern':'^[a-f0-9]{32}$'}},
+        input_schema={'type':'object','properties':{'operationId':{'type':'string','pattern':'^[a-f0-9]{32}$'},
+                      'waitSeconds':{'type':'integer','minimum':0,'maximum':55,'description':'Wait for this ID or latest build. Check operation.outcome.'}},
                       'additionalProperties':False}, risk='low'), status)
 
     task = {'type': 'string', 'pattern': '^[a-z][a-z0-9-]{0,63}$', 'description': 'Shared task key used by both clients.'}
@@ -607,6 +617,8 @@ def register(server, project):
         if action == 'discover-editor-tools':
             schema['properties']['Probe'].update(enum=['local', 'fab-public'])
         if action == 'build':
+            schema['properties']['Execution']={'type':'string','enum':['sync','background'],
+                'description':'Background returns an ID immediately. Wait in short calls until outcome is succeeded, failed or unknown.'}
             schema['properties']['BuildMode'].update(enum=['auto','force','serial'],default='auto',
                 description='Use serial (one local action without UBA) only when advised. Force is for regression. Failure guards still apply.')
             schema['properties']['Restart'].update(enum=['auto','offscreen','never','owned'], default='auto',
@@ -629,6 +641,7 @@ def register(server, project):
         definition = ActionDef(id='project.' + name, command='project_' + name, tags=('project', name),
                                description=summary, input_schema=schema, risk='moderate')
         handlers = {'open-editor':partial(lifecycle,'open'), 'build':build,
+                    'prepare-cpp-index':partial(cpp.prepare,project,resolve_engine,partial(run_workflow,project)),
                     'play':partial(game_start,interactive=True), 'test':partial(lifecycle,'test')}
         server.register_host_action(definition, handlers.get(action, partial(run_workflow, project, action)))
     server.register_host_action(ActionDef(id='project.verify_gameplay', command='project_verify_gameplay',

@@ -98,6 +98,7 @@ def check_release(directory):
                      "skills/unreal-asset-reimport/scripts/animation_reimport.py",
                      "skills/unreal-asset-reimport/scripts/static_mesh_reimport.py",
                      "tools/ue_mcp_capture.py", "tools/ue_project_state.py", "tools/ue_game_entry.py", "tools/ue_play_checks.py",
+                     "tools/ue_build_worker.py", "tools/ue_cpp_preflight.py",
                      "tools/ue_live_asset.inl", "tools/ue_game_entry.inl", "tools/ue_pie_observe.inl", "tools/ue_pie_generation.inl",
                      "skills/unreal-validation/references/play.md", "tools/ue_platforming_template.py", "docs/validation/agent-capture/README.md",
                      "docs/validation/agent-capture/video.mp4", "docs/validation/agent-capture/timeline.json",

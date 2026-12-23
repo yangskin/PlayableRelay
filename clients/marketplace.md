@@ -2,7 +2,7 @@
 
 ## 已发布版本
 
-[各客户端 1.0.38](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.38) 内置 [0.2.0.dev46 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev46)。WorkBuddy 个人导入和市场提交使用同一份 ZIP。公开下载与平台审核分开记录。
+[各客户端 1.0.39](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.39) 内置 [0.2.0.dev47 初始化包](https://github.com/yangskin/PlayableRelay/releases/tag/v0.2.0.dev47)。WorkBuddy 个人导入和市场提交使用同一份 ZIP。公开下载与平台审核分开记录。
 
 新建工程使用[纯空关卡](../docs/validation/dev36-empty.md)，未指定场景时不添加示例内容。已有工程保留当前地图和玩法。
 
@@ -10,9 +10,9 @@
 
 ## WorkBuddy 下载与校验
 
-[标准专家 1.0.30](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-expert-1.0.30.zip) 已内置技能。[轻量专家 1.0.30](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-expert-1.0.30-lite.zip) 需配合独立技能使用。下载后请核对[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/EXPERT-SHA256SUMS)。
+[标准专家 1.0.31](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-expert-1.0.31.zip) 已内置技能。[轻量专家 1.0.31](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-expert-1.0.31-lite.zip) 需配合独立技能使用。下载后请核对[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/EXPERT-SHA256SUMS)。
 
-[playablerelay-workbuddy-1.0.38.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-1.0.38.zip) 为 2,803,769 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/SHA256SUMS) 中的 SHA-256 为 `c336d12bc162567ef1e63b3b659b956da232e9a5d12c3f35d050a16865de34e9`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
+[playablerelay-workbuddy-1.0.39.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-1.0.39.zip) 为 2,803,769 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/SHA256SUMS) 中的 SHA-256 为 `c336d12bc162567ef1e63b3b659b956da232e9a5d12c3f35d050a16865de34e9`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
 
 ## 用户怎么安装
 
@@ -20,7 +20,7 @@
 
 | 客户端 | 现在可用的入口 | 上架后的入口 |
 | --- | --- | --- |
-| WorkBuddy | [下载 1.0.38 原始 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-1.0.38.zip)，在「技能 → 添加技能 → 上传技能」扫描并安装 | 「专家·技能·连接器 → 技能 → 技能市场」，搜索「虚幻游戏开发」，点击加号 |
+| WorkBuddy | [下载 1.0.39 原始 ZIP](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-1.0.39.zip)，在「技能 → 添加技能 → 上传技能」扫描并安装 | 「专家·技能·连接器 → 技能 → 技能市场」，搜索「虚幻游戏开发」，点击加号 |
 | Codex | 在 Windows 上直接发送下方安装请求，或使用[本地插件目录](README.md) | 在支持本机执行的桌面端从 OpenAI 插件目录安装 |
 | ChatGPT | 有插件上传权限的工作区可按[客户端指南](README.md)导入，部署需能访问目标 Windows 电脑 | 通过 OpenAI 插件目录获取桌面插件，在本地会话执行 |
 | Claude Code / Claude | Claude Code 使用[本地插件目录](README.md)。Claude 使用单技能 ZIP，Windows 执行端负责部署 | 当前提供手动分发包 |
@@ -31,7 +31,7 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 首次使用 Codex 且尚未安装插件时，可发送包含公开安装指南的请求。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.38/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.38 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.39/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.39 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 完成标志是独立验证返回 `ready`、`nextAction` 为 `null`，并给出工程目录和 `.uproject` 路径。打开这个目录后即可说「帮我保存并同步」。Git LFS 还原覆盖已提交并推送的文件。未跟踪文件和编辑器中尚未保存的改动需要另行保存。[远端验收记录](../docs/validation/workbuddy-readme-105.md)
 
@@ -41,14 +41,14 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 | 文件 | 用途 |
 | --- | --- |
-| `playablerelay-workbuddy-1.0.38.zip` | WorkBuddy 开放平台的「技能」资产。ZIP 顶层仅有 `playablerelay-start/` |
-| `playablerelay-chatgpt-plugin-1.0.38.zip` | OpenAI 公共目录的便携插件，供 ChatGPT 和 Codex 使用。ZIP 根目录包含 `plugin.json` |
-| `playablerelay-client-catalog-1.0.38.zip` | Codex CLI 与 Claude Code 本地安装测试。先解压到长期保留的目录，再执行[安装命令](README.md) |
-| `playablerelay-claude-skill-1.0.38.zip` | Claude 个人或工作区上传，包含一个技能目录 |
+| `playablerelay-workbuddy-1.0.39.zip` | WorkBuddy 开放平台的「技能」资产。ZIP 顶层仅有 `playablerelay-start/` |
+| `playablerelay-chatgpt-plugin-1.0.39.zip` | OpenAI 公共目录的便携插件，供 ChatGPT 和 Codex 使用。ZIP 根目录包含 `plugin.json` |
+| `playablerelay-client-catalog-1.0.39.zip` | Codex CLI 与 Claude Code 本地安装测试。先解压到长期保留的目录，再执行[安装命令](README.md) |
+| `playablerelay-claude-skill-1.0.39.zip` | Claude 个人或工作区上传，包含一个技能目录 |
 
 ## WorkBuddy 开放平台
 
-**虚幻游戏开发专家**可选[标准包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-expert-1.0.30.zip)或[轻量包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.38/playablerelay-workbuddy-expert-1.0.30-lite.zip)。包内包含 [专家配置](workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.38。轻量版 `-lite.zip` 按需安装技能。专家优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
+**虚幻游戏开发专家**可选[标准包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-expert-1.0.31.zip)或[轻量包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-expert-1.0.31-lite.zip)。包内包含 [专家配置](workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.39。轻量版 `-lite.zip` 按需安装技能。专家优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
 
 Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩库差异改变 ZIP 摘要。用户安装时无需准备这个环境。从已验证的客户端包运行 `uv run --locked --managed-python --python 3.15.2 python tools/package_workbuddy_expert.py`，再运行 `uv run --locked --managed-python --python 3.15.2 --with pyyaml python tests/workbuddy_expert.py`。[提示词审阅稿与对话用例](workbuddy-expert-review.md)供原生客户端验收使用。
 
@@ -60,7 +60,7 @@ Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩�
 
 1. 登录[开放平台](https://open.workbuddy.cn/)，按实际情况办理个人、企业或组织主体认证，确认发布主体与开发者名称。[入驻说明](https://open.workbuddy.cn/docs/onboarding)
 2. 创建「技能」资产，上传 WorkBuddy ZIP。平台从 `playablerelay-start/SKILL.md` 的 YAML 头读取展示信息。核对下表、使用示例和版本。若解析失败，先检查顶层目录和 UTF-8 YAML，再按平台文档排查。[技能结构与市场入口](https://open.workbuddy.cn/docs/skill#技能市场)
-3. 在客户端测试原包，核对「我的技能」中实际启用的版本为 1.0.38。旧版同名技能可能在扫描通过后继续生效。先备份旧版并确认归属，再通过客户端处理冲突。检查 `release.json` 指向内置 XZ 包，`init-release.json` 指向 dev46，并核对全部发行文件。[历史问题](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-105-import-over-a-previous-installation)
+3. 在客户端测试原包，核对「我的技能」中实际启用的版本为 1.0.39。旧版同名技能可能在扫描通过后继续生效。先备份旧版并确认归属，再通过客户端处理冲突。检查 `release.json` 指向内置 XZ 包，`init-release.json` 指向 dev46，并核对全部发行文件。[历史问题](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-105-import-over-a-previous-installation)
 4. 完成平台要求的资料和能力配置，提交审核。审核通过后发布，再从市场搜索并安装，复测原句部署。记录资产链接、版本、ZIP 摘要、审核回执和实际安装结果。[平台发布流程](https://open.workbuddy.cn/docs)
 
 | 字段 | 本次填写内容 |
@@ -69,7 +69,7 @@ Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩�
 | `display_name` / `display_name_en` | 虚幻游戏开发 / PlayableRelay Unreal AI Setup |
 | `description` | 由[共享技能](playablerelay-start/SKILL.md)提供英文触发说明，识别 UE、UE5、Unreal、虚幻和虚幻引擎等常用说法 |
 | `description_zh` / `description_en` | 由[展示信息](marketplace.json)生成中英文简介 |
-| `version` / `author` | `1.0.38` / `PlayableRelay`。后者为项目发布标签，提交前需要与实际认证主体核对 |
+| `version` / `author` | `1.0.39` / `PlayableRelay`。后者为项目发布标签，提交前需要与实际认证主体核对 |
 | `examples_zh` / `examples_en` | 每种语言三条，分别用于搭建环境、创建首个项目和检查已有项目 |
 
 在平台预览中核对[头像](playablerelay-smile-clean-512.png)、能力介绍和「试试这样问」。
@@ -93,12 +93,12 @@ Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩�
 ## OpenAI 公共目录和 Codex 本地安装
 
 1. 在 [OpenAI Plugins](https://platform.openai.com/plugins) 选择拥有插件的组织、项目和已验证发布身份。提交人需要组织所有者权限或 Apps Management Write。[官方提交流程](https://developers.openai.com/plugins/deploy/submission)
-2. 选择 **Skills only**，上传 `playablerelay-chatgpt-plugin-1.0.38.zip`。插件通过技能调用本地 PowerShell，在生成的 UE 工程中配置 MCP。当前上传包自身只声明技能，`extensions.com.openai.requires_local_executor` 为 `true`。如果将来直接在插件内注册本机 MCP 服务，需要先核对本地 MCP 的提交资格。[桌面插件要求](https://developers.openai.com/plugins/deploy/desktop-only)
+2. 选择 **Skills only**，上传 `playablerelay-chatgpt-plugin-1.0.39.zip`。插件通过技能调用本地 PowerShell，在生成的 UE 工程中配置 MCP。当前上传包自身只声明技能，`extensions.com.openai.requires_local_executor` 为 `true`。如果将来直接在插件内注册本机 MCP 服务，需要先核对本地 MCP 的提交资格。[桌面插件要求](https://developers.openai.com/plugins/deploy/desktop-only)
 3. 核对 Developer Tools 分类、发布者、图标、官网、支持链接和启动示例。按控制台提示完成检查和审核，获批后发布。ChatGPT 与 Codex 共用公共目录。本地插件目录用于开发和团队分发。[插件包装规范](https://developers.openai.com/plugins/build/plugins) · [目录与分发](https://developers.openai.com/codex/plugins/)
 
 ## 构建和复核
 
-将已发布的 `playablerelay-init-0.2.0.dev46.zip` 放在 `dist/skills/`，或为构建和测试命令传入相同的 `--init-archive`。维护者从仓库根目录执行以下命令。仅用户安装时无需预装这些开发工具。
+将已发布的 `playablerelay-init-0.2.0.dev47.zip` 放在 `dist/skills/`，或为构建和测试命令传入相同的 `--init-archive`。维护者从仓库根目录执行以下命令。仅用户安装时无需预装这些开发工具。
 
 ```powershell
 uv run --locked --managed-python --python 3.15.2 python tools/package_client_skills.py --marketplace

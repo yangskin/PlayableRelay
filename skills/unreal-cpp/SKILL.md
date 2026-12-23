@@ -12,8 +12,8 @@ Trace the actual entry point and loaded class to its source, target and owning m
 - Use `project.locate_cpp_definition` for symbols. For missing definitions or IDE setup see [Clang and indexing](references/navigation.md).
 - For reflected APIs, renamed fields, module dependencies or plugin exports read [compatibility](references/reflection.md). Identify serialized consumers and Blueprint dependents before changes.
 - For UObject construction, delegates, tasks or teardown read [lifetime](references/lifetime.md).
-- Read the first project.build issue and recovery. After interruption inspect project.development_status by operationId. Retry only after a relevant change or an advised mode change. See [failure checks](references/diagnostics.md).
+- Use project.build with Execution=background. Wait on project.development_status with operationId and waitSeconds=45 until operation.outcome is succeeded, failed or unknown. Omit the ID to recover the latest build. Read the first issue and [recovery](references/diagnostics.md).
 
 Use one authoritative write path. Name values by meaning and units. Keep brief comments for non-obvious invariants. Remove superseded paths within scope.
 
-Build through `project.build` or its `relay.cmd build -Project "<descriptor>"` client. Current modules are reused. Inspect the operation ID after interruption. Confirm a fresh load for reflected or module changes. Record target, exit code and diagnostics. Run focused Automation assertions, then [validate](../unreal-validation/SKILL.md) the actual input, state and output in the target map. Report untested targets separately.
+CLI equivalent with the same `-Project "<descriptor>"` on both calls: `relay.cmd build -Async`, then `relay.cmd build-status -OperationId <id> -WaitSeconds 45`. Query success only means the receipt was read. Confirm loaded modules, run focused assertions and [validate](../unreal-validation/SKILL.md) input, state and output in the target map. Report untested targets separately.

@@ -1,0 +1,167 @@
+"""Bound UBT database cache and bounded, conservative translation-unit diagnostics."""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+import ue_project_state as state
+
+
+def rules_key(files, context, units=False):
+    rules = {p:h for p,h in files.items() if p.lower().endswith(('.cs','.uproject','.uplugin','.xml','.ini'))}
+    if units:
+        rules.update({p:None for p in files if p.lower().endswith(('.cpp','.cc','.cxx'))})
+    return sha256(json.dumps([context,rules],sort_keys=True).encode()).hexdigest()
+
+
+def signature(path):
+    stat = path.stat()
+    return [stat.st_size,stat.st_mtime_ns]
+
+
+def cached(project, files, context):
+    index = state.read(project,'cpp-index')
+    if not context or index.get('rules')!=rules_key(files,context,True):
+        return None
+    receipt = index['receipt']
+    db = project.parent/'Intermediate/PlayableRelay/clangd/compile_commands.json'
+    clang = Path(receipt['clangd']).resolve()
+    roots = [Path(os.environ['ProgramFiles'])/'LLVM']
+    if os.getenv('LLVM_PATH'):
+        roots.append(Path(os.environ['LLVM_PATH']))
+    for var in ('ProgramFiles','ProgramFiles(x86)'):
+        if os.getenv(var):
+            roots.extend((Path(os.environ[var])/'Microsoft Visual Studio').glob('*/*/VC/Tools/Llvm/x64'))
+    if (not any(clang==(root/'bin/clangd.exe').resolve() for root in roots)
+            or not clang.is_file() or signature(clang)!=index['clang']
+            or Path(receipt['database'])!=db or not db.is_file() or state.digest(db)!=index['digest']):
+        return None
+    return dict(receipt,reused=True)
+
+
+def generate(project,params,files,context,workflow):
+    receipt = cached(project,files,context)
+    if receipt:
+        return dict(success=True,action='prepare-cpp-index',receipt=receipt,exitCode=0)
+    result = workflow('prepare-cpp-index',params)
+    if result.get('success') and context:
+        receipt = result['receipt']
+        state.save(project,'cpp-index',rules=rules_key(files,context,True),receipt=receipt,
+                   digest=state.digest(Path(receipt['database'])),clang=signature(Path(receipt['clangd'])))
+    return result
+
+
+def prepare(project,resolve,workflow,params):
+    try:
+        if (not isinstance(params,dict) or set(params)-{'Target','EngineRoot'}
+                or not all(isinstance(v,str) for v in params.values())):
+            return state.blocked('invalid_workflow_arguments','Read project.prepare_cpp_index schema.')
+        files = {}
+        state.fingerprint(project,inventory=files)
+        context = state.build_context(project,resolve(project,params.get('EngineRoot')),params.get('Target'))
+        return generate(project,params,files,context,workflow)
+    except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError) as exc:
+        return state.blocked('cpp_index_unavailable',str(exc)[:200])
+
+
+def after_build(project,params,files,context,workflow):
+    started = time.monotonic()
+    try:
+        result = generate(project,params,files,context,workflow)
+        status = ('reused' if result['receipt'].get('reused') else 'generated') if result.get('success') else result.get('error','unavailable')
+    except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError):
+        status = 'unavailable'
+    return dict(status=status,seconds=round(time.monotonic()-started,2))
+
+
+def units(receipt):
+    rows = json.loads(Path(receipt['database']).read_text('utf-8-sig'))
+    return {Path(r['file']).resolve() for r in rows}
+
+
+def navigation(project,params,resolve):
+    try:
+        relative = params['SourceFile'].replace('\\','/')
+        if not re.fullmatch(r'(Source/|Plugins/.+/Source/)[^:]+\.cpp',relative,re.I):
+            return None
+        source = (project.parent/relative).resolve(strict=True)
+        if not source.is_relative_to(project.parent) or source.relative_to(project.parent).as_posix()!=relative:
+            return None
+        files = {}
+        state.fingerprint(project,inventory=files)
+        context = state.build_context(project,resolve(project,params.get('EngineRoot')),params.get('Target'))
+        receipt = cached(project,files,context)
+        if receipt and source in units(receipt):
+            return dict(success=True,receipt=dict(receipt,source=str(source)))
+    except (OSError,KeyError,TypeError,ValueError,RuntimeError,AttributeError,subprocess.SubprocessError):
+        pass
+    return None
+
+
+def diagnostic(output, relative):
+    errors = re.findall(r'^E\[.*?\]\s+\[([^\]]+)\]\s+Line (\d+):\s*(.+)$',output,re.M)
+    # Do not infer syntax from include failures or partial ASTs after UHT changes.
+    if not errors or 'All checks completed' not in output:
+        return None
+    code, line, message = errors[0]
+    if not re.fullmatch(r'expected_(?:expression|semi(?:_after_.*)?|unqualified_id|rbrace|rparen|identifier)',code):
+        return None
+    if any(re.search('include|file_not_found|preamble|pp_|module',e[0]) for e in errors):
+        return None
+    return dict(kind='syntax',file=relative,line=int(line),code=code,detail=message[:150])
+
+
+def check(project,params,files,built,resolve,token):
+    start = time.monotonic()
+    report = dict(status='unavailable',checked=0)
+    try:
+        changed = sorted(p for p,h in files.items() if built['inputs'].get(p)!=h)
+        candidates = [p for p in changed if p.lower().endswith('.cpp')]
+        if not candidates:
+            report['status']='no_changed_cpp'
+            return report
+        context = state.build_context(project,resolve(project,params.get('EngineRoot')),params.get('Target'))
+        receipt = cached(project,files,context)
+        if not receipt:
+            report['status']='refresh_after_build'
+            return report
+        available = units(receipt)
+        report.update(status='not_indexed',changed=len(candidates))
+        for relative in candidates[:3]:
+            source = (project.parent/relative).resolve(strict=True)
+            if source not in available or not source.is_relative_to(project.parent):
+                continue
+            left = 30-(time.monotonic()-start)
+            if left<=0:
+                report['status']='budget'
+                break
+            log = state.directory(project)/'builds'/f'{token}-{report["checked"]}.clangd.log'
+            with log.open('wb') as stream:
+                proc = subprocess.run([receipt['clangd'],'--check='+str(source),'--tweaks=none',
+                                       '--compile-commands-dir='+str(Path(receipt['database']).parent)],
+                                      cwd=project.parent,stdout=stream,stderr=subprocess.STDOUT,
+                                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),timeout=min(20,left))
+            output = log.read_text('utf8',errors='replace')
+            report['checked']+=1
+            if (str(receipt['database']).casefold() not in output.casefold()
+                    or 'All checks completed' not in output or 'fallback command' in output.lower()):
+                report['status']='unconfirmed'
+                break
+            issue = diagnostic(output,relative)
+            if proc.returncode and issue and all(p.lower().endswith('.cpp') for p in changed):
+                report.update(status='syntax_error',first=issue)
+                break
+            if proc.returncode or 'All checks completed, 0 errors' not in output:
+                report['status']='advisory'
+                break
+            report['status']='clean'
+    except subprocess.TimeoutExpired:
+        report['status']='timeout'
+    except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError):
+        report['status']='unavailable'
+    finally:
+        report['seconds']=round(time.monotonic()-start,2)
+    return report

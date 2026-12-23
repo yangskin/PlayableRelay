@@ -200,6 +200,8 @@ jobs:
         run: |
           python tests/development_cycle.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/build_worker.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/workflow_schema.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/native_editor_tools.py
@@ -265,8 +267,9 @@ jobs:
             '43'='c51d1a113d1681f0cb7a3beee1d7a216a11195616a08ddd5b8e77e12fd36be25'
             '44'='7567c8d5508b9b5876c180b2d2b9b2e3fe42ac42aa066fd90c299ede12a4f592'
             '45'='bc010237e17bd09c7a7d1b48e490d9a49f09bcf1011534405ec54ba7c1161bd8'
+            '46'='b1b9339ac3b8af84f93c7220f04bb41d8c776371f5104b5833cd817461738901'
           }
-          foreach ($v in '41','42','43','44','45') {
+          foreach ($v in '41','42','43','44','45','46') {
             $name = "PlayableRelay-0.2.0.dev$v.zip"
             gh release download "v0.2.0.dev$v" --pattern $name --dir $env:RUNNER_TEMP
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
