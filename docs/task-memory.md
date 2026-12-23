@@ -8,7 +8,9 @@ dev46 在 task-begin 和 task-resume 支持显式 mode。开发用 develop，回
 
 首次获准制作多步骤游戏后，遵循 [SDD](../skills/unreal-sdd/SKILL.md) 在绑定的 tasks.md 记录本版简报下的可玩目标，保留用户自己的计划。CLI 只读当前简报完整摘要对应的清单。切换会话或换一种说法不影响该清单。缺失、过大、在线或自定义格式的计划由助手按需查看原件。勾选完毕后仍须核对实际交付证据。小修无需新增清单。
 
-task-checkpoint 用于实际中断，task-finish 只验证单项记录。主控需要根据授权和原始需求决定继续、交付或报告具体阻碍。验证玩法时先核对输入回执、同局位置和实际目标状态。仅凭一次自动输入偏航不能判断关卡设计有误。
+dev48 将用户原话、阶段证据和交付分开。开发时以简短 user_goal 描述任务，把本轮尚未记录的安全原话放入 user_prompts 字符串数组。用户消息单独保存在当前工程忽略同步的 `.playablerelay/mcp/request-log/`。只保留客户端实际传入的内容，敏感信息应在提交前省略。默认不回灌原话。task-resume 开发精简视图默认带一条最近记录，查询或回顾时再展开。
+
+用 task-record 记录阶段成果，参数为 handle、paths、reason、evidence、remaining，确认 recordVerified、id 和所需的 creator_reason_verified。一个 handle 可以继续记录多次，内容相同的重试复用原决定。目标确实达成才带当前 plan.outcomeId。CLI 验证简报、任务表和记录，勾选一个目标并附证据 ID，返回下一项。遇到 check-plan 时读取实际任务表再核对，不重复提交成功的决定。自定义表和在线任务需按工程自身流程维护。旧版 task-finish 的 verified 只说明记录已读回。task-checkpoint 仅用于真实中断。
 
 从 Memory MCP 0.5.13 起，按写入或检索回执的路径和 ID 调用 `memory_read(operation="get", path=..., record_id=...)`。按 `next_line` 和 `next_column` 续读，最后一页的 `next_line` 为 null。任务工具校验每页 ID、完整正文的 UTF-8 SHA-256 和原始决定。新会话只忽略已由工程初始化独立验证过的自检 ID 和正文，普通任务中引用或复制自检文字的记录仍可恢复。
 

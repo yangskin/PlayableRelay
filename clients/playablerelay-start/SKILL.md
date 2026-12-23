@@ -5,7 +5,7 @@ description: Set up or verify Unreal projects on Windows. Recognize UE, UE5, Unr
 
 # Prepare an Unreal workspace
 
-Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev47. For another version follow its matching guide. Reuse the selected project and SDD space.
+Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev48. For another version follow its matching guide. Reuse the selected project and SDD space.
 
 ## Existing workspace
 

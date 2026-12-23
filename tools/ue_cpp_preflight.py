@@ -126,14 +126,73 @@ def prepare(project,resolve,workflow,params):
         return state.blocked('cpp_index_unavailable',str(exc)[:200])
 
 
-def after_build(project,params,files,context,workflow):
+def after_build(project,files,context):
+    """Never run GenerateClangDatabase on the normal compiler's hot path.
+
+    Installed UE 5.9 forces the default intermediate environment even in GCD
+    mode. A different OutputDir only relocates the JSON, not the MSVC inputs.
+    """
     started = time.monotonic()
     try:
-        result = generate(project,params,files,context,workflow)
-        status = ('reused' if result['receipt'].get('reused') else 'generated') if result.get('success') else result.get('error','unavailable')
+        status = 'reused' if cached(project,files,context) else 'deferred'
     except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError):
         status = 'unavailable'
     return dict(status=status,seconds=round(time.monotonic()-started,2))
+
+
+def compiled_unit(project, context, source, token):
+    """Build a private one-file clangd view from a real non-unity MSVC compile.
+
+    No UBT invocation or writes to the build tree. Ambiguous/stale inputs skip
+    the check. Never use the editor IDE database as a scratch file.
+    """
+    root = project.parent.resolve()
+    engine = Path(context['engine']).resolve()
+    relative = source.relative_to(root)
+    base = root
+    if relative.parts[0] == 'Plugins':
+        base = next(p.parent for p in source.parents if p.name == 'Source')
+    elif relative.parts[0] != 'Source':
+        return None
+    folder = base/'Intermediate/Build/Win64'
+    # Limit discovery to the installed Editor's Development output.
+    candidates = []
+    for file in folder.glob('*/UnrealEditor/Development/*/*.cpp.obj.rsp'):
+        if file.name.lower() != (source.name+'.obj.rsp').lower() or file.resolve() != file:
+            continue
+        raw = file.read_bytes()
+        encoding = 'utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+        lines = raw.decode(encoding).splitlines()
+        if not lines or Path(lines[0].strip().strip('"')) != source:
+            continue
+        if not any(line.startswith('/Yu') for line in lines):
+            continue
+        candidates.append(file)
+    if len(candidates) != 1:
+        return None
+    servers = []
+    for var in ('ProgramFiles','ProgramFiles(x86)'):
+        if os.getenv(var):
+            servers.extend((Path(os.environ[var])/'Microsoft Visual Studio').glob('*/*/VC/Tools/Llvm/x64/bin/clangd.exe'))
+    if os.getenv('LLVM_PATH'):
+        servers.append(Path(os.environ['LLVM_PATH'])/'bin/clangd.exe')
+    servers.append(Path(os.environ['ProgramFiles'])/'LLVM/bin/clangd.exe')
+    server = next((p for p in sorted(servers,reverse=True)
+                   if p.is_file() and p.with_name('clang-cl.exe').is_file()), None)
+    if not server or not re.fullmatch('[a-f0-9]{32}',token):
+        return None
+    directory = state.directory(project)/'builds'/(token+'.check')
+    directory.mkdir(parents=True,exist_ok=True)
+    if not directory.resolve().is_relative_to(root):
+        return None
+    db = directory/'compile_commands.json'
+    # /Y- disables consumption of MSVC's binary PCH. The same UBT-generated /FI
+    # headers and module definitions remain available for clang to parse.
+    entry = dict(file=str(source), directory=str(engine/'Engine/Source'),
+                 command=f'"{server.with_name("clang-cl.exe")}" @"{candidates[0]}" /Y-')
+    db.write_text(json.dumps([entry]),encoding='utf-8')
+    freeze_responses(db, project, context)
+    return dict(database=str(db),clangd=str(server),origin='msvc_snapshot')
 
 
 def units(receipt):
@@ -184,17 +243,23 @@ def check(project,params,files,built,resolve,token):
             return report
         context = state.build_context(project,resolve(project,params.get('EngineRoot')),params.get('Target'))
         receipt = cached(project,files,context)
-        if not receipt:
-            report['status']='refresh_after_build'
+        if not receipt and (built.get('context') != context or
+                            rules_key(files,context,True)!=rules_key(built['inputs'],context,True)):
+            report['status']='index_deferred'
             return report
-        available = units(receipt)
+        available = units(receipt) if receipt else set()
         report.update(status='not_indexed',changed=len(candidates))
         # One cold UE preamble can already cost more than an incremental UBT
         # invocation. Bound the work to the most recently edited indexed unit.
         for relative in sorted(candidates,key=lambda p:(project.parent/p).stat().st_mtime_ns,reverse=True):
             source = (project.parent/relative).resolve(strict=True)
-            if source not in available or not source.is_relative_to(project.parent):
+            if not source.is_relative_to(project.parent):
                 continue
+            selected = receipt if source in available else compiled_unit(project, context, source, token)
+            if not selected:
+                continue
+            receipt = selected
+            report['origin'] = receipt.get('origin','clang_database')
             report['file'] = relative
             log = state.directory(project)/'builds'/f'{token}-{report["checked"]}.clangd.log'
             with log.open('wb') as stream:
@@ -209,7 +274,8 @@ def check(project,params,files,built,resolve,token):
                 report['status']='unconfirmed'
                 break
             issue = diagnostic(output,relative)
-            if proc.returncode and issue and all(p.lower().endswith('.cpp') for p in changed):
+            if (proc.returncode and issue and report['origin']=='clang_database'
+                    and all(p.lower().endswith('.cpp') for p in changed)):
                 report.update(status='syntax_error',first=issue)
                 break
             if proc.returncode or 'All checks completed, 0 errors' not in output:

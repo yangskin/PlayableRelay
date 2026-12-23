@@ -155,24 +155,47 @@ def default_ubt_config(path):
             and not root.attrib and not len(root) and not (root.text or '').strip())
 
 
-def build_config(path):
-    # Exclude only runtime entry choices under the UE maps section.
+ENTRY_SETTINGS = {'editorstartupmap','gamedefaultmap','globaldefaultgamemode','serverdefaultmap',
+                  'globaldefaultservergamemode','transitionmap'}
+RELOAD_SETTINGS = {'averagelayerspertile','avglayerspertile','runtimegeneration'}
+
+
+def build_config(path, *, reload_only=False):
+    # Keep unrecognized sections and keys in the conservative build fingerprint.
     lines = []
-    maps = False
+    section = ''
+    pending = None
     data = path.read_bytes()
     try:
         text = data.decode('utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig')
     except UnicodeDecodeError:
         return hashlib.sha256(data).hexdigest()
     for line in text.splitlines():
-        if line.strip().startswith('['):
-            maps = line.strip().lower() == '[/script/enginesettings.gamemapssettings]'
-        if maps and line.partition('=')[0].strip().lower() in {
-                'editorstartupmap','gamedefaultmap','globaldefaultgamemode','serverdefaultmap',
-                'globaldefaultservergamemode','transitionmap'}:
+        if not line.strip():
             continue
+        if line.strip().startswith('['):
+            section = line.strip().lower()
+            pending = None
+            if section in ('[/script/enginesettings.gamemapssettings]', '[/script/navigationsystem.recastnavmesh]'):
+                pending = line
+                continue
+        key, separator, _ = line.partition('=')
+        key = key.strip().lower()
+        if separator and section == '[/script/enginesettings.gamemapssettings]' and key in ENTRY_SETTINGS:
+            continue
+        reload_setting = bool(separator and section == '[/script/navigationsystem.recastnavmesh]' and key in RELOAD_SETTINGS)
+        if reload_setting != reload_only:
+            continue
+        if pending:
+            lines.append(pending)
+            pending = None
         lines.append(line)
     return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
+
+
+def reload_config(project):
+    path = project.parent/'Config/DefaultEngine.ini'
+    return build_config(path, reload_only=True) if path.is_file() else None
 
 
 def fingerprint(project, assets=False, *, inventory=None):
@@ -274,7 +297,11 @@ def current(project, pid=None, running=None):
         if len(rows) != 1 or rows[0]['pid'] != pid:
             return 'editor_unconfirmed'
         row = rows[0]
-        if int(row['start']) < built['completedTicks']:
+        # Process start is DateTime.Ticks. Older receipts used Windows FILETIME.
+        completed = built['completedTicks']
+        if 116444736000000000 <= completed < 504911232000000000:
+            completed += 504911232000000000
+        if int(row['start']) < completed:
             return 'editor_predates_build'
         expected = {project.parent / path for path in files if Path(path).parts[0] == 'Binaries'}
         if not expected:
@@ -284,6 +311,10 @@ def current(project, pid=None, running=None):
             return 'loaded_modules_unconfirmed'
         if built.get('engine') and Path(row['exe']) != Path(built['engine']) / 'Engine/Binaries/Win64/UnrealEditor.exe':
             return 'engine_mismatch'
+        if 'reloadConfig' in built and built['reloadConfig'] != reload_config(project):
+            config = project.parent/'Config/DefaultEngine.ini'
+            if config.is_file() and int(row['start']) < config.stat().st_mtime_ns // 100 + 621355968000000000:
+                return 'runtime_config_changed'
     return 'current'
 
 
@@ -395,14 +426,14 @@ def decision(project, rows, state, params, resolve):
     if state in ('editor_unconfirmed','loaded_modules_unconfirmed','engine_mismatch'):
         return 'inspect'
     built = read(project, 'build')
-    if state not in ('current','editor_predates_build') or not built.get('context') or not resolve:
+    if state not in ('current','editor_predates_build','runtime_config_changed') or not built.get('context') or not resolve:
         return 'build'
     engine = resolve(project, params.get('EngineRoot'))
     if not engine:
         return 'inspect'
     if built['context'] != build_context(project, engine, params.get('Target')):
         return 'build'
-    if state == 'editor_predates_build':
+    if state in ('editor_predates_build','runtime_config_changed'):
         return 'reload'
     return 'reuse' if rows else 'disk_ready'
 
@@ -434,7 +465,15 @@ def status(project, resolve=None):
         if (attempt.get('source')==fingerprint(project,inventory=inventory)
                 or attempt.get('crashScope')==cpp.rules_key(inventory,attempt.get('params',{}))):
             plan = 'fix_failure'
-    return dict(success=True, build=state, buildAction=plan,
+    detail = {}
+    if state == 'source_changed':
+        previous = read(project,'build').get('inputs',{})
+        if previous:
+            now = {}
+            fingerprint(project, inventory=now)
+            changed = sorted(p for p in previous.keys() | now.keys() if previous.get(p)!=now.get(p))
+            detail = dict(changedInputs=changed[:4], changedCount=len(changed))
+    return dict(success=True, build=state, buildAction=plan, **detail,
                 uncertain=[row['id'] for row in pending],
                 lastStart={k:startup.get(k) for k in ('status','report','entry')} if startup else None,
                 processes=[dict(pid=p['pid'], role=p.get('role','editor'), owned=read(project, 'owner').get('identity') == owner(p))
@@ -649,13 +688,13 @@ def build_locked(project, params, workflow, invoke, reopen, policy, token, resol
         return blocked('changed_during_build', 'Rebuild the changed inputs before acceptance.', receipt=summary)
     engine = re.search(r'(?m)^RELAY_ENGINE=([^\r\n]+)', output)
     built = dict(id=token, source=source, modules=artifacts, engine=engine[1].strip() if engine else None,
-                 completedTicks=time.time_ns() // 100 + 116444736000000000)
+                 reloadConfig=reload_config(project), completedTicks=time.time_ns() // 100 + 621355968000000000)
     built['context'] = build_context(project, built['engine'], params.get('Target'))
     built['inputs'] = before
     save(project, 'build', **built)
     worker.stage(project,'index',modules=artifacts,context=built['context'])
     if built['context'] and resolve:
-        indexed = cpp.after_build(project,params,before,built['context'],workflow)
+        indexed = cpp.after_build(project,before,built['context'])
         worker.stage(project,'indexed',index=indexed)
     summary.update(ubtInvoked=True, reused=False)
     save(project, 'attempt', summary=summary)

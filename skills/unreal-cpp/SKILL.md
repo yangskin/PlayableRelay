@@ -5,7 +5,7 @@ description: Change UE C++ or diagnose UHT, compiler, linker and runtime failure
 
 # Develop Unreal C++ in the target project
 
-Batch related changes until the next useful check, such as a reflected type needed for binding or a playable path. Isolate risky compiler changes early. Keep frequently tuned layout, timing and visuals in editable defaults or assets. Validate data-only changes without a C++ rebuild when modules are current.
+If the next step is more related code, keep editing. Build when a new type is needed for placement or binding, before running changed code, or to isolate a specific compiler risk. Reuse current modules for data edits. Keep tuning in assets or defaults.
 
 Trace the actual entry point and loaded class to its source, target and owning module. Check build configuration, plugin choices and engine version. Preserve Runtime and Editor boundaries. For gameplay ownership use [Gameplay](../unreal-gameplay/SKILL.md). For screen ownership use [UI assembly](../unreal-ui-assembly/SKILL.md).
 
@@ -16,4 +16,4 @@ Trace the actual entry point and loaded class to its source, target and owning m
 
 Use one authoritative write path. Name values by meaning and units. Keep brief comments for non-obvious invariants. Remove superseded paths within scope.
 
-CLI equivalent with the same `-Project "<descriptor>"` on both calls: `relay.cmd build -Async`, then `relay.cmd build-status -OperationId <id> -WaitSeconds 45`. Query success only means the receipt was read. Confirm loaded modules, run focused assertions and [validate](../unreal-validation/SKILL.md) input, state and output in the target map. Report untested targets separately.
+CLI equivalent: `relay.cmd build -Async`, then `relay.cmd build-status -OperationId <id> -WaitSeconds 45` with the same project. Confirm loaded modules and continue implementation. [Validate](../unreal-validation/SKILL.md) the playable outcome.

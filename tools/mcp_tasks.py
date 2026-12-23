@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
@@ -119,6 +120,43 @@ def state_file(project, handle):
     return extended_path(project.parent / '.playablerelay/mcp' / ('session-' + handle + '.json'))
 
 
+def private_prompts(args):
+    """Only explicit creator messages belong here. Never infer them from an agent goal."""
+    prompts = args.get('user_prompts', [])
+    if not isinstance(prompts, list) or len(prompts) > 64:
+        raise ValueError('user_prompts must be an array of up to 64 project-safe messages')
+    result = []
+    for prompt in prompts:
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 32768:
+            raise ValueError('Expected a non-empty project-safe message up to 32768 characters')
+        # Defense in depth. The caller must omit sensitive content before sending it.
+        prompt = re.sub(r'(?i)\b(?:bearer\s+|(?:api[_-]?key|password|secret|access_token|token)\s*[:=]\s*)\S+'
+                        r'|(?:sk-|gh[pousr]_)[\w-]{12,}|-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*',
+                        '[redacted]', prompt)
+        result.append(prompt)
+    return result
+
+
+def remember_event(project, handle, task_id, prompts, event, **progress):
+    # Local only, outside project_shared. Stable event names deduplicate a lost reply.
+    root = state_file(project, handle).parent / 'request-log'
+    root.mkdir(exist_ok=True)
+    if root.resolve() != root.parent.resolve() / root.name:
+        raise ValueError('Unbound private request log')
+    key = sha256((handle + ':' + event).encode()).hexdigest()
+    dest = root / (key + '.json')
+    if dest.exists():
+        return
+    data = dict(at=datetime.now(timezone.utc).isoformat(), task_id=task_id,
+                session=sha256(handle.encode()).hexdigest()[:16], prompts=prompts, **progress)
+    tmp = root / (uuid4().hex + '.tmp')
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 async def start(project, args, action, navigation):
     async with task_memory.connect(project, require_record_read=True) as call:
         if action == 'mcp-status':
@@ -127,6 +165,7 @@ async def start(project, args, action, navigation):
         handle = uuid4().hex
         goal = required(args, 'user_goal').replace('\r\n', '\n').replace('\r', '\n')
         read_only = recall_only(action, args)
+        prompts = private_prompts(args) if not read_only else []
         creator_reason = None
         if args.get('creator_reason') is not None:
             creator_reason = required(args, 'creator_reason').replace('\r\n', '\n').replace('\r', '\n')
@@ -138,7 +177,9 @@ async def start(project, args, action, navigation):
         keys = {key: required(ctx, key) for key in ('context_token', 'task_id')}
         token = {'context_token': keys['context_token']}
         # A new task_id would hide earlier decisions. Never pass it to cross-task reads.
-        recent = await memory(call, 'latest_memories', include_scopes=['project_shared'], top_k=10, **token)
+        concise = args.get('view') == 'compact' and not read_only and not args.get('query')
+        recent = await memory(call, 'latest_memories', include_scopes=['project_shared'],
+                              top_k=3 if concise else 10, **token)
         rows = recent['latest_memories']
         if args.get('query'):
             hits = await memory(call, 'search_records', query=required(args, 'query'),
@@ -162,7 +203,7 @@ async def start(project, args, action, navigation):
                     history[rid] = compact_record(content)
                 else:
                     history[rid] = content
-            if len(history) >= 5:
+            if len(history) >= (1 if concise else 5):
                 break
         binding = []
         if not read_only:
@@ -170,6 +211,9 @@ async def start(project, args, action, navigation):
             state = await task_state(project, call, binding)
             if state:
                 navigation.update(state)
+            if prompts:
+                remember_event(project, handle, keys['task_id'], prompts, 'request',
+                               status=action, plan=navigation.get('plan'))
         with state_file(project, handle).open('x', encoding='utf-8') as out:
             json.dump(dict(keys, project=str(project), creator_reason=creator_reason,
                             read_only=read_only, records=records, binding=binding, compact=compact), out)
@@ -196,7 +240,7 @@ def transaction_lock(project, args):
             msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
 
 
-async def complete(project, args, checkpoint, state):
+async def complete(project, args, action, state):
     handle = required(args, 'handle')
     if os.path.normcase(state.pop('project')) != os.path.normcase(str(project)):
         raise ValueError('Task belongs to a different checkout')
@@ -206,6 +250,13 @@ async def complete(project, args, checkpoint, state):
         raise ValueError('This handle is for read-only recall. For development use mode=develop with task-resume.')
     binding = state.pop('binding', None)
     compact = state.pop('compact', False)
+    checkpoint = action == 'task-checkpoint'
+    milestone = action == 'task-record'
+    prompts = private_prompts(args)
+    outcome = args.get('outcomeId')
+    if outcome is not None and (not milestone or not binding or not isinstance(outcome, str)
+                                or not re.fullmatch('[0-9a-f]{16}', outcome)):
+        raise ValueError('Pass the current approved plan outcomeId to task-record only when proven')
     from project_brief import refresh_plan
     async with task_memory.connect(project, require_record_read=True) as call:
         if checkpoint:
@@ -213,11 +264,22 @@ async def complete(project, args, checkpoint, state):
             result = await memory(call, 'checkpoint', task_phase=phase, **state)
             if compact:
                 result = dict(ok=True, operation='checkpoint', task_id=state['task_id'], task_phase=phase)
-            return dict(result, recorded='checkpoint', **refresh_plan(project, binding))
-        body = '\n\n'.join(f'{k}: {required(args, k)}' for k in ('paths', 'reason', 'verified', 'remaining'))
+            progress = refresh_plan(project, binding)
+            if prompts:
+                remember_event(project, handle, state['task_id'], prompts, 'checkpoint:' + phase + json.dumps(prompts),
+                               status='interrupted', phase=phase, **progress)
+            return dict(result, recorded='checkpoint', **progress)
+        fields = dict(args)
+        if isinstance(fields.get('paths'), list) and all(isinstance(p, str) for p in fields['paths']):
+            fields['paths'] = ', '.join(fields['paths'])
+        if milestone:
+            fields['verified'] = required(args, 'evidence')
+        body = '\n\n'.join(f'{k}: {required(fields, k)}' for k in ('paths', 'reason', 'verified', 'remaining'))
+        if outcome:
+            body = 'outcome: ' + outcome + '\n\n' + body
         if creator_reason is not None:
             body = f"creator_reason: {creator_reason}\n\n{body}"
-        marker = 'RelayDecision' + handle
+        marker = 'RelayDecision' + (sha256((handle + '\n' + body).encode()).hexdigest()[:32] if milestone else handle)
         text = marker + '\n\n' + body
         # Also handles a lost write response, even if the original client exited.
         existing = await memory(call, 'search_records', query=marker, **state)
@@ -231,7 +293,16 @@ async def complete(project, args, checkpoint, state):
         content = await task_memory.record_body(independent, saved, rid, **state)
         if text.replace('\r\n', '\n').replace('\r', '\n') != content:
             raise RuntimeError('Decision readback mismatch. Inspect the existing record before retrying.')
-    return {'ok': True, 'verified': True, 'recorded': 'decision', **refresh_plan(project, binding),
+    progress = refresh_plan(project, binding, (outcome, rid) if outcome else None)
+    if outcome and not progress.get('plan', {}).get('progress'):
+        progress.setdefault('plan', {})['progress'] = 'check-plan'
+    if milestone or prompts:
+        remember_event(project, handle, state['task_id'], prompts, marker, status='recorded',
+                       decision=rid, remaining=fields['remaining'], **progress)
+    if milestone:
+        return dict(ok=True, recordVerified=True, id=rid, reused=bool(matches),
+                    creator_reason_verified=creator_reason is not None, **progress)
+    return {'ok': True, 'verified': True, 'recorded': 'decision', **progress,
             'id': rid, 'path': saved, 'task_id': state['task_id'],
             'reused': bool(matches), 'creator_reason_verified': creator_reason is not None,
             'decision_sha256': sha256(text.encode()).hexdigest()}
@@ -255,9 +326,9 @@ async def run(action, project, args):
             if sha256(body.encode()).hexdigest() != digest:
                 raise RuntimeError('Record changed. Refresh with task-resume.')
             return {'ok': True, 'id': rid, 'content': body}
-    if action in ('task-finish', 'task-checkpoint'):
+    if action in ('task-record', 'task-finish', 'task-checkpoint'):
         with transaction_lock(project, args) as state:
-            return await asyncio.wait_for(complete(project, args, action == 'task-checkpoint', state), 120)
+            return await asyncio.wait_for(complete(project, args, action, state), 120)
     status = action == 'mcp-status'
     live = args.get('check_editor') is True
     # Probe separately: losing the editor must not prevent Memory recovery.
@@ -279,7 +350,7 @@ async def run(action, project, args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['mcp-status', 'task-begin', 'task-resume', 'task-read',
-                                           'task-checkpoint', 'task-finish', 'compare-evidence'])
+                                           'task-checkpoint', 'task-record', 'task-finish', 'compare-evidence'])
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--args-file', type=Path)
     options = parser.parse_args()

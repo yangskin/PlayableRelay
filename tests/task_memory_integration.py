@@ -142,13 +142,28 @@ class MemoryIntegration(unittest.TestCase):
             creator_reason = '夜间试玩时，闪烁的提示让玩家看不清台阶。'
             absent = transaction('task-begin', {'user_goal': 'Change A'}, expected=1)
             self.assertIn('creator_reason', absent['memory']['message'])
-            explicit = transaction('task-resume', {'user_goal':'Continue', 'mode':'develop', 'view':'compact'})['memory']
+            explicit = transaction('task-resume', {'user_goal':'Continue', 'mode':'develop', 'view':'compact',
+                'user_prompts':['继续。','保留这一版', 'token=do-not-store']})['memory']
             self.assertFalse(explicit['read_only'])
+            self.assertLessEqual(len(explicit['history']), 1)
+            request_log = project.parent / '.playablerelay/mcp/request-log'
+            private = [json.loads(p.read_text('utf-8')) for p in request_log.glob('*.json')]
+            self.assertIn(['继续。','保留这一版','[redacted]'], [e['prompts'] for e in private])
+            self.assertNotIn('保留这一版', json.dumps(explicit, ensure_ascii=False))
             point = transaction('task-checkpoint', {'handle':explicit['handle'], 'task_phase':'implementation'})
             self.assertEqual(point['recorded'], 'checkpoint')
             self.assertNotIn('task_context', point)
             readonly = transaction('task-resume', {'user_goal':'Recap', 'mode':'recall', 'creator_reason':None})['memory']
             self.assertTrue(readonly['read_only'])
+            milestone = dict(handle=explicit['handle'], paths=['Design/Brief.md'], reason='Playtest',
+                             evidence='Entry checked', remaining='Movement')
+            recorded = transaction('task-record',milestone)
+            self.assertTrue(recorded['recordVerified'])
+            self.assertEqual(transaction('task-record',milestone)['id'], recorded['id'])
+            next_record = transaction('task-record',dict(milestone, evidence='Movement checked', remaining='none'))
+            self.assertNotEqual(next_record['id'],recorded['id'])
+            transaction('task-record',dict(milestone,handle=readonly['handle']), expected=1)
+            transaction('task-record',dict(milestone,outcomeId='bad'), expected=1)
             transaction('task-checkpoint', {'handle':readonly['handle'], 'task_phase':'implementation'}, expected=1)
             transaction('task-resume', {'user_goal':'Change', 'mode':'invalid'}, expected=1)
             invalid = transaction('task-begin', {'user_goal': 'Change B', 'creator_reason': creator_reason}, expected=1)

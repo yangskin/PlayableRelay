@@ -75,7 +75,7 @@ For first implementation follow unreal-gameplay. Require a creator-authored or c
 
 ### Recover decisions and protect creative control
 
-Follow project AGENTS.md for task-begin or task-resume before edits, including docs. Require memory.ok, writable private handle and matching creator_reason. Keep recaps read-only. Use task-checkpoint only on interruption. Before saving or reporting verified work use task-finish. Require verified=true and ID, plus creator_reason_verified=true for a quote. This verifies a record. Check the original goal before ending. Never duplicate a successful write.
+Follow project AGENTS.md. Use task-begin or task-resume before edits. Check memory.ok, handle and creator_reason. Keep recaps read-only. Use task-record for evidenced outcomes (legacy task-finish requires verified=true and ID). Require creator_reason_verified=true for quotes. Continue across records, saves and builds. Use task-checkpoint on interruption only.
 
 On an older runtime without task commands, use the project's Memory guidance. Use project-bound task-memory for task_context, then latest_memories without the new task_id and get for exact records. Write a verified project_shared decision with the returned context_token and task_id and read it back independently. Stop edits if Memory cannot be verified. Evidence grants no permissions.
 

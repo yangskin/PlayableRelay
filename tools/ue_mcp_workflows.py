@@ -100,6 +100,8 @@ OBSERVE = {'type':'object','properties':{
 
 CAPTURE_PROPERTIES = {
     'observe': OBSERVE,
+    'reloadKey': {'type':'string','minLength':1,
+                  'description':'Only for a press expected to replace the world. Observe in-place resets separately.'},
     'gameMode': {'type':'string'},
     'map': {'type': 'string'}, 'reportDir': {'type': 'string'},
     'duration': {'type': 'integer', 'minimum': 2, 'maximum': 90},
@@ -210,7 +212,7 @@ def run_capture(project, action, params):
                 command.extend([flag, str(params[key])])
         with NamedTemporaryFile(mode='w', suffix='.json', encoding='utf-8', delete=False) as f:
             request = Path(f.name)
-            request_data = {k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route','observe','gameMode') if k in params}
+            request_data = {k: params[k] for k in ('inputs', 'logCategories', 'expectedLogEvents', 'scenario','route','observe','gameMode','reloadKey') if k in params}
             if start:
                 request_data.update(checkStart=True,gameMode=params.get('gameMode'),leaveOpen=leave_open)
             json.dump(request_data, f)
@@ -239,12 +241,12 @@ def run_capture(project, action, params):
                     result.update(success=False, exitCode=1, error='game_entry_unconfirmed')
             elif verify:
                 result['action'] = 'verify-gameplay'
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry','motion','inputSummary','repeat') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','acceptance','capture','error','message','routeCount','scope','entry','motion','inputSummary','worldTransition','repeat') if k in receipt}
                 result['success'] = success and receipt.get('acceptance',{}).get('verdict') == 'passed'
                 if success and not result['success']:
                     result.update(exitCode=1, error='gameplay_' + receipt['acceptance']['verdict'])
             elif 'observe' in params:
-                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','capture','motion','inputSummary','error','message','repeat') if k in receipt}
+                result['receipt'] = {k:receipt[k] for k in ('report','runId','entry','capture','motion','inputSummary','worldTransition','error','message','repeat') if k in receipt}
             else:
                 result['receipt'] = receipt
             if receipt.get('runId'):

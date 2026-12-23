@@ -175,7 +175,7 @@ def read_sequence(opts):
         if opts.expected_mode is not None:
             require(isinstance(opts.expected_mode,str) and opts.expected_mode.startswith('/'),
                     'invalid_request','Use the full game mode class path.')
-    require(isinstance(request,dict) and not (request.keys()-{'inputs','logCategories','expectedLogEvents','observe','gameMode'}),'invalid_request','Expected inputs, logCategories and/or expectedLogEvents.')
+    require(isinstance(request,dict) and not (request.keys()-{'inputs','logCategories','expectedLogEvents','observe','gameMode','reloadKey'}),'invalid_request','Expected a capture input sequence.')
     inputs = request.get('inputs',[])
     categories = request.get('logCategories',[])
     require(isinstance(inputs,list) and len(inputs)<=48 and isinstance(categories,list) and len(categories)<=8,
@@ -186,6 +186,11 @@ def read_sequence(opts):
                 and last<=step['at']<opts.duration and step['at']>=0 and isinstance(step['key'],str)
                 and step['event'] in ('press','release'),'invalid_request','Expected ordered timed PIE key press/release entries.')
         last = step['at']
+    opts.reload_key = (opts.spec or request).get('reloadKey')
+    if opts.reload_key is not None:
+        require(isinstance(opts.reload_key, str) and opts.reload_key and
+                any(i['event']=='press' and i['key']==opts.reload_key for i in inputs),
+                'invalid_request','reloadKey must match a scheduled press for a world reload.')
     require(all(isinstance(c,str) and c.isidentifier() for c in categories),'invalid_request','Invalid UE log category.')
     expected = request.get('expectedLogEvents',[])
     require(isinstance(expected,list) and len(expected)<=32 and all(
@@ -355,7 +360,7 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                 require(now < deadline+2, 'input_deadline','Input deadline missed. Review timing.')
                 step = inputs[next_input]
                 next_input += 1
-                restart = step['event']=='press' and step['key']==(opts.spec or {}).get('reloadKey')
+                restart = step['event']=='press' and step['key']==getattr(opts,'reload_key',None)
                 if restart:
                     previous = await reload_sample(session, opts.project, record['editorPid'])
                 if step['event']=='press':
@@ -422,6 +427,8 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
                             Path(sample.get('project','')).resolve()==opts.project and sample.get('world'),
                             'pie_identity_changed','Check the captured PIE project and PID.')
                     pose = sample.get('pose') or {'issue':'observation_unavailable'}
+                    if sample.get('worldGeneration'):
+                        info['worldGeneration'] = sample['worldGeneration']
                     info['pose'] = dict(pose, world=sample['world'], seconds=sample['seconds'],
                                         frameOffset=sample['seconds']-stamp if isinstance(stamp,(float,int)) else None)
                     next_pose = now+.25
@@ -441,6 +448,9 @@ async def record_game(session, opts, run, record, world, inputs, evidence):
     record['inputs'] = events
     if getattr(opts,'observe',None):
         record['motion'] = checks.motion(frames)
+        generations = [(i, f['worldGeneration']) for i,f in enumerate(frames) if f.get('worldGeneration')]
+        record['worldChanges'] = [index for (_,before),(index,after) in zip(generations,generations[1:])
+                                  if before != after]
     frame_times = run/'frames.json'
     frame_times.write_text(json.dumps(frames,indent=2),encoding='utf-8')
     record['frameSequence'] = {'file':frame_times.name,'sha256':sha256(frame_times.read_bytes()).hexdigest(),
@@ -614,8 +624,26 @@ def capture_recovery(code, record, *, pending=False):
     return 'Inspect the failed step and receipt. Continue independent work without replaying the failed action.'
 
 
+def transition_summary(record):
+    # A key may be polled in Tick even if the controller returned false.
+    # Observed travel is not proof of causation, a reset, or a playable round.
+    changes = record.get('worldChanges', [])
+    observed = record.get('reloads', [])
+    if record.get('reloadKey'):
+        required = {i for i,e in enumerate(record.get('requestedInputs', []))
+                    if e['key']==record['reloadKey'] and e['event']=='press'}
+        ready = {e['inputIndex'] for e in observed if e.get('playerReady') and
+                 e.get('previousGeneration') and e.get('worldGeneration') and
+                 e['previousGeneration'] != e['worldGeneration']}
+        return 'reload_confirmed' if required and required <= ready else 'reload_unconfirmed'
+    return 'world_changed' if changes else 'reload_not_tracked'
+
+
 def capture_result(opts, record, op):
     if record.get('requestedInputs'):
+        if getattr(opts, 'reload_key', None):
+            record['reloadKey'] = opts.reload_key
+        record['worldTransition'] = transition_summary(record)
         events = record.get('inputs', [])
         record['inputSummary'] = dict(requested=len(record['requestedInputs']), acknowledged=len(events),
                                       handled=sum(e.get('handled') is True for e in events),
@@ -635,7 +663,7 @@ def capture_result(opts, record, op):
     facts = [scope, record.get('map'), record.get('route'), record.get('profile'),
              opts.expected_mode, opts.observe, opts.check_start]
     if not opts.spec and not opts.check_start:
-        facts.append([opts.duration,opts.fps,record.get('requestedInputs')])
+        facts.append([opts.duration,opts.fps,record.get('requestedInputs'),record.get('reloadKey')])
     if record.get('entry',{}).get('issues'):
         op['issues'] = record['entry']['issues'][:4]
     op['scope'] = sha256(json.dumps(facts,sort_keys=True).encode()).hexdigest()

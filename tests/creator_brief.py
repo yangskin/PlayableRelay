@@ -120,8 +120,23 @@ class BriefContract(unittest.TestCase):
         tasks.write_text(doc, encoding='utf-8')
         def plan():
             return brief.refresh_plan(descriptor, binding)['plan']
-        self.assertEqual(plan(), dict(scope=state['plan']['scope'], status='open',
+        key = plan()['outcomeId']
+        self.assertEqual(plan(), dict(scope=state['plan']['scope'], status='open', outcomeId=key,
                                      current='Move', remaining=2, blocker='waiting for assets'))
+        def advance(oid):
+            return brief.refresh_plan(descriptor, binding, (oid, 'mem_one'))['plan']
+        tasks.write_bytes((doc + '\nmanual').encode())
+        self.assertEqual(advance(key)['progress'], 'check-plan')
+        self.assertTrue(tasks.read_text().endswith('manual'))
+        tasks.write_bytes(b'\xef\xbb\xbf' + doc.replace('\n','\r\n').encode())
+        key = plan()['outcomeId']
+        self.assertEqual(advance(key)['current'], 'Reset')
+        updated = tasks.read_bytes()
+        self.assertTrue(updated.startswith(b'\xef\xbb\xbf- [ ] Old task\r\n'))
+        self.assertIn(b'- [x] Move <!-- relay:evidence ', updated)
+        self.assertEqual(advance(key)['remaining'], 1)
+        self.assertEqual(tasks.read_bytes(), updated)
+        self.assertEqual(advance(plan()['outcomeId'])['status'], 'review-evidence')
         tasks.write_text(doc.replace('- [ ]','- [X]').replace('Blocked: waiting for assets',''), encoding='utf-8')
         self.assertEqual(plan()['status'], 'review-evidence')
         tasks.write_text(doc.replace(digest, '0'*64), encoding='utf-8')

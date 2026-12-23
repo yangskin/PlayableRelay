@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import socket
 import sys
+from uuid import uuid4
+from contextlib import contextmanager
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from project_mcp_session import package_directory
@@ -84,7 +86,20 @@ def require_ready(project):
     return state["id"], descriptor
 
 
-def plan_summary(project, project_id, digest):
+@contextmanager
+def board_lock(lock):
+    # O_TEMPORARY releases the exclusive marker even on Windows process exit.
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_TEMPORARY', 0)
+    fd = os.open(lock, flags)
+    try:
+        yield
+    finally:
+        os.close(fd)
+        if not hasattr(os, 'O_TEMPORARY'):
+            lock.unlink(missing_ok=True)
+
+
+def plan_summary(project, project_id, digest, *, update=None):
     """Only summarize the current revision's bounded, creator-editable SDD block."""
     scope = f'{project_id[:16]}/{digest[:12]}'
     result = dict(scope=scope, status='check-plan')
@@ -100,42 +115,76 @@ def plan_summary(project, project_id, digest):
             return result
         folder = base / ('game-' + project_id[:16])
         path = folder / 'tasks.md'
-        if folder.resolve().parent != base.resolve() or path.resolve().parent != folder.resolve():
+        if folder.resolve() != base.resolve() / folder.name or path.resolve() != folder.resolve() / path.name:
             return result
         with path.open('rb') as stream:
             raw = stream.read(65537)
         if len(raw) > 65536:
             return result
+        original = raw.decode('utf-8').splitlines(keepends=True)
         lines = [s.strip() for s in raw.decode('utf-8-sig').splitlines()]
         start = f'<!-- relay:plan {digest} -->'
-        if lines.count(start) != 1:
+        if lines.count(start) != 1 or lines.count('<!-- /relay:plan -->') != 1:
             return result
         first = lines.index(start) + 1
         end = lines.index('<!-- /relay:plan -->', first)
         todo = []
         count = 0
-        for line in lines[first:end]:
+        for index in range(first, end):
+            line = lines[index]
             if line.startswith(('<!-- relay:plan ', '~~~', '```')):
                 return result
             item = re.fullmatch(r'- \[([ xX])\]\s+(.+)', line)
             if item:
                 count += 1
                 if item[1] == ' ':
-                    todo.append(item[2][:120])
+                    todo.append((index, item[2][:120]))
             elif line.startswith('Blocked:') and line[8:].strip():
                 result['blocker'] = line[8:].strip()[:120]
         if not count:
             return result
         if todo:
-            result.update(status='open', remaining=len(todo), current=todo[0])
+            index, title = todo[0]
+            key = hashlib.sha256(raw + str(index).encode()).hexdigest()[:16]
+            result.update(status='open', remaining=len(todo), current=title, outcomeId=key)
         else:
             result.update(status='review-evidence', remaining=0)
+        if update:
+            outcome, record_id = update
+            if not re.fullmatch(r'[\w.-]{1,160}', record_id):
+                return dict(result, progress='check-record')
+            proof = f'<!-- relay:evidence {outcome} {record_id} -->'
+            if any(s.endswith(proof) and s.startswith('- [x] ') for s in lines[first:end]):
+                return dict(result, progress='recorded')
+            if not todo or key != outcome or path.is_symlink() or path.stat().st_nlink != 1:
+                return dict(result, progress='check-plan')
+            # Guard both the exact reviewed revision and the original editable text.
+            # A second writer must re-read the board before attempting another item.
+            lock = path.with_name('.relay-progress.lock')
+            temporary = path.with_name('.relay-' + uuid4().hex + '.tmp')
+            with board_lock(lock):
+                try:
+                    row = original[index].replace('- [ ]', '- [x]', 1)
+                    body = row.rstrip('\r\n')
+                    original[index] = body + ' ' + proof + row[len(body):]
+                    data = ''.join(original).encode('utf-8')
+                    if len(data) > 65536:
+                        return dict(result, progress='check-plan')
+                    temporary.write_bytes(data)
+                    if path.read_bytes() != raw or read_brief(project)['briefSha256'] != digest:
+                        return dict(result, progress='check-plan')
+                    temporary.replace(path)
+                    if path.read_bytes() != data:
+                        return dict(result, progress='check-plan')
+                finally:
+                    temporary.unlink(missing_ok=True)
+            return dict(plan_summary(project, project_id, digest), progress='recorded')
         return result
-    except (OSError, RuntimeError, TypeError, ValueError, AttributeError):
-        return result
+    except (BriefError, OSError, RuntimeError, TypeError, ValueError, AttributeError):
+        return dict(result, progress='check-plan') if update else result
 
 
-def refresh_plan(descriptor, binding):
+def refresh_plan(descriptor, binding, update=None):
     """A receipt can outlive its handle's design. Never silently switch scopes."""
     if not binding:
         return {}
@@ -143,7 +192,7 @@ def refresh_plan(descriptor, binding):
         project_id, registered = require_ready(descriptor.parent)
         digest = read_brief(descriptor.parent)['briefSha256']
         if registered.resolve() == descriptor.resolve() and [project_id, digest] == binding:
-            return {'plan': plan_summary(descriptor.parent, project_id, digest)}
+            return {'plan': plan_summary(descriptor.parent, project_id, digest, update=update)}
     except (BriefError, OSError, ValueError):
         pass
     return {'plan': {'status': 'review-brief'}}

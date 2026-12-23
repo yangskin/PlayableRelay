@@ -37,6 +37,15 @@ partial = dict(status='failed', report='r', requestedInputs=[{}]*4,
 capture.capture_result(SimpleNamespace(), partial, {})
 assert partial['inputSummary'] == dict(requested=4, acknowledged=3, handled=1, unhandled=1)
 assert partial['status']=='failed' and 'acceptance' not in partial
+assert partial['worldTransition']=='reload_not_tracked'
+travel = dict(requestedInputs=[dict(key='X',event='press')],inputs=[dict(handled=False)], worldChanges=[9])
+assert capture.transition_summary(travel)=='world_changed'
+travel['reloadKey']='X'
+assert capture.transition_summary(travel)=='reload_unconfirmed'
+travel['reloads']=[dict(inputIndex=0,previousGeneration='a',worldGeneration='b',playerReady=True)]
+assert capture.transition_summary(travel)=='reload_confirmed'
+travel['reloads'][0]['playerReady']=False
+assert capture.transition_summary(travel)=='reload_unconfirmed'
 
 with TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
@@ -50,6 +59,12 @@ with TemporaryDirectory() as tmp:
     source,assets = dev.fingerprint(project),dev.fingerprint(project,True)
     configure('B')
     assert source==dev.fingerprint(project) and assets!=dev.fingerprint(project,True)
+    reload_before = dev.reload_config(project)
+    cfg.write_text(cfg.read_text()+'\n\n[/Script/NavigationSystem.RecastNavMesh]\nRuntimeGeneration=Dynamic\n')
+    assert source==dev.fingerprint(project) and dev.reload_config(project)!=reload_before
+    cfg.write_text(cfg.read_text()+'UnknownRule=True\n')
+    assert source!=dev.fingerprint(project)
+    configure('B')
     for name in ('Build/Build.version','Binaries/Win64/UnrealEditor.exe','Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll'):
         f = root/'Engine'/name
         f.parent.mkdir(parents=True,exist_ok=True)

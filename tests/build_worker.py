@@ -86,7 +86,8 @@ with TemporaryDirectory() as root:
     assert not cpp.diagnostic(syntax.splitlines()[0],'file')
     assert cpp.diagnostic(syntax,'file')['line']==1
     with patch.dict(os.environ,LLVM_PATH=str(root/'LLVM')),patch.object(dev,'build_context',return_value=context):
-        assert cpp.after_build(project,{},files,context,generate)['status']=='generated'
+        assert cpp.after_build(project,files,context)['status']=='deferred'
+        assert cpp.generate(project,{},files,context,generate)['success']
         rsp.write_bytes(b'-MSVC')
         frozen = json.loads(db.read_text())
         top = Path(frozen[1]['arguments'][1][1:])
@@ -94,7 +95,8 @@ with TemporaryDirectory() as root:
         copy = Path(top.read_text('utf-8-sig').splitlines()[1][2:-1])
         assert copy!=rsp and copy.read_bytes()==b'-clang'
         assert len(dev.read(project,'cpp-index')['responses'])==2
-        assert cpp.after_build(project,{},changed,context,None)['status']=='reused'
+        assert cpp.after_build(project,changed,context)['status']=='reused'
+        assert cpp.after_build(project,{**files,'Source/B.cpp':'b'},context)['status']=='deferred'
         def check(command,**options):
             assert '--check-locations=false' in command and options['timeout']==75
             options['stdout'].write((str(db)+'\n'+syntax).encode())
@@ -109,6 +111,20 @@ with TemporaryDirectory() as root:
         assert cpp.cached(project,changed,context) is None
         obj.write_bytes(f'@"{obj}"'.encode('utf-16'))
         db.write_text(json.dumps([dict(file=str(source),command=f'clang-cl @"{obj}"')]))
-        assert cpp.after_build(project,{},files,context,generate)['status']=='unavailable'
+        assert cpp.after_build(project,files,context)['status']=='deferred'
+        try:
+            cpp.generate(project,{},files,context,generate)
+            raise AssertionError('cyclic response accepted')
+        except ValueError:
+            pass
+        compiled = root/'Intermediate/Build/Win64/x64/UnrealEditor/Development/Game/A.cpp.obj.rsp'
+        compiled.parent.mkdir(parents=True)
+        compiled.write_text(f'"{source}"\n@"{rsp}"\n/Yu"Headers.h"\n', encoding='utf-8')
+        before = [(p.read_bytes(),p.stat().st_mtime_ns) for p in (rsp,compiled)]
+        clangd.with_name('clang-cl.exe').touch()
+        view = cpp.compiled_unit(project,context,source,token)
+        assert view['origin']=='msvc_snapshot' and Path(view['database'])!=db
+        assert [(p.read_bytes(),p.stat().st_mtime_ns) for p in (rsp,compiled)] == before
+        assert cpp.compiled_unit(project,context,root/'Source/B.cpp',token) is None
 
 print('Background build, serial guard, durable history, clangd and cache contracts passed.')

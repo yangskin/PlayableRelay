@@ -66,12 +66,11 @@ if module == 'servers.memory_server':
     def create_project_memory_server(config):
         server = upstream_create(config)
         guidance = (
-            'Start each development task with memory_read(operation="task_context", user_goal=the current request). '
-            'Retain context_token and task_id. After every development change, even without a commit, use memory_write(operation="record") '
-            'to save a verified project decision, changed paths, evidence and remaining work. Use scope="project_shared" '
-            'and distill=false for shared decisions. Check ok and read the record back with memory_read(get) using its path and record_id from a fresh connection. '
-            'Follow next_line and next_column to the end, verify the record ID and body SHA-256. On resume use latest_memories without the new task_id, then get by ID. '
-            'Use memory_write(operation="checkpoint") for resumable work. Remote memory_task_sync requires a connected Memory Hub.'
+            'Follow project AGENTS.md. Task CLI already handles this protocol. Direct clients use task_context once '
+            'per request, retain context_token and task_id. At verified outcomes use memory_write(operation="record") '
+            'for shared decisions, evidence and gaps (project_shared, distill=false). Keep prompts private. '
+            'Check ok and read the record back by path and ID on a fresh connection. Verify all pages and body digest. '
+            'Continue across records, asset saves and builds. Use memory_write(operation="checkpoint") only on interruption.'
         )
         server.instructions = '\n\n'.join(filter(None, (server.instructions, guidance)))
         return server

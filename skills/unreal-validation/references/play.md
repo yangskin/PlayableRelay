@@ -23,7 +23,9 @@ Scenarios can add the same observation and optional `motion` limits (`minDistanc
 }
 ```
 
-The game emits a line beginning with `RelayState ` followed by a flat JSON object in that category on ready and on meaningful changes. Include every invariant in every sample, derived from live values. For example `RelayState {"playing":true,"assisted":false,"speed":120}`. Verify real displacement, score changes, failure and victory from authoritative state. Use separate scenarios for separate outcomes. For restart add reloadKey and assert loss, reset and a subsequent interaction in order. No key is sent twice to recover an uncertain input. Physical mouse movement needs separate proof.
+The game emits a line beginning with `RelayState ` followed by a flat JSON object in that category on ready and on meaningful changes. Include live invariants in every sample. Use separate scenarios for distinct endings. Assert reset and the next interaction in order. Only for actual world replacement, set reloadKey on a capture or scenario. An in-place reset needs state evidence instead.
+
+handled reports controller dispatch. A polled key can still take effect. worldTransition distinguishes untracked, observed world changes and explicit reload checks. Confirm the player's outcome with same-run state and frames. Never resend an uncertain input. Physical mouse movement needs separate proof.
 
 - Use checks with entries like `{"blueprint":"/Game/Units/BP_Guard.BP_Guard","expect":{"Speed":120}}` and one entry per placed instance with instance instead of blueprint. Compare the live value in always. Inspect the game class and consumers separately.
 - routes lists required checkpoint names observed during play. explore lists distinct alternative input arrays. Request route 1 through 8 for one alternative or "auto" to try them in order after a complete negative observation. Default 0. Missing visits do not prove a point is unreachable.

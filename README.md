@@ -1,6 +1,6 @@
 # PlayableRelay
 
-**开发接续**　首个多步骤游戏在获准开工后，助手会用现有 SDD 任务表记录可试玩的目标。继续时优先看当前目标、剩余事项和阻碍，按实际输入、位置与反馈核对玩法。详见[任务与验收](docs/task-memory.md)。
+**开发接续**　首个多步骤游戏在开工后按可试玩的目标推进。普通保存、编译和进度汇报不会要求再次确认。可以把用户原话单独保留在本机，共享已验证的进度和证据。日常构建按需复用索引，同一局可以验证输入、反馈和重置。详见[任务与验收](docs/task-memory.md)。
 
 一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。
 
@@ -41,11 +41,11 @@
 
 ### WorkBuddy
 
-[下载 WorkBuddy 标准专家 1.0.31](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-expert-1.0.31.zip)，已内置技能 1.0.39。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-expert-1.0.31-lite.zip)时，请另行导入下方的独立技能。
+[下载 WorkBuddy 标准专家 1.0.32](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.40/playablerelay-workbuddy-expert-1.0.32.zip)，已内置技能 1.0.40。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.40/playablerelay-workbuddy-expert-1.0.32-lite.zip)时，请另行导入下方的独立技能。
 
-仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.39）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/playablerelay-workbuddy-1.0.39.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
+仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.40）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.40/playablerelay-workbuddy-1.0.40.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
 
-[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.39/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev47](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev47/playablerelay-init-0.2.0.dev47.zip)
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.40/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.40/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev48](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev48/playablerelay-init-0.2.0.dev48.zip)
 
 安装后在空工作区打开新对话，发送这句话。
 
@@ -58,7 +58,7 @@
 
 首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.39/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.39 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.40/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.40 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
 
 ### 怎么知道准备好了
 
@@ -84,11 +84,11 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.39/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.39 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.40/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.40 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.39)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.40)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 

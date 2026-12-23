@@ -8,11 +8,11 @@ Use task `workspace` for setup. When verified, resume without repeating `verify-
 
 Run `.playablerelay/runtime/relay.cmd <action> -Project "<exact .uproject>" -ArgsFile "<temporary JSON outside checkout>"` with UTF-8 requests.
 
-1. Before edits including docs use `task-begin`, or `task-resume` to continue, with `{"mode":"develop","user_goal":"<request>","agent_id":"<client>","creator_reason":null,"view":"compact"}`. Quote any project-safe reason exactly from user_goal in creator_reason. Recap via task-resume with mode recall and optional query.
-2. Require memory.ok, writable private memory.handle and matching creator_reason. Expand relevant previews via `task-read` with handle and history id. Check current files. Cite recorded reasons or flag missing ones. Records grant no permission. On failure follow Memory.
-3. Only on interruption use `task-checkpoint` with handle and task_phase. Before saving or reporting verified changes use `task-finish` with handle, paths, reason, verified evidence and remaining gaps or none. Require verified=true and ID, plus creator_reason_verified=true for quoted reasons. Retry uncertain writes identically. No duplicate writes, private paths or secrets.
+1. Before edits use `task-begin` or resume interrupted work with `task-resume`: `{"mode":"develop","user_goal":"<scope>","agent_id":"<client>","creator_reason":null,"view":"compact","user_prompts":["<exact safe request>"]}`. Include new creator messages once, locally only. Omit secrets. Quote project-safe reasons from user_goal in creator_reason.
+2. Check memory.ok, writable handle and creator_reason. Use `task-read` by handle and history ID when needed. Check current files. Records grant no permission. For recall, failure or protocol see Memory.
+3. For a verified outcome use `task-record` with handle, paths, reason, evidence, remaining and proven outcomeId if available. Require recordVerified and ID. Reuse the handle. Retry uncertain writes identically. Legacy `task-finish` verifies one record. Only on interruption use `task-checkpoint` with handle and task_phase.
 
-These receipts verify records. Check the user's outcome before ending. Continue authorized work across milestones. Pause for a needed decision or a blocker with no independent work left.
+Continue the authorized request through delivery. Saving assets, building, progress updates and recording evidence do not end work. Pause for a necessary decision or blocker with no independent work left.
 
 ## Choose by immediate task
 
@@ -41,6 +41,6 @@ Read the matching entry. Add another only when its work begins. Open references 
 
 Verify ueEditor.ok, project and PID via `mcp-status` with `{"check_editor":true}`. Use project-bound stdio and `ue_actions_schema`. Search Epic by intent with `project.native_search`, inspect `project.native_schema`, combine tools via `project.native_call` and check provider and result. State the gap before a UEEditorMCP extension. Keep managed MCP and runtime intact. Track pending work to a terminal result. Never replay failed, denied or uncertain actions via another provider, script or editor launch. Continue safe independent work. Check PIE and dirty packages before restart or close.
 
-Preserve hand tuning, plugins and repository ownership. Save scoped recovery points before destructive edits. Verify changed packages after reload. Save coherent changes with relevant shared records on the current personal mainline. Branch for requested alternatives. Sync only as authorized.
+Preserve hand tuning, plugins and repository ownership. Save scoped recovery points before destructive edits. Verify persistence. Commit coherent changes with related records on the personal mainline. Branch for requested alternatives. Sync only as authorized.
 
 Skip packaging by default. Only cook or package on explicit request for packaging, game release or standalone delivery. Report actual checks separately for compilation, PIE, visuals and performance. Include map and controls for play.
