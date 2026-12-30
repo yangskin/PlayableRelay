@@ -1,4 +1,4 @@
-"""Verify the final expert archives, including the extracted Windows plan entry."""
+"""Verify the bundled expert and its extracted Windows plan entry."""
 
 import argparse
 from hashlib import sha256
@@ -32,17 +32,17 @@ def check_prompt_references(bundle, base, member):
 
 
 def verify(path, work):
-    lite = path.stem.endswith("-lite")
     base = "playablerelay-expert/"
     with ZipFile(path) as z:
         names = z.namelist()
         assert not z.testzip() and len(set(names)) == len(names)
         assert all(n.startswith(base) and ".." not in PurePosixPath(n).parts and "\\" not in n for n in names)
         config = json.loads(z.read(base + CONFIG))
+        assert path.name == f"playablerelay-workbuddy-expert-{config['version']}.zip"
         assert config["plugin"] == config["name"] == base[:-1]
         assert config["displayName"]["zh"] == "虚幻游戏开发专家"
         assert config["expertType"] == "agent" and config["categoryId"] == "03-GameSpatial"
-        # Memory and UEEditor are project-local. Neither expert needs a connection at launch.
+        # Memory and UEEditor are project-local. The expert needs no connection at launch.
         assert config["dependencies"] == {"connectors": []}
         assert base + ".mcp.json" not in names
         assert config["displayDescription"]["zh"] == INTRO and 40 <= len(INTRO) <= 50
@@ -73,17 +73,11 @@ def verify(path, work):
         readme = z.read(base + "README.md").decode()
         assert readme.startswith("# 虚幻游戏开发专家\n") and INTRO in readme
         version = LISTING["workbuddyVersion"]
-        filename = f"playablerelay-workbuddy-{version}.zip"
         assert "虚幻游戏开发" in body
         assert all(p["zh"] in review for p in config["quickPrompts"])
         png = z.read(base + config["avatar"])
         assert sha256(png).hexdigest() == AVATAR_SHA
         assert len(png) <= 500000 and png[16:24] == (512).to_bytes(4, "big") * 2
-        if lite:
-            assert "skills" not in config and "skills" not in meta and len(names) == 4
-            assert LISTING["workbuddySha256"] in body and filename in body and filename in readme
-            assert "上传技能" in body and "bundled 虚幻游戏开发" not in body
-            return
         assert "skills/playablerelay-start/SKILL.md" in body and "incomplete expert package" in body
         for text in (body, readme):
             assert "playablerelay-workbuddy-" not in text and "上传技能" not in text
@@ -139,9 +133,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with TemporaryDirectory(prefix="expert-check-") as temp:
         work = Path(temp)
-        for copy in build(work / "rebuild", args.init_archive):
-            final = args.output_dir / copy.name
-            assert copy.read_bytes() == final.read_bytes()
-            verify(final, work)
-            print("verified", final.name, sha256(final.read_bytes()).hexdigest())
-        assert (work / "rebuild/SHA256SUMS").read_bytes() == (args.output_dir / "SHA256SUMS").read_bytes()
+        copy, = build(work / "rebuild", args.init_archive)
+        assert list(copy.parent.glob("*.zip")) == [copy]
+        final = args.output_dir / copy.name
+        assert copy.read_bytes() == final.read_bytes()
+        digest = sha256(final.read_bytes()).hexdigest()
+        for directory in (copy.parent, args.output_dir):
+            assert (directory / "SHA256SUMS").read_bytes() == f"{digest}  {final.name}\n".encode("ascii")
+        verify(final, work)
+        print("verified", final.name, digest)

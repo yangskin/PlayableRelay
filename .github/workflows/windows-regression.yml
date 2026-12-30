@@ -334,7 +334,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-Content dist/clients/SHA256SUMS
           uv run --locked --managed-python --python 3.15.2 --with pyyaml==6.0.3 python tests/client_skills.py --marketplace --archives $clientDir --init-archive $archive
-      - name: Verify bundled and lightweight WorkBuddy experts
+      - name: Verify the WorkBuddy expert and its bundled skill
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -347,6 +347,9 @@ jobs:
             $published = Join-Path $env:RUNNER_TEMP 'published-experts'
             gh release download $env:GITHUB_REF_NAME --pattern 'playablerelay-workbuddy-expert-*.zip' --pattern EXPERT-SHA256SUMS --dir $published
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if (@(Get-ChildItem -LiteralPath $published -File -Filter '*.zip').Count -ne 1) {
+              throw 'Expected exactly one WorkBuddy expert ZIP.'
+            }
             foreach ($file in Get-ChildItem dist/experts -File) {
               $name = if ($file.Name -eq 'SHA256SUMS') { 'EXPERT-SHA256SUMS' } else { $file.Name }
               if ((Get-FileHash (Join-Path $published $name)).Hash -ne (Get-FileHash $file.FullName).Hash) {

@@ -10,13 +10,13 @@
 
 ## WorkBuddy 下载与校验
 
-[标准专家 1.0.33](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip) 已内置技能。[轻量专家 1.0.33](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33-lite.zip) 需配合独立技能使用。下载后请核对[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/EXPERT-SHA256SUMS)。
+[标准专家 1.0.33](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip) 已内置技能。下载后请核对[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/EXPERT-SHA256SUMS)。
 
 [playablerelay-workbuddy-1.0.41.zip](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-1.0.41.zip) 为 2,815,650 字节。[技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/SHA256SUMS) 中的 SHA-256 为 `b9fe8ce10ed09a8cfdddf44c496a543549a73e5915846e9ef0d80daf20c4aa0e`。[远端玩法与界面验收记录](../docs/validation/dev34-workbuddy.md)
 
 ### WorkBuddy 复审候选（未发布）
 
-专家复审使用 `playablerelay-workbuddy-expert-1.0.35.zip`，独立技能复审使用 `playablerelay-workbuddy-1.0.43.zip`。两者使用相同的技能文件和 0.2.0.dev49 初始化包。标准专家只需导入一次，轻量版另行安装独立技能。独立技能版本和校验值由[客户端配置](marketplace.json)统一维护。
+专家复审使用 `playablerelay-workbuddy-expert-1.0.35.zip`，独立技能复审使用 `playablerelay-workbuddy-1.0.43.zip`。两者使用相同的技能文件和 0.2.0.dev49 初始化包。标准专家和独立技能任选其一。独立技能版本和校验值由[客户端配置](marketplace.json)统一维护。
 
 按 [WorkBuddy 依赖声明规范](https://open.workbuddy.cn/docs/expert#声明方式)，[专家配置](workbuddy-expert/.codebuddy-plugin/plugin.json) 的 `dependencies.connectors` 为空列表。召唤专家无需外部连接器或内置 MCP。UE 5.9 是本机软件，技能只检查安装情况，缺少引擎时保留工程和 SDD 路径。工程创建后由本机工程提供 Memory 和 UEEditor MCP 配置。专家不处理 Epic 凭据，初始化期间仅检查 Fab 工具的接口定义。
 
@@ -56,7 +56,7 @@ WorkBuddy 安装技能后，在空工作区打开新对话即可直接部署。
 
 ## WorkBuddy 开放平台
 
-**虚幻游戏开发专家**的[公开标准包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip)包含 [1.0.33 专家配置](https://github.com/yangskin/PlayableRelay/blob/clients-v1.0.41/clients/workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](https://github.com/yangskin/PlayableRelay/blob/clients-v1.0.41/clients/workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.41。[轻量包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33-lite.zip)按需安装技能。专家优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
+**虚幻游戏开发专家**的[公开标准包](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip)包含 [1.0.33 专家配置](https://github.com/yangskin/PlayableRelay/blob/clients-v1.0.41/clients/workbuddy-expert/.codebuddy-plugin/plugin.json)、[系统提示词](https://github.com/yangskin/PlayableRelay/blob/clients-v1.0.41/clients/workbuddy-expert/agents/playablerelay-creator.md)、原始头像和「虚幻游戏开发」技能 1.0.41。专家优先执行工程 AGENTS.md 中的 task-begin、task-resume 和 task-finish。旧运行时通过工程入口读取任务上下文、写入验证结果并读回，也会在续作时主动读取其他任务的项目记忆。市场 v1.0.3 的实际观测见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#workbuddy-marketplace-expert-acceptance-on-december-8-2026)。
 
 Windows 构建端固定使用 uv 0.13.10 管理的 Python 3.15.2，避免压缩库差异改变 ZIP 摘要。用户安装时无需准备这个环境。将[指定的初始化包](playablerelay-start/release.json)放到 `dist/skills/`，运行 `uv run --locked --managed-python --python 3.15.2 python tools/package_workbuddy_expert.py`，再运行 `uv run --locked --managed-python --python 3.15.2 --with pyyaml python tests/workbuddy_expert.py`。两个命令都支持 `--init-archive` 和 `--output-dir`，无需下载独立技能。[提示词审阅稿与对话用例](workbuddy-expert-review.md)供原生客户端验收使用。
 

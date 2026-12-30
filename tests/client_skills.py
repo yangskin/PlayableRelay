@@ -79,7 +79,7 @@ def check_workbuddy_pin(archives, wb_version):
     release = f"https://github.com/yangskin/PlayableRelay/releases/download/clients-v{wb_version}"
     url = f"{release}/{upload.name}"
     digest = hashlib.sha256(upload.read_bytes()).hexdigest()
-    assert digest == LISTING["workbuddySha256"], f"Check the lite expert's skill pin for {upload.name}"
+    assert digest == LISTING["workbuddySha256"], f"Check the standalone skill digest for {upload.name}"
     guide = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
     if url not in guide:
         # A pre-publication candidate must leave the public installer on its last released pin.
