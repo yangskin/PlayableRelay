@@ -1,5 +1,7 @@
 # PlayableRelay
 
+**首次部署（Windows · UE 5.9）**　[WorkBuddy 本地专家](#workbuddy-本地专家) · [ChatGPT App](#chatgpt-app) · [Claude Code](#claude-code) · [查看验证结果](#怎么知道准备好了)
+
 **开发接续**　按可试玩的目标推进，普通保存、编译和进度汇报无需再次确认。用户原话可以单独保留在本机，共享已验证的进度和证据。日常构建跳过 clangd 冷预检，自动化优先复用编辑器，新开时默认离屏，交互试玩时打开窗口。详见[任务与验收](docs/task-memory.md)和[工程接口](docs/project-api.md)。
 
 一键搭好虚幻引擎的 AI 开发环境。用日常语言说出想法，让 AI 帮你实现功能、编辑和导入模型、测试效果并保存进度。
@@ -37,34 +39,64 @@
 
 ## 最简单的部署方法
 
-在你的 Windows 电脑上，选择一个能运行本机命令的 AI 助手。无需提前安装 Git 或 Python。
+在要运行 UE 5.9 的 Windows 电脑上，**任选一种方式**。助手需要能在本机运行 PowerShell。无需提前安装 Git 或 Python。想自选安装位置，可以在部署提示词末尾补充新工程和设计文档目录。
 
-### WorkBuddy
+### WorkBuddy 本地专家
 
-[下载 WorkBuddy 标准专家 1.0.33](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip)，已内置技能 1.0.41。只需导入这一个 ZIP。选择[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33-lite.zip)时，请另行导入下方的独立技能。
+1. [下载 WorkBuddy 标准专家 1.0.33](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip)。保留原 ZIP，里面已包含「虚幻游戏开发」技能 1.0.41。
+2. 在 WorkBuddy 打开「专家·技能·连接器 → 专家 → 我的专家 → 创建专家」。在[创建对话](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Expert-Center)中附上刚下载的 ZIP，或提供它的本机完整路径，发送下面的导入请求。
 
-仅安装技能或使用轻量专家时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.41）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-1.0.41.zip)，在「技能 → 添加技能 → 上传技能」选择原 ZIP，完成扫描和安装。
+```text
+请把我提供的 playablerelay-workbuddy-expert-1.0.33.zip 导入为本地私有专家。
+保留包内的配置和技能。如果已有同名专家，先告诉我版本，不要覆盖。
+导入后告诉我专家名称和版本，先不要创建工程。
+```
 
-[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev49](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev49/playablerelay-init-0.2.0.dev49.zip)
+3. 回到「我的专家」，确认「虚幻游戏开发专家」版本为 **1.0.33**。点击「召唤专家」，选择一个空的本地工作区，在新对话发送部署提示词。
 
-安装后在空工作区打开新对话，发送这句话。
-
-> 帮我搭好 UE 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。
+```text
+帮我搭好 UE 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。
+```
 
 - 刚装好引擎时，可以说「我刚装好 Unreal，帮我建个能跑起来的项目。」
 - 已有项目时，在项目目录里问「帮我看看这个虚幻项目能不能正常运行。」
 
-### Codex 等支持本机执行的助手
+<details>
+<summary>轻量专家、独立技能与下载校验</summary>
 
-首次使用时，复制下面的完整提示词。需要自选位置时，在末尾补充新工程和设计文档目录。
+使用[轻量专家](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33-lite.zip)或仅安装技能时，[下载 WorkBuddy「虚幻游戏开发」技能 ZIP（1.0.41）](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-1.0.41.zip)，在「技能 → 添加技能 → 上传技能」选择技能 ZIP，完成扫描和安装。标准专家可跳过这一步。
 
-> 请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.41/INSTALL.md 在这台 Windows 电脑上搭好 UE 5.9 开发环境。使用 PlayableRelay 1.0.41 新建工程，编译并在编辑器里试运行。独立验证通过后，告诉我工程路径、检查结果和验证报告位置。
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev49](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev49/playablerelay-init-0.2.0.dev49.zip)
+
+</details>
+
+### ChatGPT App
+
+在 Windows 版 ChatGPT 桌面应用中选择 **Codex**，使用本地模式（This computer）打开一个空文件夹。确认会话能在这台电脑上执行命令，再复制以下提示词。仅能聊天的会话无法直接完成本机部署。
+
+```text
+请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.41/INSTALL.md
+在这台 Windows 电脑上搭好 UE 5.9 开发环境。安装时使用 -Client Codex。
+用 PlayableRelay 1.0.41 新建空工程，编译并在编辑器里试运行。
+独立验证通过后，告诉我 .uproject 路径、检查结果和验证报告位置。
+```
+
+### Claude Code
+
+在 Windows 的空文件夹中打开 PowerShell，运行 `claude`。进入 Claude Code 对话后，复制以下提示词。
+
+```text
+请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.41/INSTALL.md
+在这台 Windows 电脑上搭好 UE 5.9 开发环境。安装时使用 -Client ClaudeCode。
+用 PlayableRelay 1.0.41 新建空工程，编译并在编辑器里试运行。
+独立验证通过后，告诉我 .uproject 路径、检查结果和验证报告位置。
+```
 
 ### 怎么知道准备好了
 
 当前支持 **Windows 和 UE 5.9**。你可以直接说 UE、Unreal 或虚幻引擎，助手会检查本机版本。如果缺少引擎，按提示通过 Epic Games Launcher 安装，再回到原对话说「已装好，请继续」。部分工具安装需要 Windows 授权。
 
-等独立验证 `verify-project` 返回 `ready`、`nextAction=null` 和 `.uproject` 路径，就可以打开项目所在目录。默认目录为 `%USERPROFILE%\Unreal Projects\MyFirstUE`。以后可以直接说「帮我保存并同步」。准备好至少一页策划案并确认开始后，再让助手实现具体玩法。
+等独立验证 `verify-project` 返回 `ready`、`nextAction=null` 和 `.uproject` 路径，就可以打开项目所在目录。默认目录为 `%USERPROFILE%\Unreal Projects\MyFirstUE`。**首次试运行打开空关卡，画面空白是正常的。** 以后可以直接说「帮我保存并同步」。准备好至少一页策划案并确认开始后，再让助手实现具体玩法。
 
 [各客户端安装方式](clients/README.md) · [网络受限时准备离线材料](docs/offline.md) · [上架指南与候选包](clients/marketplace.md)
 
