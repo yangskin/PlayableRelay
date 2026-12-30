@@ -79,11 +79,12 @@ def check_workbuddy_pin(archives, wb_version):
     release = f"https://github.com/yangskin/PlayableRelay/releases/download/clients-v{wb_version}"
     url = f"{release}/{upload.name}"
     digest = hashlib.sha256(upload.read_bytes()).hexdigest()
+    assert digest == LISTING["workbuddySha256"], f"Check the lite expert's skill pin for {upload.name}"
     guide = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
     if url not in guide:
         # A pre-publication candidate must leave the public installer on its last released pin.
         candidate = (ROOT / "clients/marketplace.md").read_text(encoding="utf-8")
-        assert upload.name in candidate and digest in candidate
+        assert upload.name in candidate
         return "workbuddy-candidate-digest"
     for path in ("README.md", "clients/marketplace.md", "INSTALL.md"):
         text = (ROOT / path).read_text(encoding="utf-8")
@@ -160,7 +161,8 @@ def check_workbuddy_init(args, work, environment, pin):
     skill = work / "workbuddy" / SKILL
     members = {p.relative_to(skill).as_posix(): p.read_bytes() for p in skill.rglob("*") if p.is_file()}
     check_workbuddy_resources(members)
-    for missing in ("scripts/initialize.ps1", "references/missing.md"):
+    for missing in ("scripts/initialize.ps1", "references/missing.md", "AGENTS.md", "Design/GameBrief.md",
+                    "unreal-gameplay", "unreal-asset-naming", "unreal-project-sync"):
         broken = dict(members)
         if missing in broken:
             del broken[missing]
@@ -301,6 +303,9 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
                 ROOT / "clients/playablerelay-start/references/legacy-sync.md").read_bytes()
             assert skill.startswith("---\n") and f"name: {SKILL}\n" in skill
             if kind == "workbuddy":
+                assert "engine_required" in skill and "-EngineRoot" in skill and "schema-only" in skill
+                assert not re.search(r"\b(?:(?:Epic(?: Games)?|Fab) (?:account|credentials?)|(?:sign|log)[ -]?in)\b",
+                                     skill, re.I), "WorkBuddy setup must not prompt for account access"
                 bundle.extractall(work / "workbuddy")
                 for key in ("name", "display_name", "display_name_en", "description", "description_zh",
                             "description_en", "version", "author"):

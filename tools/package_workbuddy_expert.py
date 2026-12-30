@@ -1,52 +1,55 @@
-"""Package the WorkBuddy expert with the published skill or for on-demand installation."""
+"""Bundle the local setup skill in the standard expert and keep the lite expert separate."""
 
+import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+from string import Template
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-ROOT = Path(__file__).resolve().parents[1]
+from package_client_skills import LISTING, ROOT, SOURCE as SKILL_SOURCE, prepare_skills
+
 SOURCE = ROOT / "clients/workbuddy-expert"
 OUTPUT = ROOT / "dist/experts"
-CLIENT = ROOT / "dist/clients/playablerelay-workbuddy-1.0.41.zip"
-CLIENT_SHA = "b9fe8ce10ed09a8cfdddf44c496a543549a73e5915846e9ef0d80daf20c4aa0e"
+INIT = ROOT / "dist/skills" / json.loads((SKILL_SOURCE / "release.json").read_bytes())["archive"]
 CONFIG = ".codebuddy-plugin/plugin.json"
 
 
-def build(output=OUTPUT):
-    listing = json.loads((SOURCE.parent / "marketplace.json").read_text(encoding="utf-8"))
-    version = listing["workbuddyVersion"]
-    if CLIENT.name != f"playablerelay-workbuddy-{version}.zip":
-        raise ValueError(f"Update the expert's pinned WorkBuddy skill to {version}")
-    client = CLIENT.read_bytes()
-    if sha256(client).hexdigest() != CLIENT_SHA:
-        raise ValueError(f"Expected {CLIENT.name} with SHA-256 {CLIENT_SHA}")
+def lite_members(common, config, agent):
+    version = LISTING["workbuddyVersion"]
+    url = f"{LISTING['websiteURL']}/releases/download/clients-v{version}/playablerelay-workbuddy-{version}.zip"
+    instructions = Template((SOURCE / "lite.md").read_text(encoding="utf-8")).substitute(
+        version=version, url=url, digest=LISTING["workbuddySha256"])
+    lite = dict(config)
+    lite.pop("skills")
+    members = common.copy()
+    members[CONFIG] = (json.dumps(lite, ensure_ascii=False, indent=2) + "\n").encode()
+    header, marker, _ = common[agent].partition(b"### WorkBuddy skill source\n")
+    readme, section, _ = common["README.md"].partition("## 初始化技能\n".encode())
+    if not marker or not section:
+        raise ValueError("Missing expert setup section")
+    header = header.replace(b'skills: ["playablerelay-start"]\n', b"", 1)
+    members[agent] = header + marker + b"\n" + instructions.encode()
+    members["README.md"] = readme + section + f"\n轻量版使用独立的[「虚幻游戏开发」技能 {version}]({url})。\n".encode()
+    return members
+
+
+def build(output=OUTPUT, init_archive=INIT):
+    _, skill, _ = prepare_skills(init_archive)
     config = json.loads((SOURCE / CONFIG).read_text(encoding="utf-8"))
     agent = config["agents"][0].removeprefix("./")
     avatar = config["avatar"]
     common = {name: (SOURCE / name).read_text(encoding="utf-8").encode()
               for name in (CONFIG, agent, "README.md")}
-    url = f"{listing['websiteURL']}/releases/download/clients-v{version}/{CLIENT.name}"
-    for path in (SOURCE / agent, SOURCE / "README.md"):
-        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if url in line]
-        if not lines or (path != SOURCE / "README.md" and not any(CLIENT_SHA in line for line in lines)):
-            raise ValueError(f"Check the WorkBuddy {version} download and SHA-256 in {path}")
     common[avatar] = (SOURCE / avatar).read_bytes()
     output.mkdir(parents=True, exist_ok=True)
     artifacts = []
     for suffix in ("", "-lite"):
-        members = common.copy()
         if suffix:
-            # No unresolved preload when the user opts for on-demand installation.
-            lite = dict(config)
-            lite.pop("skills")
-            members[CONFIG] = (json.dumps(lite, ensure_ascii=False, indent=2) + "\n").encode()
-            members[agent] = members[agent].replace(b'skills: ["playablerelay-start"]\n', b"", 1)
+            members = lite_members(common, config, agent)
         else:
-            with ZipFile(BytesIO(client)) as skill:
-                for name in skill.namelist():
-                    members[f"skills/{name}"] = skill.read(name)
+            members = {**common, **{f"skills/{name}": data for name, data in skill.items()}}
         path = output / f"playablerelay-workbuddy-expert-{config['version']}{suffix}.zip"
         buf = BytesIO()
         with ZipFile(buf, "w") as bundle:
@@ -63,5 +66,9 @@ def build(output=OUTPUT):
 
 
 if __name__ == "__main__":
-    for path in build():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--init-archive", type=Path, default=INIT)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT)
+    args = parser.parse_args()
+    for path in build(args.output_dir, args.init_archive):
         print(path, path.stat().st_size)

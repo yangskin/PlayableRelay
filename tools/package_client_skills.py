@@ -61,10 +61,19 @@ def marketplace_metadata(listing):
     return header, interface
 
 
+def workbuddy_prompt_resources(text):
+    """Collect local file and skill references visible before project setup."""
+    text = re.sub(r"https?://[^\s)]+", "", text.replace("\\", "/"))
+    paths = set(re.findall(r"[\w./-]+\.(?:md|cmd)\b", text, re.I))
+    paths.update(f"skills/{skill}/SKILL.md" for skill in re.findall(r"\bunreal-[a-z0-9-]+\b", text, re.I))
+    return {path.removeprefix("./") for path in paths}
+
+
 def check_workbuddy_resources(members):
     """Check the visible skill root, without looking inside the runtime payload."""
     text = members["SKILL.md"].decode("utf-8").replace("\\", "/")
     paths = set(re.findall(r"(?<![\w/-])(?:\./)?((?:scripts|assets|references|docs)/[\w./-]+\.[\w-]+)", text))
+    paths.update(workbuddy_prompt_resources(text))
     paths.update(("scripts/initialize.ps1", "scripts/start-project.ps1", "scripts/acquire.ps1",
                   "scripts/extract-init.ps1", "scripts/fetch-release.ps1", "scripts/RelayInitReader.cs", "scripts/install-xz.ps1",
                   "assets/init.tar.xz", "init-release.json", "release.json"))
@@ -133,7 +142,8 @@ that manifest. Stop on a hash mismatch.
     check_workbuddy_resources(workbuddy)
 
 
-def build_clients(init_archive, output):
+def prepare_skills(init_archive):
+    """Prepare the shared skills from the verified initialization archive."""
     pin = json.loads((SOURCE / "release.json").read_text())
     payload = init_archive.read_bytes()
     if init_archive.name != pin["archive"] or sha256(payload).hexdigest() != pin["sha256"]:
@@ -142,7 +152,6 @@ def build_clients(init_archive, output):
         manifest = json.loads(archive.read("playablerelay-init/assets/runtime/release-manifest.json"))
     if manifest["version"] != pin["version"] or pin["archive"] != f"playablerelay-init-{manifest['version']}.zip":
         raise ValueError("Client pin, archive name and embedded runtime version must agree.")
-    output.mkdir(parents=True, exist_ok=True)
     native = {name: (SOURCE / name).read_bytes()
               for name in ("SKILL.md", "references/legacy-sync.md", "release.json", "scripts/start-project.ps1", "scripts/git-service.ps1",
                            "scripts/git-transfer.ps1")}
@@ -154,7 +163,12 @@ def build_clients(init_archive, output):
     workbuddy = dict(native)
     workbuddy["SKILL.md"] = native["SKILL.md"].replace(b"---\n", ("---\n" + header).encode(), 1)
     compress_workbuddy_init(workbuddy, pin)
+    return native, {f"{SKILL}/{k}": v for k, v in workbuddy.items()}, interface
 
+
+def build_clients(init_archive, output):
+    native, workbuddy, interface = prepare_skills(init_archive)
+    output.mkdir(parents=True, exist_ok=True)
     plugin_meta = {"name": PLUGIN, "version": VERSION, "description": LISTING["description"],
                    "author": {"name": LISTING["publisher"]}, "homepage": LISTING["websiteURL"], "license": "MIT"}
     skill_path = f"skills/{SKILL}/SKILL.md"
@@ -180,7 +194,7 @@ def build_clients(init_archive, output):
 
     artifacts = []
     for name, members in (
-        ("workbuddy", {f"{SKILL}/{k}": v for k, v in workbuddy.items()}),
+        ("workbuddy", workbuddy),
         ("claude-skill", {f"{SKILL}/{k}": v for k, v in native.items()}),
         ("chatgpt-plugin", plugin),
         ("client-catalog", catalog),

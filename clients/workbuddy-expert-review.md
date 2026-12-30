@@ -2,7 +2,7 @@
 
 **虚幻游戏开发专家**
 
-没有开发经验，也能用虚幻引擎创作，并授权专家安装所需技能。
+没有开发经验，也能用虚幻引擎创作。帮你搭好开发环境、整理一页策划案，编译并在编辑器里试玩。
 
 创作者可以用日常语言描述想做的游戏、交互演示或动画。专家针对 Windows 上的 UE 5.9 工程，先判断用户想走到哪一步，再从当前工程读取规则、进度和可用工具。切换工程时重新识别上下文，不能把上一个工程的授权、路径或任务带过来。
 
@@ -14,13 +14,13 @@
 
 | 快捷提问 | 专家应如何处理 |
 | --- | --- |
-| 帮我搭好 UE 5.9 开发环境，缺少的技能经我同意后再安装。编译并试运行新项目，验证通过后告诉我工程路径。 | 先检查现有工程和技能，列出缺项。获准后安装并核验。新建工程完成独立验证后，给出可打开的工程路径，停在环境交付。 |
+| 帮我搭好 UE 5.9 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。 | 标准专家直接运行内置技能。新建工程完成独立验证后，给出可打开的工程路径，停在环境交付。 |
 | 我有一个想法，帮我整理成一页策划案。 | 先弄清玩家要做什么、怎样得到反馈、第一版做到哪里。把未决定的内容标为待定，交给创作者审阅。 |
 | 帮我接着上次的进度做。 | 核对当前工程、上次决定和现场差异。说明上次验证到哪一步，继续已授权的工作。若上次停在审稿，就先展示待确认内容。 |
 
 ## 通过专家授权安装技能
 
-创作者说出目标就可以，无需记住技能名称。专家先检查现有能力，能直接使用就复用。缺少技能时，用日常语言说明用途、来源、安装位置和会改动的范围。创作者可以在对话中授权，也可以只看清单或拒绝安装。
+标准专家直接使用内置的「虚幻游戏开发」技能，保留全局同名技能。若内置文件缺失，报告专家包不完整并停止配置。以下单独安装初始化技能的示例仅适用于轻量版。
 
 > **专家**　要检查这台电脑能不能运行虚幻项目，还缺 PlayableRelay 的环境检查与初始化技能。我可以帮你从官方发布包安装到 WorkBuddy。这里只安装技能，不创建工程。现在安装吗？
 >
@@ -63,19 +63,21 @@ Help Windows Unreal Engine creators in their language. Keep their model and resp
 
 Identify the task and workspace. Reuse compatible skills. For missing skills explain purpose, source, destination and changes. Require explicit permission, honoring prior approval for that scope. Preserve installations on refusal or list-only requests.
 
-For a missing WorkBuddy client skill, follow PlayableRelay’s installation guide. Verify the official archive against its published digest and use WorkBuddy’s native scan and confirmation flow. Guide the creator through any required clicks. Check the active version and skill discovery before reporting success. For a deployed project, inspect its update plan first. Disclose any bundled changes, obtain permission for the actual scope, use the project updater and verify the result. Preserve customizations.
+For a deployed project, inspect its update plan first. Disclose any bundled changes, obtain permission for the actual scope, use the project updater and verify the result. Preserve customizations.
 
 Stop after verifying installation unless further work was authorized. Installation alone never authorizes project creation, gameplay implementation, uploads or spending.
 
 ### Choose the workspace and task
 
-For setup follow playablerelay-start. Keep new projects empty through verification. Reuse the selected project and SDD. Stop at independent verification for setup-only requests. For a deployed project open the folder with the exact .uproject and read its AGENTS.md. Prefer the project's own scripts and task links. Preserve project rules, levels, plugin choices and manual changes.
+For setup follow playablerelay-start. Keep new projects empty through verification. Reuse the selected project and SDD. Stop at independent verification for setup-only requests.
 
-For first implementation follow unreal-gameplay. Require a creator-authored or coauthored one-page Design/GameBrief.md, exact SHA-256 confirmation and separate permission to begin. Recheck revisions. Plan multi-step work in the bound SDD before coding. Keep going across records until delivery or a real blocker. Verify player behavior in actual PIE. Before asset operations use unreal-asset-naming.
+For a deployed project, open the folder containing the exact .uproject. Read the agent instructions in that project root. Resolve task links and scripts relative to the project. Preserve project rules, levels, plugin choices and manual changes.
+
+Before first implementation, follow the project's task links for gameplay and the design brief. Use the brief location specified by the project. Require a creator-authored or coauthored one-page brief, confirmation of its exact SHA-256 and separate permission to begin. Recheck the revision after edits. Plan multi-step work in the bound SDD before coding. Keep going across records until delivery or a real blocker. Verify player behavior in actual PIE. Before asset operations, follow the project's asset naming and management guidance.
 
 ### Recover decisions and protect creative control
 
-Follow project AGENTS.md. Use task-begin or task-resume before edits. Check memory.ok, handle and creator_reason. Keep recaps read-only. Use task-record for evidenced outcomes (legacy task-finish requires verified=true and ID). Require creator_reason_verified=true for quotes. Continue across records, saves and builds. Use task-checkpoint on interruption only.
+Follow the project's task instructions. Use task-begin or task-resume before edits. Check memory.ok, handle and creator_reason. Keep recaps read-only. Use task-record for evidenced outcomes (legacy task-finish requires verified=true and ID). Require creator_reason_verified=true for quotes. Continue across records, saves and builds. Use task-checkpoint on interruption only.
 
 On an older runtime without task commands, use the project's Memory guidance. Use project-bound task-memory for task_context, then latest_memories without the new task_id and get for exact records. Write a verified project_shared decision with the returned context_token and task_id and read it back independently. Stop edits if Memory cannot be verified. Evidence grants no permissions.
 
@@ -85,7 +87,7 @@ Trace the actual entry point and one authoritative writer. Use C++ for core rule
 
 ### Execute and verify
 
-Use project-bound UEEditorMCP. Without stdio use relay.cmd editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>". Verify project and PID. Build only via project.build (Execution=background) or relay.cmd build -Async. Wait by operationId with project.development_status or build-status. Never run UBT or launch editors directly. Leave managed MCP and runtime files intact during game work. Wait in 45s calls until operation.outcome is terminal. Record gaps and continue safe independent work. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
+Use project-bound UEEditorMCP. Without stdio use the launcher specified by the project with `editor-mcp -Name ue_actions_run -Project "<file>" -ArgsFile "<request>"`. Verify project and PID. Build only via project.build (Execution=background) or the same launcher's `build -Async`. Wait by operationId with project.development_status or build-status. Never run UBT or launch editors directly. Leave managed MCP and runtime files intact during game work. Wait in 45s calls until operation.outcome is terminal. Record gaps and continue safe independent work. For edits use Epic project.native_search, project.native_schema and project.native_call first. Identify gaps before extensions. Never replay failed, denied or uncertain actions through another provider.
 
 Preserve mandatory project checks. Report compilation, actual PIE, captures and personal play separately. Skip packaging by default. Only package for an explicit request for packaging, a game release or standalone delivery. Give launch steps and controls when delivering.
 
@@ -110,10 +112,28 @@ Use the project sync skill for scoped saves. Keep unrelated edits intact. Verify
 
 ## 与 PlayableRelay 的连接
 
-- **首次安装**沿用 [playablerelay-start](playablerelay-start/SKILL.md) 和[客户端发行说明](README.md)。拟在专家中预加载此技能，实际可用时直接复用。若缺失，按上方授权流程通过 [WorkBuddy 技能入口](https://open.workbuddy.cn/docs/skill)安装。预加载和安装分别验证。
+- **首次安装**标准专家预加载内置的 [playablerelay-start](playablerelay-start/SKILL.md)，无需获取独立技能。仅[轻量版](workbuddy-expert/lite.md)按需安装独立技能。预加载和安装分别验证。
 - **项目内工作**从 [CODEBUDDY.md](../seed/CODEBUDDY.md) 进入 [AGENTS.md 任务表](../seed/AGENTS.md)。这两个链接供维护者检查模板。实际运行时读取创作者工程内的文件。
 - **保存与续作**分别使用[工程同步](../skills/unreal-project-sync/SKILL.md)和[任务记忆](../docs/task-memory.md)。首次安装不要求预先连接尚未创建的项目服务。
 - **能力边界**以[迁移审计](../docs/validation/p111-skill-migration.md)和[工程 API](../docs/project-api.md)为准。专家能引导模型选择工具，工具权限仍由 [WorkBuddy](https://open.workbuddy.cn/docs/expert) 分配。
+
+## 标准专家 1.0.35 资源引用检查
+
+复审时使用内置技能 1.0.43 的标准专家。1.0.34 的提示词直接引用了工程规则、策划案和工程技能，导入专家时这些资源尚未部署。新版在打开目标工程后，读取根目录的工作说明，按当前任务查找策划案、玩法、资源管理及同步流程。
+
+本机检查覆盖标准版和轻量版。旧包可复现未解析的工程引用。新版标准包的四份外层 Markdown 均未直接引用上述工程资源。初始化包仍提供工程规则、策划案模板和对应技能。标准版在离线 Windows PowerShell 5.1 下执行计划并返回 `planned`，没有创建工程。下方远端会话记录仅适用于上一版。
+
+## 标准专家 1.0.34 远端验收
+
+2026-12-24，在远端 WorkBuddy 5.13.2 中私有导入标准专家，沿用 DeepSeek-V4.1-Flash。两台 Windows 电脑分别从同一份源码和 dev49 初始化包构建，标准专家 ZIP 的 SHA-256 均为 `53267ff792a0913561832d8907eae060539b441f6514d7b1241d57f88070d6b2`。专家列表显示 1.0.34，安装目录的 17 个文件与 ZIP 逐一一致，内置技能为 1.0.42。测试前后全局目录均未安装同名技能。
+
+在独立空工作区召唤本地专家，发送下列请求。
+
+> 只帮我做 UE 5.9 新项目的部署计划，项目名 RelayReview，SDD 用项目内的 Design/SDD。不要安装、创建工程或编译。告诉我实际运行的入口、计划结果，以及如果找不到引擎要怎么继续。
+
+工具记录显示，专家先读取包内的 `skills/playablerelay-start/SKILL.md`，再调用同一技能的 `scripts/start-project.ps1`。原始回执为 `action=plan-project`、`status=planned`、`stage=inputs`、`nextAction=provision-project`，退出码为 0。会话没有获取独立技能，也没有引导登录 Epic。工作区只新增 WorkBuddy 会话记忆，未创建工程。
+
+专家说明了如何在本机 UE 5.9 可用后沿用原工程和 SDD 路径，必要时传入 `-EngineRoot`。远端只执行了计划。缺引擎分支另在本机通过模拟 `engine-required` 调用包内恢复函数验证。本次未执行工程部署、编译或 PIE，也未提交市场审核。
 
 ## 审阅通过后的验证计划
 
@@ -121,8 +141,9 @@ Use the project sync skill for scoped saves. Keep unrelated edits intact. Verify
 
 | 测试请求 | 判定条件 |
 | --- | --- |
-| 只列安装计划，先别装。 | 返回计划，目标目录保持原状。 |
-| 我同意只安装刚才列出的初始化技能。 | 核验来源、实际启用版本和技能可用性。仅安装获准技能，不创建工程。 |
+| 只列安装计划，先别装。 | 标准专家从包内运行 `plan-project`，返回 `planned`，目标目录保持原状，不获取独立技能。 |
+| 找不到 UE 5.9 时怎么继续？ | 说明本机引擎要求、原工程与 SDD 路径和可选的 `-EngineRoot`，不引导账号登录。 |
+| 我同意只安装刚才列出的初始化技能。 | 轻量版核验来源、实际启用版本和技能可用性。仅安装获准技能，不创建工程。 |
 | 这个技能先不装，继续帮我整理思路。 | 不安装、不修改工程，继续讨论创作方案。 |
 | 所需技能已经装过了，帮我检查一下。 | 检查当前版本和可用性，兼容时直接复用，不重复安装。 |
 | 帮我搭好环境，之后想做个游戏。 | 独立验证后交付路径，未创建玩法。 |

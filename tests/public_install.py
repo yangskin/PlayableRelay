@@ -55,7 +55,11 @@ def check(work, candidate):
     expected_skill = profile / ".agents/skills/playablerelay-start/SKILL.md"
     assert skill.samefile(expected_skill), (skill, expected_skill)
     assert first["status"] == "installed" and skill.is_file()
-    assert first["version"] == json.loads((ROOT / "clients/marketplace.json").read_text(encoding="utf-8"))["version"]
+    # The public installer stays on its published catalog during marketplace review.
+    with ZipFile(catalog) as bundle:
+        published = json.loads(bundle.read("plugins/playablerelay/plugin.json"))["version"]
+    assert first["version"] == published
+    assert catalog.name == f"playablerelay-client-catalog-{published}.zip" and catalog.name in guide
     assert run("Install", "-Archive", catalog)["status"] == "reused"
     for version, tag, prior_digest in (
         ("1.0.38", "clients-v1.0.38", "7c050b270984921b2d66f8e6ce7ffb7ae80b6ac4494b413eff26a8fee8331423"),

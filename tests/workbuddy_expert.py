@@ -1,5 +1,6 @@
 """Verify the final expert archives, including the extracted Windows plan entry."""
 
+import argparse
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -14,10 +15,20 @@ from zipfile import ZipFile
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from package_workbuddy_expert import CLIENT, CLIENT_SHA, CONFIG, OUTPUT, SOURCE, build
+from package_client_skills import LISTING, workbuddy_prompt_resources, write_archive
+from package_workbuddy_expert import CONFIG, INIT, OUTPUT, SOURCE, build
 
 AVATAR_SHA = "ee021ec20f978e4b236d47d3388dd7ad53c9ca416ad8632e8261954b730bdc28"
-INTRO = "没有开发经验，也能用虚幻引擎创作，并授权专家安装所需技能。"
+INTRO = "没有开发经验，也能用虚幻引擎创作。帮你搭好开发环境、整理一页策划案，编译并在编辑器里试玩。"
+
+
+def check_prompt_references(bundle, base, member):
+    """Resources installed later in a game are unavailable to the expert importer."""
+    text = bundle.read(member).decode()
+    parent = member.rpartition("/")[0] + "/"
+    names = set(bundle.namelist())
+    for ref in workbuddy_prompt_resources(text):
+        assert base + ref in names or parent + ref in names, f"{member} references missing file {ref}"
 
 
 def verify(path, work):
@@ -31,14 +42,19 @@ def verify(path, work):
         assert config["plugin"] == config["name"] == base[:-1]
         assert config["displayName"]["zh"] == "虚幻游戏开发专家"
         assert config["expertType"] == "agent" and config["categoryId"] == "03-GameSpatial"
-        assert config["displayDescription"]["zh"] == INTRO
+        # Memory and UEEditor are project-local. Neither expert needs a connection at launch.
+        assert config["dependencies"] == {"connectors": []}
+        assert base + ".mcp.json" not in names
+        assert config["displayDescription"]["zh"] == INTRO and 40 <= len(INTRO) <= 50
         assert len(config["tags"]) == len(config["quickPrompts"]) == 3
         assert config["defaultInitPrompt"] == config["quickPrompts"][0]
         for item in [config["displayName"], config["profession"], config["displayDescription"],
                      *config["tags"], *config["quickPrompts"]]:
             assert item["en"].strip() and item["zh"].strip()
         assert config["agents"] == [f"./agents/{config['agentName']}.md"]
-        agent = z.read(base + config["agents"][0][2:]).decode()
+        entry = base + config["agents"][0][2:]
+        check_prompt_references(z, base, entry)
+        agent = z.read(entry).decode()
         first, header, body = agent.split("---\n", 2)
         meta = yaml.safe_load(header)
         assert not first and meta["name"] == config["agentName"]
@@ -48,13 +64,16 @@ def verify(path, work):
         assert review[review.index("### Role and scope"):review.index("## P111 ")].strip() in body
         for rule in ("task-begin", "task-resume", "task-finish", "verified=true", "creator_reason_verified=true",
                      "task-memory", "task_context", "latest_memories", "context_token", "task_id",
-                     "project_shared", "read it back", "AGENTS.md", "unreal-gameplay", "unreal-asset-naming",
+                     "project_shared", "read it back", "agent instructions in that project root",
+                     "gameplay and the design brief", "asset naming and management", "one-page brief",
+                     "confirmation of its exact SHA-256", "separate permission to begin",
                      "Designer", "FieldNotify", "project.native_schema", "Skip packaging by default"):
             assert rule in body, f"Missing expert rule in {path.name}: {rule}"
         assert len(body.split()) <= 800
         readme = z.read(base + "README.md").decode()
         assert readme.startswith("# 虚幻游戏开发专家\n") and INTRO in readme
-        assert CLIENT_SHA in body and CLIENT.name in body and CLIENT.name in readme
+        version = LISTING["workbuddyVersion"]
+        filename = f"playablerelay-workbuddy-{version}.zip"
         assert "虚幻游戏开发" in body
         assert all(p["zh"] in review for p in config["quickPrompts"])
         png = z.read(base + config["avatar"])
@@ -62,13 +81,21 @@ def verify(path, work):
         assert len(png) <= 500000 and png[16:24] == (512).to_bytes(4, "big") * 2
         if lite:
             assert "skills" not in config and "skills" not in meta and len(names) == 4
+            assert LISTING["workbuddySha256"] in body and filename in body and filename in readme
+            assert "上传技能" in body and "bundled 虚幻游戏开发" not in body
             return
+        assert "skills/playablerelay-start/SKILL.md" in body and "incomplete expert package" in body
+        for text in (body, readme):
+            assert "playablerelay-workbuddy-" not in text and "上传技能" not in text
+            assert LISTING["workbuddySha256"] not in text
         assert meta["skills"] == ["playablerelay-start"] and config["skills"] == ["./skills/playablerelay-start"]
-        skill = z.read(base + "skills/playablerelay-start/SKILL.md").decode()
+        skill_root = base + "skills/playablerelay-start/"
+        check_prompt_references(z, base, skill_root + "SKILL.md")
+        skill = z.read(skill_root + "SKILL.md").decode()
+        assert "engine_required" in skill and "-EngineRoot" in skill
         fields = yaml.safe_load(skill.split("---\n", 2)[1])
         assert fields["display_name"] == "虚幻游戏开发" and fields["name"] == meta["skills"][0]
-        assert CLIENT.name == f"playablerelay-workbuddy-{fields['version']}.zip"
-        skill_root = base + "skills/playablerelay-start/"
+        assert fields["version"] == version
         pin = json.loads(z.read(skill_root + "init-release.json"))
         assert pin == json.loads((SOURCE.parent / "playablerelay-start/release.json").read_text(encoding="utf-8"))
         with tarfile.open(fileobj=BytesIO(z.read(skill_root + "assets/init.tar.xz")), mode="r:xz") as tar:
@@ -76,19 +103,22 @@ def verify(path, work):
         assert sha256(init).hexdigest() == pin["sha256"]
         with ZipFile(BytesIO(init)) as runtime:
             root = "playablerelay-init/assets/runtime/"
-            assert root + "skills/unreal-asset-naming/SKILL.md" in runtime.namelist()
-            assert b"unreal-asset-naming" in runtime.read(root + "seed/AGENTS.md")
-            for name in ("unreal-ui-assembly", "unreal-blueprint", "unreal-cpp", "unreal-gameplay"):
+            guide = runtime.read(root + "seed/AGENTS.md")
+            assert b"AGENTS.md" in runtime.read(root + "seed/CODEBUDDY.md")
+            assert b"Design/GameBrief.md" in guide and root + "seed/Design/GameBrief.md" in runtime.namelist()
+            for name in ("unreal-ui-assembly", "unreal-blueprint", "unreal-cpp", "unreal-gameplay",
+                         "unreal-asset-naming", "unreal-project-sync"):
                 assert root + f"skills/{name}/SKILL.md" in runtime.namelist()
-                assert f".agents/skills/{name}/SKILL.md".encode() in runtime.read(root + "seed/AGENTS.md")
+                assert f".agents/skills/{name}/SKILL.md".encode() in guide
             for reference in ("round-switch", "network-and-abilities"):
                 assert root + f"skills/unreal-gameplay/references/{reference}.md" in runtime.namelist()
             assert [name for name in runtime.namelist() if name.startswith(root + "seed/Content/")] == [
                 root + "seed/Content/Maps/L_Empty.umap"]
-        with ZipFile(CLIENT) as client:
-            assert len(names) == len(client.namelist()) + 4
-            for name in client.namelist():
-                assert z.read(base + "skills/" + name) == client.read(name)
+        # Compare the entire embedded skill to the standalone release without fetching it.
+        members = {n.removeprefix(base + "skills/"): z.read(n) for n in names if n.startswith(skill_root)}
+        assert len(names) == len(members) + 4
+        standalone = write_archive(work, "workbuddy", version, members)
+        assert sha256(standalone.read_bytes()).hexdigest() == LISTING["workbuddySha256"]
         z.extractall(work)
     entry = work / base / "skills/playablerelay-start/scripts/start-project.ps1"
     system = Path(os.environ["SystemRoot"]) / "System32"
@@ -103,12 +133,15 @@ def verify(path, work):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--init-archive", type=Path, default=INIT)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUT)
+    args = parser.parse_args()
     with TemporaryDirectory(prefix="expert-check-") as temp:
         work = Path(temp)
-        for copy in build(work / "rebuild"):
-            final = OUTPUT / copy.name
+        for copy in build(work / "rebuild", args.init_archive):
+            final = args.output_dir / copy.name
             assert copy.read_bytes() == final.read_bytes()
             verify(final, work)
             print("verified", final.name, sha256(final.read_bytes()).hexdigest())
-        assert (work / "rebuild/SHA256SUMS").read_bytes() == (OUTPUT / "SHA256SUMS").read_bytes()
-    print(f"Listing warning: approved description has {len(INTRO)} characters. WorkBuddy specifies 40-50.")
+        assert (work / "rebuild/SHA256SUMS").read_bytes() == (args.output_dir / "SHA256SUMS").read_bytes()
