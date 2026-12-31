@@ -5,4 +5,6 @@ unreal-*/references/*.md -text
 unreal-project-sync/scripts/*.ps1 -text
 unreal-model-generation/scripts/*.py -text
 unreal-asset-naming/scripts/*.py -text
+unreal-audio-generation/.gitignore -text
+unreal-audio-generation/scripts/*.py -text
 unreal-ui-assembly/scripts/*.py -text

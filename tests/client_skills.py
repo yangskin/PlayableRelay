@@ -196,6 +196,12 @@ def check_workbuddy_init(args, work, environment, pin):
             assert f"Join-Path $runtime '{module}'".encode() in members["scripts/start-project.ps1"]
         for member in ("SKILL.md", "scripts/check_asset_name.py"):
             assert init.read(runtime + naming + member) == (ROOT / naming / member).read_bytes()
+        audio = "skills/unreal-audio-generation/"
+        assert (".agents/" + audio + "SKILL.md").encode() in init.read(runtime + "seed/AGENTS.md")
+        for member in ("SKILL.md", ".gitignore", "scripts/audio.py", "scripts/providers.py", "scripts/pcm.py"):
+            assert init.read(runtime + audio + member) == (ROOT / audio / member).read_bytes()
+        assert not any("config.local.json" in path or path.endswith(".dpapi")
+                       for path in init.namelist() if path.startswith(runtime + audio))
         for tool in ("prepare", "pipeline", "generate", "blender_mcp"):
             path = f"skills/unreal-model-generation/scripts/{tool}.py"
             assert init.read(runtime + path) == (ROOT / path).read_bytes()
@@ -362,7 +368,7 @@ def check_clients(archives, work, claude, codex, version=VERSION, wb_version=VER
     results = ["four-zip-layouts", "market-fields", "workbuddy-windows-plan", "runtime-pin", "restricted-path",
                "windows-handoff", "invalid-requests", "repeat-plan", "tampered-archive"]
     results.extend(["workbuddy-size", "workbuddy-resource-references", "environment-only-plan",
-                    "model-tools-in-init", "bundled-init-digest", "plan-without-release-url",
+                    "model-tools-in-init", "audio-tools-in-init", "bundled-init-digest", "plan-without-release-url",
                     "both-digests-enforced", "offline-bundled-xz-reader", "xz-install-guards", "local-zip-fallback"])
     if codex:
         home = work / "codex"
@@ -416,7 +422,7 @@ if __name__ == "__main__":
                 project = project.parent
             skills = sorted((project / ".agents/skills").glob("unreal-*/SKILL.md"))
             required = {"unreal-asset-naming", "unreal-project-sync", "unreal-model-generation", "unreal-asset-reimport",
-                        "unreal-editor", "unreal-fab"}
+                        "unreal-editor", "unreal-fab", "unreal-audio-generation"}
             missing = required - {path.parent.name for path in skills}
             assert not missing, f"Missing deployed project skills in {project}: {sorted(missing)}"
             profile = work / "project-codex"

@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = {
-    'unreal-asset-naming', 'unreal-model-generation', 'unreal-fab', 'unreal-ui-assembly',
+    'unreal-asset-naming', 'unreal-audio-generation', 'unreal-model-generation', 'unreal-fab', 'unreal-ui-assembly',
     'unreal-asset-reimport', 'unreal-blueprint', 'unreal-cpp', 'unreal-editor', 'unreal-gameplay',
     'unreal-material', 'unreal-niagara', 'unreal-python', 'unreal-sdd',
     'unreal-validation', 'unreal-memory', 'unreal-visual-review', 'unreal-project-sync',
@@ -16,6 +16,13 @@ PRIVATE = re.compile(r'\.codebuddy[\\/]skills|DeepSeekHarness|/Game/P\d{3}|[a-z]
 PORTABLE = {'unreal-ui-assembly', 'unreal-blueprint', 'unreal-cpp', 'unreal-gameplay'}
 EXPECTED = {f'skills/{name}/SKILL.md' for name in SKILLS} | {
     'skills/unreal-asset-naming/references/locations.md',
+    'skills/unreal-audio-generation/.gitignore',
+    'skills/unreal-audio-generation/references/providers.md',
+    'skills/unreal-audio-generation/references/production.md',
+    'skills/unreal-audio-generation/references/unreal.md',
+    'skills/unreal-audio-generation/scripts/audio.py',
+    'skills/unreal-audio-generation/scripts/pcm.py',
+    'skills/unreal-audio-generation/scripts/providers.py',
     'skills/unreal-asset-reimport/references/slots.md',
     'skills/unreal-asset-reimport/references/snapshot.md',
     'skills/unreal-asset-reimport/references/visuals.md',
@@ -64,7 +71,9 @@ def main():
     parser.add_argument('--project', type=Path, help='Compare the installed portable skills in a new fixture.')
     args = parser.parse_args()
     paths = sorted(path for name in SKILLS for path in (ROOT / 'skills' / name).rglob('*')
-                   if path.is_file() and not ('__pycache__' in path.parts and path.suffix == '.pyc'))
+                   if path.is_file() and not ('__pycache__' in path.parts and path.suffix == '.pyc')
+                   and not (path.parent == ROOT / 'skills/unreal-audio-generation'
+                            and path.name.lstrip('.').startswith('config.local.json')))
     names = {path.relative_to(ROOT).as_posix() for path in paths}
     assert names == EXPECTED, f'Unexpected or missing skill files: {sorted(names ^ EXPECTED)}'
     for rel in ('seed/AGENTS.md', 'seed/Design/Assets.md'):

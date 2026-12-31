@@ -6,6 +6,13 @@ function Get-RelayCapabilityMap {
         'unreal-skills' = @('offline/skills.gitattributes') + @('blueprint','cpp','editor','fab','material','memory','niagara','python','sdd','validation','visual-review' |
             ForEach-Object { "skills/unreal-$_/SKILL.md" }) + @(
             'skills/unreal-asset-naming/references/locations.md',
+            'skills/unreal-audio-generation/.gitignore', 'skills/unreal-audio-generation/SKILL.md',
+            'skills/unreal-audio-generation/references/providers.md',
+            'skills/unreal-audio-generation/references/production.md',
+            'skills/unreal-audio-generation/references/unreal.md',
+            'skills/unreal-audio-generation/scripts/audio.py',
+            'skills/unreal-audio-generation/scripts/pcm.py',
+            'skills/unreal-audio-generation/scripts/providers.py',
             'skills/unreal-blueprint/references/defaults.md',
             'skills/unreal-blueprint/references/graphs.md',
             'skills/unreal-blueprint/references/widgets.md',

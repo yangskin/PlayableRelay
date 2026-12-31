@@ -32,6 +32,7 @@ Read the matching entry. Add another only when its work begins. Open references 
 - [Material or instance](.agents/skills/unreal-material/SKILL.md)
 - [Niagara effects](.agents/skills/unreal-niagara/SKILL.md)
 - [Model creation or conversion](.agents/skills/unreal-model-generation/SKILL.md)
+- [Sound effects, music, speech, 3D audio or mixing](.agents/skills/unreal-audio-generation/SKILL.md)
 - [Import, export or reimport](.agents/skills/unreal-asset-reimport/SKILL.md)
 - [Visual comparison](.agents/skills/unreal-visual-review/SKILL.md)
 - [Acceptance or requested delivery](.agents/skills/unreal-validation/SKILL.md)

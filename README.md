@@ -88,6 +88,8 @@
 
 [模型编辑与导入工具](docs/validation/assetcustoms-dev18.md)支持在本机处理 GLB、FBX 和贴图。新的自动导入流程适用于单一不透明材质的静态模型。Blender 及建模连接工具按需安装。使用本地素材无需购买云端生成服务。
 
+**制作游戏音频（dev50 候选版）**　[音频技能](skills/unreal-audio-generation/SKILL.md)可以离线合成短音效、叠加采样、裁切循环，或接入千问 TTS 制作对白、腾讯云 TokenHub MiniMax 制作配乐。云端命令默认只预览。用技能的 `init` 创建本机 `config.local.json`，在自己的编辑器中填写所需密钥。也可以提供其他服务的公开文档或脱敏示例来扩展接口。[UE 5.9 音频指南](skills/unreal-audio-generation/references/unreal.md)涵盖空间定位、效果器、混音与试听验证。
+
 ## 在工程里继续开发
 
 **开发接续**　按可试玩的目标推进，普通保存、编译和进度汇报无需再次确认。用户原话可以单独保留在本机，共享已验证的进度和证据。日常构建跳过 clangd 冷预检，自动化优先复用编辑器，新开时默认离屏，交互试玩时打开窗口。详见[任务与验收](docs/task-memory.md)和[工程接口](docs/project-api.md)。

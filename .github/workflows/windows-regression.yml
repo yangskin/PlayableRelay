@@ -220,6 +220,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/model_generation.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/audio_generation.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/mcp_runtime_upgrade.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/static_mesh_reimport_contract.py
@@ -268,8 +270,9 @@ jobs:
             '44'='7567c8d5508b9b5876c180b2d2b9b2e3fe42ac42aa066fd90c299ede12a4f592'
             '45'='bc010237e17bd09c7a7d1b48e490d9a49f09bcf1011534405ec54ba7c1161bd8'
             '46'='b1b9339ac3b8af84f93c7220f04bb41d8c776371f5104b5833cd817461738901'
+            '49'='6655fea381e05cbd4c856aff5739cb9468c7ba4cc64483b09ec96bf664c6f85f'
           }
-          foreach ($v in '41','42','43','44','45','46') {
+          foreach ($v in '41','42','43','44','45','46','49') {
             $name = "PlayableRelay-0.2.0.dev$v.zip"
             gh release download "v0.2.0.dev$v" --pattern $name --dir $env:RUNNER_TEMP
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -300,6 +303,8 @@ jobs:
         run: |
           $media = (.\relay.cmd prepare-media-tools) | ConvertFrom-Json
           if ($LASTEXITCODE -or $media.status -ne 'ready') { throw 'Pinned media tools unavailable.' }
+          python tests/audio_generation.py --ffmpeg $media.ffmpeg
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/capture_evidence.py --ffmpeg $media.ffmpeg --ffprobe $media.ffprobe
       - name: Verify standalone delivery revision selection and archive manifest
         run: python tests/playtest_delivery.py

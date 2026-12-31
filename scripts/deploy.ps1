@@ -465,7 +465,8 @@ try {
                         '2d8b9150dbfb75653e159f3678128ec3539fa741b11e3f77cc2b9e332632bd2d',
                         'aea5a2fd919e00414f55e5965740f45354c54853a7fbdd4aefd1d0fdc40a372c',
                         '151b0ee6270afe9eddc611b53670970749950ab7737bee0e183161a3661082bf',
-                        'e2a71d99f648d83dfefa135028cc7b4cbbe20acf15c74e990229d805345d7b4c'
+                        'e2a71d99f648d83dfefa135028cc7b4cbbe20acf15c74e990229d805345d7b4c',
+                        '1dfe85228a88da7d676ae9d9a4011c24bf136165c70c9e88310de534a034a0b6'
                     )
                     if ($digest -in $stockGuides) { $navigation += 'AGENTS.md' }
                 }

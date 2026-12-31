@@ -52,6 +52,8 @@ Use the [publisher guide](marketplace.md) to choose the correct archive, check t
 
 ## Build and verify
 
+The source candidate uses client 1.0.44, standard expert 1.0.36 and runtime 0.2.0.dev50. It includes the [Unreal audio skill](../skills/unreal-audio-generation/SKILL.md). For an existing project, run the candidate runtime's `relay.cmd plan-update -Project "<game.uproject>" -Capability unreal-skills` and review the plan before applying `update`. In a customized project guide, preserve the team's instructions and add the audio entry manually. Each local user can run `init` in the installed skill to configure their own audio provider keys.
+
 On Windows use uv 0.13.10 and its managed Python 3.15.2 for client and expert ZIPs. Different DEFLATE implementations change the archive checksum even when all extracted files match. This build pin is independent of the installed tool and editor interpreters.
 
 The packaging input is the exact init ZIP named in [release.json](playablerelay-start/release.json). Place it in `dist/skills/` or supply `--init-archive FILE`. The builder verifies the pinned SHA-256 before writing client ZIPs and `SHA256SUMS`. Each downloadable client package includes that ZIP.

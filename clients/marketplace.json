@@ -1,7 +1,7 @@
 {
-  "version": "1.0.43",
-  "workbuddyVersion": "1.0.43",
-  "workbuddySha256": "f65ece0e1815afeccb7d0ab876d82eab0379a4348f7a692f7a282fbb8385bc35",
+  "version": "1.0.44",
+  "workbuddyVersion": "1.0.44",
+  "workbuddySha256": "bd53fb6edca54a01a4af835c67e7394a7f220d1ad6f28caa599f335d748e2c9b",
   "publisher": "PlayableRelay",
   "displayName": "PlayableRelay Unreal AI Setup",
   "displayNameZh": "虚幻游戏开发",

@@ -23,6 +23,7 @@ def release_files(root):
         "README.md", "relay.cmd", "seed-files.txt", "seed/AGENTS.md", "offline/managed.gitattributes", "offline/skills.gitattributes",
         "tools/verify_map.py", "tools/project_brief.py", "skills/playablerelay-deploy/SKILL.md",
         *(f"seed/{name}" for name in seed),
+        "skills/unreal-audio-generation/.gitignore",
         *PROJECT_SYNC_MODULES,
     }
     for example in ("snake-3d", "drawbridge"):

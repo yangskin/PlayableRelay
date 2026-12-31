@@ -101,7 +101,7 @@ def verify(path, work):
             assert b"AGENTS.md" in runtime.read(root + "seed/CODEBUDDY.md")
             assert b"Design/GameBrief.md" in guide and root + "seed/Design/GameBrief.md" in runtime.namelist()
             for name in ("unreal-ui-assembly", "unreal-blueprint", "unreal-cpp", "unreal-gameplay",
-                         "unreal-asset-naming", "unreal-project-sync"):
+                         "unreal-asset-naming", "unreal-project-sync", "unreal-audio-generation"):
                 assert root + f"skills/{name}/SKILL.md" in runtime.namelist()
                 assert f".agents/skills/{name}/SKILL.md".encode() in guide
             for reference in ("round-switch", "network-and-abilities"):

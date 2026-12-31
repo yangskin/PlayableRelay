@@ -67,7 +67,7 @@ try {
         $conflict=Get-Content -Raw -LiteralPath $bindingReport | ConvertFrom-Json
         Assert-That ($LASTEXITCODE -eq 1 -and $conflict.problem.code -eq 'sdd_binding_conflict') 'Wrong SDD root was accepted.'
         $expectedSkills = 'unreal-blueprint','unreal-cpp','unreal-editor','unreal-fab','unreal-material','unreal-niagara','unreal-python','unreal-sdd','unreal-validation','unreal-asset-reimport','unreal-memory','unreal-visual-review','unreal-project-sync','unreal-model-generation','unreal-asset-naming'
-        $expectedSkills += 'unreal-ui-assembly','unreal-gameplay'
+        $expectedSkills += 'unreal-ui-assembly','unreal-gameplay','unreal-audio-generation'
         foreach($name in $expectedSkills) { Assert-That (Test-Path -LiteralPath (Join-Path $game ".agents/skills/$name/SKILL.md") -PathType Leaf) "Missing $name" }
         $descriptor = Get-Content -Raw -LiteralPath (Get-ChildItem -LiteralPath $game -Filter '*.uproject').FullName | ConvertFrom-Json
         foreach ($name in 'ModelViewViewModel','EnhancedInput') {
@@ -79,6 +79,7 @@ try {
         $personalJournal = 'memory-bank/archive/record-packs/journal/personal-fixture/week/record.md'
         $localFiles = @($personalJournal,'memory-bank/activeContext/test-user.md','MCP/Memory/local/shared_memory.json',
             'MCP/Memory/user_config.local.json','MCP/Memory/shared_memory.local.json','MCP/Memory/llm_config.local.json')
+        $localFiles += '.agents/skills/unreal-audio-generation/config.local.json'
         $ignored = @(Git (@('check-ignore','--')+$localFiles) $game)
         Assert-That ($ignored.Count -eq $localFiles.Count) 'Memory credentials, identity and personal records should stay in this checkout.'
         $remote=@(Git @('remote','get-url','relay') $game)[-1]

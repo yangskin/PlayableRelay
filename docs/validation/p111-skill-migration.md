@@ -1,5 +1,17 @@
 # P111 skill migration to a neutral UE 5.9 project
 
+## Audio follow-up
+
+The [English audio skill](../../skills/unreal-audio-generation/SKILL.md) combines `qwen-voice` and `rail-audio`. Qwen supplies speech and Tencent TokenHub MiniMax supplies music. Procedural one-shots and user-supplied layers replace dependencies on game recordings. The project journal, dialogue design, mix, radio, soundscape and stereo checks informed the [production](../../skills/unreal-audio-generation/references/production.md) and [Unreal](../../skills/unreal-audio-generation/references/unreal.md) guides. Character profiles, assets, credentials, custom loader format and fixed tempo stay in the source project.
+
+Run `python tests/audio_generation.py --ffmpeg <executable>` for local audio, simulated HTTP and Windows recovery checks. Without FFmpeg the MP3 conversion test is skipped. Run `tests/reusable_skill_audit.py --project <neutral-project-directory>` after installation. These checks cover file delivery and contracts. Provider entitlement, listening and live engine playback require separate evidence.
+
+### Windows candidate dev50
+
+Two builds produced the same [initialization digest](../../clients/playablerelay-start/release.json). The archive and neutral project audit matched 67 files in 18 skills. The dev49 upgrade preserved customized instructions. The four client archives at 1.0.44 and the standard WorkBuddy expert at 1.0.36 reproduced from the same initialization ZIP. Codex discovered the project skill in an isolated profile. The WorkBuddy project install helper hit a Windows directory move denial on its first run and passed in a fresh workspace on retest.
+
+The isolated local Git/LFS clone included the skill without a credential file. A stopped test Gitea instance failed to restart during transfer with the host's bundled Git 2.45.2. Using Git 2.56.0 in the test process, the same saved revision pushed and matched remote readback. The clone produced a 5,760-frame, 48 kHz mono PCM16 click. Both cloud previews stayed offline. Nine audio checks passed with FFmpeg. This does not establish a paid generation, hosted client import or UE playback.
+
 ## Development candidate dev18
 
 The historical audit below describes dev15. The new [model generation skill](../../skills/unreal-model-generation/SKILL.md) covers TokenHub Hy3D and Tripo, Blender Lab MCP, browser GLB conversion and deterministic PBR preparation. The project implements the selected AssetCustoms behavior independently in two bound actions. It does not redistribute the GPL plugin, its game presets, a Substance Painter bridge or Blender Lab code. See the [validation record](assetcustoms-dev18.md).
