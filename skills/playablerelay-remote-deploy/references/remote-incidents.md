@@ -198,6 +198,16 @@ WorkBuddy 的单次新人查询通过。使用原始候选工程规则和编辑�
 
 `tests/ue59_project_capabilities.py` 的 `project.prepare_cpp_index` 返回 `cpp_database_failed`。UBT 返回 6，日志为 `Clang x64 must be installed in order to build this target`。控制台日志 SHA-256 为 `60dc97182678df56c22cf8a5bd233c7b5b46d9661a12a944beaad065ca7914cc`。该套件后续的定义跳转、clangd 诊断和采集未执行。工程编译及 PIE 由部署流程单独验证。
 
+## 2026-12-14 至 15 日 · WorkBuddy 专家 1.0.11 冷启动与回执覆盖
+
+WorkBuddy 5.12.3 市场页面显示的独立技能是 1.0.18。实际召唤的专家 1.0.11 内置技能 1.0.19，固定使用 dev27。首次规划时缓存为空，Windows 自带的 tar 无法解开内层 XZ。WorkBuddy 调用下载器取得原始初始化 ZIP，核对 SHA-256 为 `c0b80d7a190283d00d3275a726a59123b5a0617041c5b2bdbf8c4aedecf338d2`，在同一会话重试规划成功。这条恢复路径需要可用的下载源。
+
+部署期间远端连接中断。重连后检查原工作区，确认 WorkBuddy 仍在运行，未重复发起部署。UE 5.9.0 CL 61469031 上的部署和独立复验各通过一次 `PlayableRelay.Seed.Play`，运行 ID 分别为 `bb469cd8dc9a438c8669fb98385cd0eb` 和 `48a1abbbb1794a34af0ebeaeab314c79`。复验通过全部九项检查，返回 `ready` 和 `nextAction=null`。独立克隆通过 Git/LFS 恢复检查。
+
+两次操作都写入 `Saved/PlayableRelay/environment-ready.json`。首次部署回执尚未另存，复验就覆盖了它。复验 JSON 的 SHA-256 为 `adf5e58158c0c72ce61d2d201f17f9bb1f88cb6436251ad143b629b77a7fcc13`。两次运行日志均保留，但缺少首次原始 JSON，无法导出需要两份回执的证据包。按[部署流程](deployment-sop.md)为 `provision-project` 和 `verify-project` 分别指定 `-ReportPath`。使用默认路径时，在启动复验前另存部署回执，导出前分别核对两份回执的 `action`。
+
+另开 WorkBuddy 会话后，同一专家通过项目绑定的 UEEditor MCP 完成 `fab-public` 检查。工具集采样为 115、120、120，最终发现 2,357 个子工具。10 项抽查均通过，公开商品和卖家搜索各返回 3 条结果。个人库、购买和安装未测试。连接再次中断后，重连核对已完成的报告，SHA-256 为 `8b0f919087fe1bd5f6f85134cfd6ad6d6112e8a9b63d84083d9287e66c283762`。
+
 ## 2026-12-14 · UE 5.9.0 正式版 CL 61469031
 
 原源码暂存区没有有效检出，新克隆耗时过长，远端停止了这次克隆，改从提交 `d8082a80ade312b7d81a86f1e640919395fa940a` 取回部署脚本和 SOP。两端核对 dev25 初始化包与客户端固定摘要一致。全新中性工程的部署、独立复验、两次 PIE 和私有 Git/LFS 恢复均通过。导出证据 ZIP 的 SHA-256 为 `5b15e43e8f041bb38aba7ec5c1c10396043d25a51cd2c19c80da302de6bcdd6c`。
@@ -544,6 +554,16 @@ The independent process queried the full project-relative journal path with each
 The first new recall conversation called `task-resume` before it inspected the parameter file and answered both values and reasons. Five generated context files still contained the answers. The operator moved those files outside the project, verified their digests and confirmed their prior locations were absent before the repeat. A fresh 1.0.9 balanced conversation received a natural continuation question without either answer or any tool names. Its activity showed `task-resume` before the parameter file inspection, and its answer recovered both values and reasons. The project recreated its context views after the call. The parameter file and authoritative journal kept the same digests during the repeat. A UI refresh queued a duplicate question, which the operator removed before it was sent. WorkBuddy's saved activity is a redacted excerpt of its tool output, with parts omitted.
 
 The independent whole-file comparison found `response_truncated=true` for the long padded journal that contained initialization evidence. The two development records were in a separate short journal that returned in full. This placement exercised ID-scoped reads and fresh recall for both tasks. The earlier dev24 marketplace test above exercised recall for two records in the truncated journal.
+
+## WorkBuddy 5.12.3 import conflict and marketplace retest, December 10, 2026
+
+WorkBuddy rejected the local import of Skill 1.0.18 because `playablerelay-start` 1.0.17 was already installed. The operator verified that all 12 files of the older QA copy matched its archive, moved the copy to recoverable storage and verified the hashes again. The repeated import showed 1.0.18 installed and enabled. A separate local registration for the 1.0.10 expert candidate preserved the existing 1.0.9 expert.
+
+In an empty project with a separate SDD, Windows tar could not decompress XZ. WorkBuddy verified the embedded dev25 ZIP against its published digest and used the managed cache. Independent verification passed all nine checks on UE 5.9.0 CL 60738873. The WorkBuddy verification run `4950e2cea1bb49a5bac0f63ac3b5bd73` and the operator's separate project-bound run `a405abe48b9d4763af8e2e6688d79509` each recorded one successful PIE test and zero failures.
+
+A fresh workspace tested the public marketplace expert 1.0.10 with its bundled Skill 1.0.18. Independent verification returned `ready`, `nextAction=null` and nine passed checks. Run `a32abeae1f50413dbfe80e91382b73a1` recorded one successful `PlayableRelay.Seed.Play` with no failures or warnings. After removing the local test imports and refreshing WorkBuddy, the marketplace expert and its bundled skill remained available.
+
+Moving the newest QA directory initially returned `Access denied`. After the session ended, the operator moved the worktree and SDD separately on the same volume. Only reports remained in the original directory. The operator checked Git HEAD, uncommitted changes and LFS after relocation and retained projects with uncertain ownership.
 
 ## dev39 candidate checks
 
