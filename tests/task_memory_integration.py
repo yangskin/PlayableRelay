@@ -229,6 +229,51 @@ class MemoryIntegration(unittest.TestCase):
             self.assertEqual(transaction('task-read', retrieve)['content'], remembered[rid])
             transaction('task-read', dict(retrieve, id='unlisted'), expected=1)
             print('MEMORY_WEEKLY_RECALL_OK actual setup, two isolated decisions, paged Unicode, idempotent retry')
+            # A synthetic setup receipt isolates task continuity from actual engine readiness.
+            from project_brief import CHECKS
+            with tempfile.TemporaryDirectory(prefix="relay-task-sdd-") as space:
+                project_id = "fixture-brief"
+                def fixture(path, **fields):
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    path.write_text(json.dumps(fields), encoding="utf-8")
+                config_dir = root / "Saved/PlayableRelay"
+                fixture(runtime.parent / "project.json", id=project_id, seeded=True)
+                fixture(config_dir / "workspace.local.json", projectId=project_id, sddSpace=space)
+                fixture(config_dir / "environment-ready.json", status="ready", action="verify-project",
+                        nextAction=None, projectId=project_id, projectDirectory=str(root),
+                        hostName=os.environ["COMPUTERNAME"], sddSpace=space,
+                        checks={k:"passed" for k in CHECKS})
+                (runtime.parent / "runtime").mkdir(exist_ok=True)
+                (runtime.parent / "runtime/relay.cmd").touch()
+                (runtime / "python-packages/.relay-complete").touch()
+                request = dict(mode="develop", view="compact", user_goal="Create movement and reset")
+                started = transaction("task-begin", request)
+                self.assertEqual(started["workspace"]["design"], "missing")
+                self.assertEqual(started["workspace"]["nextAction"], "continue-request")
+                handle = started["memory"]["handle"]
+                board = Path(space) / ("game-" + project_id) / "tasks.md"
+                board.parent.mkdir()
+                board.write_text("<!-- relay:plan -->\n- [ ] Move\n- [ ] Reset\n<!-- /relay:plan -->\n", encoding="utf-8")
+                design = root / "Design/GameBrief.md"
+                design.parent.mkdir(exist_ok=True)
+                design.write_text("# Draft", encoding="utf-8")
+                plan = transaction("task-checkpoint", dict(handle=handle, task_phase="implementation"))["plan"]
+                self.assertEqual(plan["current"], "Move")
+                design.write_text("# Draft changed during implementation", encoding="utf-8")
+                move = dict(milestone, handle=handle, outcomeId=plan["outcomeId"], evidence="Move verified")
+                first = transaction("task-record", move)
+                self.assertTrue(first["recordVerified"])
+                self.assertEqual(first["plan"]["progress"], "recorded")
+                self.assertEqual(first["plan"]["current"], "Reset")
+                self.assertEqual(transaction("task-record", move)["id"], first["id"])
+                continued = transaction("task-resume", dict(request, user_goal="Also update the reset timing"))
+                self.assertEqual(continued["workspace"]["nextAction"], "continue-request")
+                self.assertEqual(continued["workspace"]["plan"]["current"], "Reset")
+                reset = dict(milestone, handle=continued["memory"]["handle"], remaining="none",
+                             outcomeId=continued["workspace"]["plan"]["outcomeId"], evidence="Reset verified")
+                self.assertEqual(transaction("task-record", reset)["plan"]["remaining"], 0)
+                self.assertEqual(board.read_text(encoding="utf-8").count("<!-- relay:evidence "), 2)
+                print("REMINDER_CONTINUITY_OK missing brief, changed draft, same handle, retry and resume")
             # Simulate a protected Git metadata directory without changing ACLs.
             # A non-directory at the lock root makes attempts to create locks fail.
             git = root / '.git'

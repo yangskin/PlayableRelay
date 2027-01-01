@@ -2,7 +2,7 @@
 
 For direct access only, start with the current project's `project-memory-mcp`. Inspect the schema. Call `memory_read` with `operation: task_context` and the project-safe goal. Keep `task_id` and `context_token` together. Read relevant records before edits.
 
-The project CLI handles the protocol. For a milestone send task-record with handle, paths, reason, evidence and remaining (strings), plus outcomeId only for an evidenced current item. Keep the handle for the next item. Include new project-safe messages in user_prompts as a private list. Use task-checkpoint on interruption.
+The project CLI handles the protocol. For a milestone send task-record with handle, paths, reason, evidence and remaining (strings), plus outcomeId only for an evidenced current item. Keep the handle for the next item. Include new project-safe messages in user_prompts as a private list. On interruption use task-checkpoint with handle and task_phase. Choose exploration, plan_confirmed, implementation, test_failed, test_passed, stable_pattern_found or task_done. Keep free-text context in remaining. A draft or changed brief requires no checkpoint.
 
 For direct MCP only, write a verified project decision via `memory_write` with `operation: record`, `scope: project_shared`, `record_kind: decision`, `distill: false` and `content_markdown`. Include the reason, project-relative paths, evidence and gaps. Use `operation: checkpoint` only for interrupted work.
 

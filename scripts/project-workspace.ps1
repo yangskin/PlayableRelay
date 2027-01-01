@@ -300,10 +300,10 @@ try {
     $spec=Join-Path $specFolder 'spec.md'
     $tasks=Join-Path $specFolder 'tasks.md'
     $setupTasks = "# Acceptance`n`n- [ ] Verify an empty startup map with no placed actors or sample interface.`n- [ ] Confirm PIE startup and record the viewport.`n"
-    $developmentTasks = "# Development tasks`n`nTrack the approved design here. Setup checks belong to the checkout's Saved/PlayableRelay/environment-ready.json.`n"
+    $developmentTasks = "# Development tasks`n`nTrack requested outcomes and evidence here. Setup checks belong to the checkout's Saved/PlayableRelay/environment-ready.json.`n"
     if ($Action -eq 'provision-project') {
         $specContent = if ($state.attached) { "# Project acceptance`n`nRecord the project goals and verification criteria here.`n" } elseif ($Example -eq 'none') {
-            "# Game specification`n`nStart from Design/GameBrief.md in the game project. Empty-map checks apply only to initial setup.`n"
+            "# Game specification`n`nUse the current request and any useful notes in Design/GameBrief.md. Empty-map checks apply only to initial setup.`n"
         } else { [IO.File]::ReadAllText((Join-Path $projectRoot 'Design/Gameplay.md')) }
         Write-NewWorkspaceFile $spec $specContent
         $taskContent = if ($state.attached) { "# Acceptance`n`n- [ ] Run the registered project automation test.`n" } elseif ($Example -eq 'none') {

@@ -127,7 +127,7 @@ def compress_workbuddy_init(workbuddy, pin):
     body, marker, tail = workbuddy["SKILL.md"].rpartition(b"After setup, use the project-local")
     if not marker or b"\n" in tail.strip() or b"scripts/acquire.ps1" not in tail:
         raise ValueError("Review the WorkBuddy setup instructions against the shared skill.")
-    workbuddy["SKILL.md"] = body + b"""After setup, follow the project's own instructions for decisions and removal.
+    workbuddy["SKILL.md"] = body + b"""After setup, follow the project's own instructions for development and removal.
 
 For environment tools only, run `scripts/initialize.ps1 -Action agent-setup -PlanOnly` with Windows
 PowerShell 5.1. Omit -PlanOnly only for an authorized installation. Use `scripts/start-project.ps1`

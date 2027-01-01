@@ -5,7 +5,7 @@ description: Design, implement or debug game rules, actions, AI, progression and
 
 # Build a gameplay change
 
-For first gameplay in a new project, before source, config or asset edits read [brief decisions](references/first-game.md). Require `review-brief` to report `implementation-started` for the approved revision. Setup, samples and earlier approvals of another revision are insufficient.
+For first gameplay read [design reminders](references/first-game.md). Follow the current development request directly. Missing or changed design notes never require approval or a separate start instruction.
 
 Group work by playable outcome. Check the riskiest assumption early. Collect independent issues in one play session, fix them together and continue through delivery. Missing evidence blocks only dependent conclusions. If evidence stalls, investigate another cause or proceed independently.
 

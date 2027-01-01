@@ -1,5 +1,34 @@
 # Windows 远端部署实测问题记录
 
+## dev51 WorkBuddy 1.0.37 design reminder test
+
+The previous Windows QA host did not appear as a connected Codex remote device. Repeated requests for its chat list and the existing QA session failed before transfer. No candidate was sent and no remote project, registration or user file changed. There was no active remote desktop session available locally.
+
+The local WorkBuddy 5.13.2 expert manager validated and registered the candidate in an isolated configuration. All 17 files matched the archive. The manager reported no current session ID. This test covers local registration only. The local Memory test completed two items across a missing brief, a revised draft, an idempotent retry and a fresh session.
+
+On the next attempt, the existing local relay started and its HTTPS check returned 200 with a valid TLS certificate. The remote host and its QA sessions remained unavailable. The alternate cloud desktop was minimized. Windows declined window activation twice with `GetCursorPos` error `0x80070005`. No remote conversation was started.
+
+A separate local check unpacked the actual 1.0.37 expert, verified the embedded dev51 init ZIP and 263 manifest entries, and ran its task tools against an isolated real Memory MCP and synthetic readiness receipt. Six initial items plus two additions produced eight unique evidence entries across 14 calls, including an idempotent retry and a checkpoint followed by a fresh session. No task navigation asked for design confirmation. Gameplay evidence was simulated. This cannot establish what WorkBuddy would say or do during a live request.
+
+The next ChatGPT App connection reached the original QA session. The Windows target rebuilt the candidate on commit `3b467eb83e34438db403063dc674f0edf01c9859` with the pending changes. Both digests matched the local files before deployment.
+
+| ZIP | SHA-256 |
+| --- | --- |
+| WorkBuddy expert 1.0.37 | `39bb1b6629331b3daa683aca2d381d00dfe2de34132ae95f119da0c1a1acc115` |
+| Embedded initialization 0.2.0.dev51 | `542d56b7b50824e0e20c4385a260eb4f4f15c382873e0cc5e5cf24fc7c08a746` |
+
+WorkBuddy 5.13.2 on the remote host required UTF-8 output for the expert manager and rejected validation in a staging directory. The private expert destination was unused. Validation and registration succeeded there. All 17 installed files matched the archive, including skill 1.0.45. Other registrations were unchanged. Despite the manager's missing session ID warning, the desktop detail page showed 1.0.37. The operator invoked this private expert. There was no global copy of the skill.
+
+### Live WorkBuddy observations, 2027-01-01 (UTC+8)
+
+Both provisioning and independent verification of a fresh UE 5.9 project returned `ready`. Verification reported `nextAction=null`. The brief still contained only its template. WorkBuddy showed a project trust prompt before the first request. The isolated project configuration contained only two project-bound MCP entries. The operator opened this project normally and kept global permissions unchanged.
+
+- **Long task.** The operator asked for a playable five-step charging challenge at 10:58:33. WorkBuddy began writing C++ at 11:00:48 without a design or start confirmation. After nine failed builds, the tenth succeeded at 11:32:47. WorkBuddy resumed tool calls after a context limit at 12:07 and after `Max turns (500) exceeded` at 13:01. Client-generated recovery messages also carry the `user` role. Check their text before counting human interventions.
+- **Original addition.** The operator queued a reset key and a persistent session high score in the same conversation during implementation at 11:01:18. The exact request arrived automatically at 14:08:43.287, about 3 hours 7 minutes after queuing. At 14:13 the expert was rebuilding the high-score display and reset hint. No one advanced the queue or sent a third prompt. This verifies continued execution. Gameplay acceptance requires separate evidence.
+- **Queue control.** The first short control ended before an addition could be submitted and was excluded. In a fresh conversation with the same expert, a 90-second file comparison kept the first task active. A second documentation request was visibly queued by 13:30:19. WorkBuddy emitted `acp-terminal-state` at 13:31:49.100, delivered the exact second request at 13:31:50.743 and finished it at 13:32:00.919. The operator verified both files and their contents. Only the two intended requests were submitted. The 1.643 seconds measure the gap after the first terminal event, excluding time in the queue.
+
+The short control demonstrates automatic execution after the prior turn finishes. It does not establish immediate steering during a long turn. Record design questions, client queue delays, tool permissions and gameplay test results separately.
+
 ## dev38 field verification
 
 The first cross-clone mismatch is fixed. [Windows regression](https://github.com/yangskin/PlayableRelay/actions/runs/50516154080) repeated the private push, independent clone and byte comparison across all 17 Unreal skill directories. The release and client workflows repeated those checks against the published downloads.

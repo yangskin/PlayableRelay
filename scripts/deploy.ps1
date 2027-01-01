@@ -193,7 +193,8 @@ function Invoke-RelayEnvironment($Engine, [string] $Descriptor) {
 try {
     if ($Action -eq 'help') {
         Write-Output 'relay.cmd plan-project | provision-project | verify-project -ProjectDirectory DIR -SddSpace PATH_OR_URL [-EngineRoot DIR] [-ReportPath JSON] [-BuildMode serial]'
-        Write-Output 'relay.cmd review-brief | confirm-brief | start-implementation -ProjectDirectory DIR [-BriefSha256 SHA256 -CreatorStatement TEXT] [-ArgsFile REQUEST.json] [-ReportPath JSON]'
+        Write-Output 'relay.cmd review-brief -ProjectDirectory DIR [-ReportPath JSON] (optional, read only)'
+        Write-Output 'Legacy confirm-brief and start-implementation are read-only aliases.'
         Write-Output 'relay.cmd plan-remove-environment | remove-environment -Scope Project|UserTools [-ProjectDirectory DIR] [-PlanSha256 SHA256] [-ReportPath JSON]'
         Write-Output 'relay.cmd plan-remove-build-tools | remove-build-tools [-PlanSha256 SHA256 -AcceptSharedImpact] [-ReportPath JSON]'
         Write-Output 'relay.cmd package-playtest -Project FILE -Revision GIT_REV -Destination NEW.zip [-ControlsFile PROJECT_RELATIVE_MD] [-Map /Game/Maps/Level]'
@@ -466,7 +467,8 @@ try {
                         'aea5a2fd919e00414f55e5965740f45354c54853a7fbdd4aefd1d0fdc40a372c',
                         '151b0ee6270afe9eddc611b53670970749950ab7737bee0e183161a3661082bf',
                         'e2a71d99f648d83dfefa135028cc7b4cbbe20acf15c74e990229d805345d7b4c',
-                        '1dfe85228a88da7d676ae9d9a4011c24bf136165c70c9e88310de534a034a0b6'
+                        '1dfe85228a88da7d676ae9d9a4011c24bf136165c70c9e88310de534a034a0b6',
+                        'e12d72205eebb7401744ec66fae45ab3c59bd87302c78a1d39d59e50edac2d7b'
                     )
                     if ($digest -in $stockGuides) { $navigation += 'AGENTS.md' }
                 }

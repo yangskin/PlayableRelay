@@ -23,19 +23,12 @@ $original=[IO.File]::ReadAllBytes($brief)
 if ((Normalize ($utf8.GetString($original))) -cne (Normalize ([IO.File]::ReadAllText($template,$utf8)))) { throw 'Refusing to overwrite a brief that is not the canonical untouched seed draft.' }
 $receipt=Get-Content -LiteralPath $ready -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($receipt.status -ne 'ready') { throw 'The explicitly supplied disposable project must already be verified ready.' }
-$configPath=Join-Path $root '.ai-memory/config.json'
-if (!(Test-Path -LiteralPath $configPath)) { throw 'Expected real local Memory configuration was not found.' }
-$config=Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($config.llm_defaults.enabled -ne $false -or $config.key_documents.auto_team_settlement.llm_gate -ne 'off') { throw 'The local fixture must have LLM disabled.' }
 $temporary=if ($EvidenceDirectory) { [IO.Path]::GetFullPath($EvidenceDirectory) } else { Join-Path ([IO.Path]::GetTempPath()) ('relay-brief-client-'+[guid]::NewGuid().ToString('N')) }
 if (Test-Path -LiteralPath $temporary) { throw 'Select a new evidence directory.' }
 [void][IO.Directory]::CreateDirectory($temporary)
 $ps=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
 function Chinese([int[]]$codes) { return -join ($codes | ForEach-Object { [char]$_ }) }
-# These are explicitly labeled test fixture decisions, not creator authorization.
 $goal=Chinese @(0x73A9,0x5BB6,0x5BFB,0x627E,0x706F,0x5854)
-$approval=Chinese @(0x6211,0x786E,0x8BA4,0x8FD9,0x4EFD,0x8BBE,0x8BA1,0x3002)
-$begin=Chinese @(0x8BF7,0x73B0,0x5728,0x5F00,0x59CB,0x5236,0x4F5C,0x3002)
 $design="# Creator fixture`n`n## Player goal <!-- relay:goal -->`n$goal. " + ('Explore the island and find a working lantern. ' * 8) + "`n`n## Player actions, core loop and feedback <!-- relay:loop -->`n" + ('Walk, jump, follow clues, and receive visible feedback. ' * 8) + "`n`n## First iteration scope <!-- relay:scope -->`n" + ('One island, one lantern, and a small repeatable challenge. ' * 8) + "`n`n## Observable acceptance and player entry point <!-- relay:acceptance -->`n" + ('A player can launch, use the controls, finish and see the result. ' * 8) + "`n"
 function Invoke-Brief([string]$client,[string]$action,[hashtable]$fields,[string]$expected,[bool]$success=$true) {
     $request=@{schema=1;action=$action}
@@ -53,35 +46,22 @@ function Invoke-Brief([string]$client,[string]$action,[hashtable]$fields,[string
     return $result
 }
 try {
+    $draft=Invoke-Brief 'relay' 'review-brief' @{} 'draft'
+    if (!$draft.reminder -or $draft.nextAction -ne 'continue-request') { throw 'Draft blocked the task.' }
     [IO.File]::WriteAllText($brief,$design,$utf8)
-    $review=Invoke-Brief 'init' 'review-brief' @{} 'awaiting-confirmation'
+    $review=Invoke-Brief 'init' 'review-brief' @{} 'available'
     if (!$review.briefSha256 -or $review.content -cne $design -or $review.content -notlike "*$goal*") { throw 'Review did not preserve fixture content, non-English text or digest.' }
     $sha=$review.briefSha256
-    [void](Invoke-Brief 'relay' 'start-implementation' @{briefSha256=$sha;creatorStatement=$begin} 'brief_confirmation_required' $false)
-    [void](Invoke-Brief 'init' 'confirm-brief' @{briefSha256=$sha;creatorStatement=$approval} 'confirmed')
-    [void](Invoke-Brief 'relay' 'review-brief' @{} 'confirmed')
-    [void](Invoke-Brief 'relay' 'confirm-brief' @{briefSha256=$sha;creatorStatement=$approval} 'confirmed')
-    [void](Invoke-Brief 'relay' 'start-implementation' @{briefSha256=$sha;creatorStatement=$begin} 'implementation-started')
-    [void](Invoke-Brief 'init' 'review-brief' @{} 'implementation-started')
-    [void](Invoke-Brief 'init' 'start-implementation' @{briefSha256=$sha;creatorStatement=$begin} 'implementation-started')
-    $requestFile=Join-Path $temporary 'memory-search.json'
-    [IO.File]::WriteAllText($requestFile,(@{operation='search_records';query=$sha} | ConvertTo-Json -Compress),$utf8)
-    $memoryText=(& $relay task-memory -Project $descriptor -MemoryTool memory_read -ArgsFile $requestFile | Out-String)
-    if ($LASTEXITCODE -ne 0) { throw "Memory search failed: $memoryText" }
-    $memory=$memoryText | ConvertFrom-Json
-    if (!$memory.ok -or !$memory.results) { throw 'The local Memory search did not return decision evidence.' }
-    $found=''
-    foreach ($hit in $memory.results) {
-        [IO.File]::WriteAllText($requestFile,(@{operation='get';path=$hit.path} | ConvertTo-Json -Compress),$utf8)
-        $body=(& $relay task-memory -Project $descriptor -MemoryTool memory_read -ArgsFile $requestFile | Out-String)
-        if ($LASTEXITCODE -ne 0) { throw "Memory read failed: $body" }
-        $found+=($body | ConvertFrom-Json).content
-    }
-    if (!$found.Contains($sha) -or !$found.Contains($approval) -or !$found.Contains($begin)) { throw 'Memory evidence did not preserve both original fixture decisions and digest.' }
+    [void](Invoke-Brief 'relay' 'start-implementation' @{} 'available')
     [IO.File]::AppendAllText($brief,"`nChanged fixture revision.`n",$utf8)
-    [void](Invoke-Brief 'relay' 'start-implementation' @{briefSha256=$sha;creatorStatement=$begin} 'brief_revision_changed' $false)
-    [void](Invoke-Brief 'init' 'review-brief' @{} 'awaiting-confirmation')
-    Write-Output 'CREATOR_BRIEF_INTEGRATION_OK two Windows clients, real local Memory, fixture decisions and digest, no Hub or LLM'
+    $changed=Invoke-Brief 'init' 'review-brief' @{} 'available'
+    if ($changed.briefSha256 -eq $sha -or $changed.nextAction -ne 'continue-request') { throw 'Revision blocked the task.' }
+    foreach ($action in 'confirm-brief','start-implementation') {
+        $alias=Invoke-Brief 'relay' $action @{briefSha256=$sha;creatorStatement='fixture-only'} 'available'
+        if ($alias.aliasFor -ne 'review-brief' -or $alias.nextAction -ne 'continue-request' -or
+            $alias.briefSha256 -ne $changed.briefSha256 -or $alias.memoryTask) { throw 'Legacy action requested a decision.' }
+    }
+    Write-Output 'CREATOR_BRIEF_INTEGRATION_OK draft, direct start, revised design, read-only aliases'
 } finally {
     [IO.File]::WriteAllBytes($brief,$original)
     Write-Output "CREATOR_BRIEF_EVIDENCE=$temporary"

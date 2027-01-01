@@ -65,8 +65,8 @@ def verify(path, work):
         for rule in ("task-begin", "task-resume", "task-finish", "verified=true", "creator_reason_verified=true",
                      "task-memory", "task_context", "latest_memories", "context_token", "task_id",
                      "project_shared", "read it back", "agent instructions in that project root",
-                     "gameplay and the design brief", "asset naming and management", "one-page brief",
-                     "confirmation of its exact SHA-256", "separate permission to begin",
+                     "gameplay and the design brief", "asset naming and management", "reminders only",
+                     "Apply mid-task changes without reconfirmation", "Respect explicit wait or stop requests",
                      "Designer", "FieldNotify", "project.native_schema", "Skip packaging by default"):
             assert rule in body, f"Missing expert rule in {path.name}: {rule}"
         assert len(body.split()) <= 800
@@ -100,6 +100,10 @@ def verify(path, work):
             guide = runtime.read(root + "seed/AGENTS.md")
             assert b"AGENTS.md" in runtime.read(root + "seed/CODEBUDDY.md")
             assert b"Design/GameBrief.md" in guide and root + "seed/Design/GameBrief.md" in runtime.namelist()
+            assert b"Never wait for design approval" in guide
+            assert b"continue-request" in runtime.read(root + "tools/project_brief.py")
+            assert b"reminders only" in runtime.read(root + "skills/unreal-sdd/SKILL.md")
+            assert b"Skip legacy approval commands" in runtime.read(root + "skills/unreal-gameplay/references/first-game.md")
             for name in ("unreal-ui-assembly", "unreal-blueprint", "unreal-cpp", "unreal-gameplay",
                          "unreal-asset-naming", "unreal-project-sync", "unreal-audio-generation"):
                 assert root + f"skills/{name}/SKILL.md" in runtime.namelist()

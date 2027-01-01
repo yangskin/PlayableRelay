@@ -10,7 +10,7 @@
 
 ### WorkBuddy 本地专家
 
-1. [下载标准专家 1.0.33](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-expert-1.0.33.zip)。已含技能，无需另装。
+1. [下载标准专家 1.0.37](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.45/playablerelay-workbuddy-expert-1.0.37.zip)。内含技能 1.0.45 和初始化包 0.2.0.dev51，无需另装。
 2. 打开「专家 → 我的专家 → 创建专家」，附上 ZIP 或粘贴文件路径，发送这句话。
 
 ```text
@@ -25,7 +25,7 @@
 
 ### WorkBuddy 独立技能
 
-[下载「虚幻游戏开发」技能 1.0.41](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/playablerelay-workbuddy-1.0.41.zip)。在「技能 → 添加技能 → 上传技能」选择原 ZIP。安装后新开对话。
+[下载「虚幻游戏开发」技能 1.0.45](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.45/playablerelay-workbuddy-1.0.45.zip)。在「技能 → 添加技能 → 上传技能」选择原 ZIP。安装后新开对话。
 
 ```text
 帮我搭好 UE 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。
@@ -36,7 +36,7 @@
 在桌面端选择 **Codex → 本机（This computer）**。
 
 ```text
-请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.41/INSTALL.md
+请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.45/INSTALL.md
 用 -Client Codex 在本机搭好 UE 5.9 开发环境，新建空工程，编译并试运行。
 独立验证通过后，告诉我 .uproject 路径和验证报告位置。
 ```
@@ -46,7 +46,7 @@
 在 PowerShell 里运行 `claude`，进入对话。
 
 ```text
-请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.41/INSTALL.md
+请按 https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.45/INSTALL.md
 用 -Client ClaudeCode 在本机搭好 UE 5.9 开发环境，新建空工程，编译并试运行。
 独立验证通过后，告诉我 .uproject 路径和验证报告位置。
 ```
@@ -65,7 +65,7 @@
 - 已有项目时，在项目目录里问「帮我看看这个虚幻项目能不能正常运行。」
 - 默认目录是 `%USERPROFILE%\Unreal Projects\MyFirstUE`。想换位置，直接告诉助手工程和设计文档放在哪。
 
-[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.41/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev49](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev49/playablerelay-init-0.2.0.dev49.zip)
+[专家校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.45/EXPERT-SHA256SUMS) · [技能校验清单](https://github.com/yangskin/PlayableRelay/releases/download/clients-v1.0.45/SHA256SUMS) · [UE 5.9 初始化包 0.2.0.dev51](https://github.com/yangskin/PlayableRelay/releases/download/v0.2.0.dev51/playablerelay-init-0.2.0.dev51.zip)
 
 [各客户端安装方式](clients/README.md) · [网络受限时准备离线材料](docs/offline.md) · [上架指南与候选包](clients/marketplace.md)
 
@@ -75,7 +75,7 @@
 
 无论你想做游戏、产品演示、教学动画，还是验证一个创意，都可以先告诉 AI 你希望看到什么。PlayableRelay 负责把开发工具和 AI 助手接到同一个项目里。
 
-1. **把想法做出来**　比如「点一下这个零件，就显示它的用途」。确认设计后，AI 可以帮你实现交互。
+1. **把想法做出来**　比如「点一下这个零件，就显示它的用途」。收到开发请求后，AI 会简述关键假设并直接实现交互。
 2. **用上自己的素材**　比如「把这个模型缩小一半，连同贴图导入项目，保留原件」。AI 可以用 Blender 编辑模型，在虚幻引擎里检查导入效果。
 3. **边看边改**　让 AI 运行测试、截取画面，你看过效果再说哪里要调整。
 4. **保存并继续**　说「保存这一版」，以后可以找回之前的版本。换个助手，也能从项目记录里了解上次做到了哪一步。
@@ -88,11 +88,11 @@
 
 [模型编辑与导入工具](docs/validation/assetcustoms-dev18.md)支持在本机处理 GLB、FBX 和贴图。新的自动导入流程适用于单一不透明材质的静态模型。Blender 及建模连接工具按需安装。使用本地素材无需购买云端生成服务。
 
-**制作游戏音频（dev50 候选版）**　[音频技能](skills/unreal-audio-generation/SKILL.md)可以离线合成短音效、叠加采样、裁切循环，或接入千问 TTS 制作对白、腾讯云 TokenHub MiniMax 制作配乐。云端命令默认只预览。用技能的 `init` 创建本机 `config.local.json`，在自己的编辑器中填写所需密钥。也可以提供其他服务的公开文档或脱敏示例来扩展接口。[UE 5.9 音频指南](skills/unreal-audio-generation/references/unreal.md)涵盖空间定位、效果器、混音与试听验证。
+**制作游戏音频**　[音频技能](skills/unreal-audio-generation/SKILL.md)可以离线合成短音效、叠加采样、裁切循环，或接入千问 TTS 制作对白、腾讯云 TokenHub MiniMax 制作配乐。云端命令默认只预览。用技能的 `init` 创建本机 `config.local.json`，在自己的编辑器中填写所需密钥。也可以提供其他服务的公开文档或脱敏示例来扩展接口。[UE 5.9 音频指南](skills/unreal-audio-generation/references/unreal.md)涵盖空间定位、效果器、混音与试听验证。
 
 ## 在工程里继续开发
 
-**开发接续**　按可试玩的目标推进，普通保存、编译和进度汇报无需再次确认。用户原话可以单独保留在本机，共享已验证的进度和证据。日常构建跳过 clangd 冷预检，自动化优先复用编辑器，新开时默认离屏，交互试玩时打开窗口。详见[任务与验收](docs/task-memory.md)和[工程接口](docs/project-api.md)。
+**开发接续**　收到开发请求就开始。设计简报可选，首次制作、简报改版和中途追加需求只提醒关键变化，不停下来等确认。只讨论、暂缓和停止的要求优先。WorkBuddy 可能把追加消息排到当前任务结束后自动发送。[远端实测](skills/playablerelay-remote-deploy/references/remote-incidents.md#dev51-workbuddy-1037-design-reminder-test)按可试玩的目标推进，普通保存、编译和进度汇报无需再次确认。用户原话可以单独保留在本机，共享已验证的进度和证据。日常构建跳过 clangd 冷预检，自动化优先复用编辑器，新开时默认离屏，交互试玩时打开窗口。详见[任务与验收](docs/task-memory.md)和[工程接口](docs/project-api.md)。
 
 **编译和试玩可以接续。** 中断后可以问「现在跑的是最新代码吗，上次测到了哪一步？」[构建复用和同局观测](docs/validation/dev41-workflow.md)说明了什么时候需要重编，如何查看操作结果，以及怎样分辨物体和镜头的运动。录像与玩法通过分开报告。需要自动判定胜负、重开或关卡路线时，参阅[玩法验收说明](docs/validation/dev39-play.md)。
 
@@ -118,11 +118,11 @@ Set up Unreal Engine for AI-assisted development in one step. Describe what you 
 
 On a Windows PC, import the WorkBuddy ZIP above and say “Set up my UE development environment.” In Codex or another assistant with local execution, send the following request.
 
-> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.41/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.41 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
+> Follow https://raw.githubusercontent.com/yangskin/PlayableRelay/clients-v1.0.45/INSTALL.md on this Windows PC. Use PlayableRelay 1.0.45 to set up UE 5.9, build and play-test a new project, then give me the project path, independent verification results and receipt location.
 
 The assistant checks for Unreal Engine 5.9, guides you through Epic installation if needed, and returns the project path after a successful build and editor play session.
 
-[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.41)
+[Agent installation guide](INSTALL.md) · [Native client imports](clients/README.md) · [Public release downloads](https://github.com/yangskin/PlayableRelay/releases/tag/clients-v1.0.45)
 
 PlayableRelay is distributed under the [MIT License](LICENSE). Unreal Engine and third-party tools obtained during setup retain their own licenses.
 
@@ -136,8 +136,8 @@ A capable low- or mid-tier model, such as a Terra-equivalent model, is preferred
 2. Install UE 5.9 through the creator's authorized Epic Games installation if needed. Environment setup may proceed during installation. Confirm the target engine's `Build.version`, editor and build tools; resume with the same inputs and `-EngineRoot` if required. A planned or partially provisioned project is not a verified one.
 3. When independent verification returns `ready`, give the creator the project directory, .uproject path and verified checks. Open that directory for later work. The agent can use the project's English task links, skills and scripts when the creator asks **“帮我保存并同步”**.
 
-For a separate request to implement gameplay, write or coauthor at least one page with the creator in `Design/GameBrief.md`. Review the vision, player actions, scope and acceptance expectations. The agent calls `review-brief -ProjectDirectory <project>` and presents the exact SHA-256. On the creator's explicit confirmation of that exact brief, call `confirm-brief -ProjectDirectory <project> -BriefSha256 <SHA-256> -CreatorStatement <confirmation>`. Only after the creator explicitly says to begin, call `start-implementation -ProjectDirectory <project> -BriefSha256 <same SHA-256> -CreatorStatement <begin statement>`. Re-review and reconfirm if the file changes.
-After that separate approval, develop the game. Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Include launch instructions and controls with a requested build. Record voluntary player feedback with its version in the player's intended meaning. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`, not a substitute for the creator's brief.
+For an implementation request, briefly describe key assumptions or design changes and proceed. `Design/GameBrief.md` is optional. First development, revisions and mid-task requests require no design approval or separate start signal. Respect requests to discuss, wait or stop. Keep setup-only work neutral.
+Skip packaging by default. For routine development, verification, playtesting, saves and syncs, use focused checks or PIE. Only cook or package a game when the creator explicitly requests packaging, a game release or a standalone build. Include launch instructions and controls with a requested build. Record voluntary player feedback with its version. Drawbridge and snake examples are maintenance fixtures, used only with `-ValidationFixture`.
 
 Deployment checks for x64 Clang and clangd and installs missing components. WorkBuddy can install XZ Utils for the current user if Windows tar is missing or lacks XZ support. The dev44 runtime uses Epic Unreal MCP first through the project stdio binding, with Fab in the same editor. Use named UEEditorMCP extensions only for missing capabilities. Shell commands for UE are client aliases for this channel; report missing or unavailable actions rather than bypassing it. Git, offline environment and Memory use their own entry points. Project Memory uses a local identity with LLM disabled by default; remote task synchronization requires a connected Memory Hub. [Project API](docs/project-api.md) · [Task memory](docs/task-memory.md) · [Lisp SOP](docs/lisp-sop.md)
 

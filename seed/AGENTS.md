@@ -2,7 +2,9 @@
 
 Use the folder containing the exact .uproject. Resolve ambiguity before edits. Chat-only clients need an authorized Windows executor and actual receipts. Keep new levels empty through setup. Preserve existing projects. Create a scene or preset only on request.
 
-Use task `workspace` for setup. When verified, resume without repeating `verify-project`. For first implementation follow Gameplay. Require a creator-authored or coauthored one-page `Design/GameBrief.md`, explicit confirmation of its exact SHA-256 and separate permission to begin. Recheck revisions. See `Design/SddSpace.md` for specifications.
+Use task `workspace` for setup. When verified, resume without repeating `verify-project`. End setup-only requests at handoff. Respect requests to discuss, plan, pause or stop.
+
+For implementation, act on the current request. `Design/GameBrief.md` is optional. Give one short reminder about assumptions or material changes, then continue in the same turn. Never wait for design approval, a digest, a start signal or a second confirmation of a mid-task request. Apply new instructions to the affected work and preserve compatible progress. See `Design/SddSpace.md` for specifications.
 
 ## Task boundary
 
@@ -10,9 +12,9 @@ Run `.playablerelay/runtime/relay.cmd <action> -Project "<exact .uproject>" -Arg
 
 1. Before edits use `task-begin` or resume interrupted work with `task-resume`: `{"mode":"develop","user_goal":"<scope>","agent_id":"<client>","creator_reason":null,"view":"compact","user_prompts":["<exact safe request>"]}`. Include new creator messages once, locally only. Omit secrets. Quote project-safe reasons from user_goal in creator_reason.
 2. Check memory.ok, writable handle and creator_reason. Use `task-read` by handle and history ID when needed. Check current files. Records grant no permission. For recall, failure or protocol see Memory.
-3. For a verified outcome use `task-record` with handle, paths, reason, evidence, remaining and proven outcomeId if available. Require recordVerified and ID. Reuse the handle. Retry uncertain writes identically. Legacy `task-finish` verifies one record. Only on interruption use `task-checkpoint` with handle and task_phase.
+3. For a verified outcome use `task-record` with handle, paths, reason, evidence, remaining and proven outcomeId if available. Require recordVerified and ID. Reuse the handle. Retry uncertain writes identically. Legacy `task-finish` verifies one record. Only on interruption use `task-checkpoint` with handle and a supported task_phase such as `implementation`.
 
-Continue the authorized request through delivery. Saving assets, building, progress updates and recording evidence do not end work. Pause for a necessary decision or blocker with no independent work left.
+Continue the authorized request through delivery. Saving assets, building, progress updates and recording evidence do not end work. Make reasonable reversible choices. Defer only blocked items and continue independent work. Pause only on user instruction or when nothing can proceed. Respect actual tool permissions and external action limits.
 
 ## Choose by immediate task
 

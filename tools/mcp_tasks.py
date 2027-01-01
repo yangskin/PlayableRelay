@@ -208,7 +208,7 @@ async def start(project, args, action, navigation):
         binding = []
         if not read_only:
             from project_brief import task_state
-            state = await task_state(project, call, binding)
+            state = task_state(project, binding)
             if state:
                 navigation.update(state)
             if prompts:
@@ -254,9 +254,11 @@ async def complete(project, args, action, state):
     milestone = action == 'task-record'
     prompts = private_prompts(args)
     outcome = args.get('outcomeId')
-    if outcome is not None and (not milestone or not binding or not isinstance(outcome, str)
+    if outcome is not None and (not milestone or not isinstance(outcome, str)
                                 or not re.fullmatch('[0-9a-f]{16}', outcome)):
-        raise ValueError('Pass the current approved plan outcomeId to task-record only when proven')
+        raise ValueError('Pass the current plan outcomeId to task-record only when proven')
+    if outcome and not binding:
+        raise ValueError('No project board bound. Use task-resume in develop mode and check the current plan.')
     from project_brief import refresh_plan
     async with task_memory.connect(project, require_record_read=True) as call:
         if checkpoint:

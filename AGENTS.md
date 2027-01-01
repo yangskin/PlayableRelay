@@ -6,7 +6,7 @@ Read [README](README.md) and [phase one](docs/phase-one.md) first. Work from the
 
 - Windows PowerShell 5.1 and UE 5.9. The extracted `relay.cmd` must diagnose missing dependencies without Git, Python or uv. Git/LFS and offline checks must work without UE. Resolve the engine by parameters and project association.
 - `scripts/deploy.ps1` orders actions. See `engine.ps1`, `history.ps1` and `package.ps1` for their implementations. Keep `seed-files.txt`, managed capability lists, entry points and release payloads in sync.
-- [Creator rules](seed/AGENTS.md) end setup at independent verification of the pinned neutral project. A creator-authored or coauthored one-page brief, confirmation of its exact revision and explicit permission to begin precede game implementation. Use fixtures only for maintenance.
+- [Creator rules](seed/AGENTS.md) end setup at independent verification of the pinned neutral project. A development request starts work directly. Design notes and changes are reminders only. Respect requests to plan, pause or stop. Use fixtures only for maintenance.
 - Verify the live project and PID through project-bound stdio. For editor operations search Epic by intended result with `project.native_search`, inspect `project.native_schema` and invoke `project.native_call`. Combine native tools. Use Epic FabToolset for Fab. State the specific gap before using a UEEditorMCP extension. New extensions need a named schema and tests. Legacy CLI names are aliases. Never replay failed, denied or uncertain actions via a different provider, editor launch or script. Git, offline setup and Memory keep separate entry points.
 
 ## Read only for the affected area

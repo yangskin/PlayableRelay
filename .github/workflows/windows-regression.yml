@@ -194,7 +194,7 @@ jobs:
           python tests/reusable_skill_audit.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/focused_receipts.py
-      - name: Verify creator brief decisions
+      - name: Verify nonblocking design reminders and task continuity
         run: python tests/creator_brief.py
       - name: Check project-bound workflow contracts
         run: |

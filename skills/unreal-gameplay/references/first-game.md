@@ -1,12 +1,9 @@
-## First gameplay in a newly initialized project
+## First gameplay and changing requirements
 
-After `task-begin`, before changing gameplay source, config or assets, run `.playablerelay/runtime/relay.cmd review-brief -ProjectDirectory "<project folder>"` from the project root. Verify the returned status for the current `Design/GameBrief.md`. A verified workspace already passed independent setup. An offline editor or an old setup checklist does not invalidate it.
+Start from the creator's request. Setup alone ends at verified handoff. Respect discussion-only, review-only and explicit wait or stop instructions.
 
-| Review status | Next step |
-| --- | --- |
-| `draft` | Help the creator write a one-page goal, actions and feedback, scope, and observable acceptance. Review again. |
-| `awaiting-confirmation` | Present the brief and its `briefSha256`. Use `confirm-brief` only after explicit approval of that revision. |
-| `confirmed` | Wait for a separate instruction to begin. Use `start-implementation` for the same digest. |
-| `implementation-started` | For a multi-step game, follow [SDD](../../unreal-sdd/SKILL.md) to plan before implementation. Continue through play and delivery. |
+After `task-begin` or `task-resume`, use the project’s current design notes if helpful. `Design/GameBrief.md` is optional. `review-brief -ProjectDirectory "<project folder>"` is a read-only aid. A missing, incomplete, unreadable or revised brief never requires a design decision or a second message. Leave custom files intact. Skip legacy approval commands.
 
-For each decision use the same runtime and folder with `-BriefSha256` and the creator's actual words in `-CreatorStatement`. Stop implementation on an error or unresolved status. Review again after a design edit. Keep ordinary maintenance and already approved work in their existing workflow.
+For a development request, briefly state the intended player action, feedback, scope or assumption that matters. Continue immediately with implementation, testing and delivery. For a multi-step request follow [SDD](../../unreal-sdd/SKILL.md). Record assumptions as assumptions. Never invent a creator statement.
+
+When the creator adds or changes a requirement, explain the impact once, adjust only affected tasks and evidence, and proceed without reconfirmation. Keep previous work that still fits. Use reversible defaults for unspecified details. If an external dependency blocks one outcome, continue the others. Observe separate restrictions on destructive changes, private accounts, uploads and spending.

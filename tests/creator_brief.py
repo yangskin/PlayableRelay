@@ -1,6 +1,4 @@
 """Deterministic contract checks; no engine, project Memory service, or user project."""
-import asyncio
-from contextlib import asynccontextmanager
 import json
 import os
 from pathlib import Path
@@ -8,7 +6,6 @@ import socket
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -47,25 +44,10 @@ class BriefContract(unittest.TestCase):
                       'projectDirectory': str(self.root), 'hostName': os.environ.get('COMPUTERNAME', socket.gethostname()),
                       'checks': {key: 'passed' for key in brief.CHECKS}}
         self.receipt.write_text(json.dumps(self.ready), encoding='utf-8')
-        self.records = {}
-
-        @asynccontextmanager
-        async def connect(_project):
-            yield object()
-
-        async def lookup(_invoke, task, slot):
-            return self.records.get((task, slot))
-
-        async def remember(_invoke, task, slot, data, *, kind):
-            self.records[(task, slot)] = {'payload': data, 'kind': kind}
-
-        for name, replacement in [('connect', connect), ('lookup', lookup), ('remember', remember)]:
-            p = patch.object(brief, name, replacement)
-            p.start()
-            self.addCleanup(p.stop)
+        self.descriptor = self.root / 'RelaySeed.uproject'
 
     def call(self, action, **kwargs):
-        return asyncio.run(brief.process(self.root, action, {'schema': 1, 'action': action, **kwargs}))
+        return brief.process(self.root, action, {'schema': 1, 'action': action, **kwargs})
 
     def error(self, code, action, **kwargs):
         with self.assertRaises(brief.BriefError) as raised:
@@ -81,40 +63,68 @@ class BriefContract(unittest.TestCase):
             self.receipt.write_text(json.dumps(bad), encoding='utf-8')
             self.error('environment_required', 'review-brief')
 
-    def test_task_navigation_is_advisory_and_revision_bound(self):
-        def state():
-            return asyncio.run(brief.task_state(self.root / 'RelaySeed.uproject', object()))
-        self.assertEqual(state()['design'], 'awaiting-confirmation')
-        self.assertNotIn('content', state())
-        args = dict(briefSha256=brief.read_brief(self.root)['briefSha256'], creatorStatement='fixture')
-        self.call('confirm-brief', **args)
-        self.assertEqual(state()['design'], 'confirmed')
-        self.call('start-implementation', **args)
-        self.assertEqual(state(), dict(setup='verified', design='implementation-started', nextAction='implement-approved-scope'))
-        self.file.write_text(DESIGN + 'Changed.', encoding='utf-8')
-        self.assertEqual(state()['design'], 'awaiting-confirmation')
-        self.file.write_text('# Draft', encoding='utf-8')
-        self.assertEqual(state()['design'], 'draft')
+    def test_navigation_never_waits_for_design(self):
+        for raw, status in [(DESIGN.encode(), 'available'), (b'# Draft', 'draft'), (None, 'missing'),
+                            (b'\xff', 'unreadable'), ((DESIGN + DESIGN).encode(), 'unreadable')]:
+            with self.subTest(status=status):
+                if raw is None:
+                    self.file.unlink()
+                else:
+                    self.file.write_bytes(raw)
+                binding = []
+                state = brief.task_state(self.descriptor, binding)
+                self.assertEqual(binding, ['fixture-123'])
+                self.assertEqual(state['design'], status)
+                self.assertNotIn('content', state)
+                self.assertEqual(state['nextAction'], 'continue-request')
+                self.assertTrue(state['reminder'])
+                for action in brief.ACTIONS:
+                    result = self.call(action)
+                    self.assertEqual(result['status'], status)
+                    self.assertEqual(result['nextAction'], 'continue-request')
+                    self.assertTrue(result['reminder'])
+                    self.assertNotIn('memoryTask', result)
         self.receipt.unlink()
-        self.assertEqual(state()['setup'], 'unverified')
+        self.assertEqual(brief.task_state(self.descriptor, [])['nextAction'], 'check-environment')
 
-    def test_plan_follows_approved_revision_not_task_wording(self):
-        descriptor = self.root / 'RelaySeed.uproject'
+    def bind_board(self):
         root = self.root / 'outside-design'
         tasks = root / 'game-fixture-123/tasks.md'
         tasks.parent.mkdir(parents=True)
         self.receipt.write_text(json.dumps(dict(self.ready, sddSpace=str(root))), encoding='utf-8')
         (self.receipt.parent / 'workspace.local.json').write_text(
             json.dumps(dict(projectId='fixture-123', sddSpace=str(root))), encoding='utf-8')
-        digest = brief.read_brief(self.root)['briefSha256']
-        args = dict(briefSha256=digest, creatorStatement='fixture')
-        self.call('confirm-brief', **args)
-        self.assertNotIn('plan', asyncio.run(brief.task_state(descriptor, object(), [])))
-        self.call('start-implementation', **args)
+        return tasks
+
+    def test_first_handle_follows_board_across_design_changes(self):
+        tasks = self.bind_board()
+        self.file.unlink()
         binding = []
-        state = asyncio.run(brief.task_state(descriptor, object(), binding))
-        self.assertEqual(state['plan']['status'], 'check-plan')
+        state = brief.task_state(self.descriptor, binding)
+        self.assertEqual(state['plan']['status'], 'untracked')
         self.assertFalse(tasks.exists())
+        tasks.write_text('<!-- relay:plan -->\n- [ ] Move\n- [ ] Reset\n<!-- /relay:plan -->', encoding='utf-8')
+        def plan(update=None):
+            return brief.refresh_plan(self.descriptor, binding, update)['plan']
+        key = plan()['outcomeId']
+        for content in (DESIGN, DESIGN.replace('\n', '\r\n'), DESIGN + '<!-- edit -->', DESIGN + 'Add reset'):
+            self.file.write_bytes(content.encode())
+            self.assertEqual(plan()['outcomeId'], key)
+            self.assertEqual(self.call('review-brief')['plan'], plan())
+        self.assertEqual(plan((key, 'mem_one'))['current'], 'Reset')
+        self.assertEqual(brief.task_state(self.descriptor, [])['plan'], plan())
+        self.assertEqual(brief.refresh_plan(self.descriptor, ['other'])['plan']['status'], 'check-project')
+        self.receipt.unlink()
+        self.assertEqual(plan()['status'], 'check-environment')
+
+    def test_legacy_plan_preserves_manual_edits_and_evidence(self):
+        tasks = self.bind_board()
+        descriptor = self.descriptor
+        digest = self.call('review-brief')['briefSha256']
+        # Handle and board were created by a prior version.
+        binding = ['fixture-123', digest]
+        self.file.write_text(DESIGN + 'New requirement', encoding='utf-8')
+        state = brief.task_state(descriptor, [])
         doc = (f'- [ ] Old task\n<!-- relay:plan {digest} -->\n- [x] Entry\n- [ ] Move\n'
                '- [ ] Reset\nBlocked: waiting for assets\n<!-- /relay:plan -->\n- [ ] Other')
         tasks.write_text(doc, encoding='utf-8')
@@ -139,12 +149,12 @@ class BriefContract(unittest.TestCase):
         self.assertEqual(advance(plan()['outcomeId'])['status'], 'review-evidence')
         tasks.write_text(doc.replace('- [ ]','- [X]').replace('Blocked: waiting for assets',''), encoding='utf-8')
         self.assertEqual(plan()['status'], 'review-evidence')
-        tasks.write_text(doc.replace(digest, '0'*64), encoding='utf-8')
+        tasks.write_text(doc.replace(digest, 'invalid'), encoding='utf-8')
         self.assertEqual(plan()['status'], 'check-plan')
         tasks.write_text(doc+doc, encoding='utf-8')
         self.assertEqual(plan()['status'], 'check-plan')
-        self.file.write_text(DESIGN+'Changed', encoding='utf-8')
-        self.assertEqual(plan(), {'status':'review-brief'})
+        tasks.write_text(doc + '\n<!-- relay:plan -->\n- [ ] Other\n<!-- /relay:plan -->', encoding='utf-8')
+        self.assertEqual(plan()['status'], 'check-plan')
 
     def test_verified_binding_must_match(self):
         local = self.receipt.parent / 'workspace.local.json'
@@ -153,55 +163,36 @@ class BriefContract(unittest.TestCase):
             self.receipt.write_text(json.dumps(dict(self.ready, sddSpace='Design/SDD')), encoding='utf-8')
             self.error('environment_required', 'review-brief')
         local.write_text(json.dumps(dict(sddSpace='Design/SDD')), encoding='utf-8')
-        self.assertEqual(self.call('review-brief')['status'], 'awaiting-confirmation')
+        self.assertEqual(self.call('review-brief')['status'], 'available')
 
-    def test_empty_and_incomplete_draft(self):
-        self.file.write_text('# Empty\n', encoding='utf-8')
+    def test_legacy_commands_are_read_only(self):
         review = self.call('review-brief')
-        self.assertEqual(review['status'], 'draft')
-        self.assertEqual(set(review['missingSections']), set(brief.SECTIONS))
-        self.error('brief_incomplete', 'confirm-brief', briefSha256=review['briefSha256'], creatorStatement='fixture')
-        self.file.unlink()
-        self.error('brief_missing', 'review-brief')
-
-    def test_explicit_order_digest_idempotence_and_second_client(self):
-        review = self.call('review-brief')
-        self.assertEqual(review['status'], 'awaiting-confirmation')
         self.assertEqual(review['content'].replace('\r\n', '\n'), DESIGN)
-        self.assertIn('## 主要玩法 <!-- relay:loop -->', review['content'])
-        sha = review['briefSha256']
-        self.error('brief_revision_changed', 'confirm-brief', briefSha256='', creatorStatement='fixture')
-        self.error('creator_statement_required', 'confirm-brief', briefSha256=sha, creatorStatement='  ')
-        self.error('brief_confirmation_required', 'start-implementation', briefSha256=sha, creatorStatement='请开始制作。')
-        confirm = '我确认这份设计，请保留原文。'
-        start = '请现在开始制作这个游戏。'
-        self.assertEqual(self.call('confirm-brief', briefSha256=sha, creatorStatement=confirm)['status'], 'confirmed')
-        self.assertEqual(self.call('confirm-brief', briefSha256=sha, creatorStatement=confirm)['status'], 'confirmed')
-        self.assertEqual(len(self.records), 1)
-        self.assertEqual(next(iter(self.records.values()))['payload']['creatorStatement'], confirm)
-        self.error('creator_statement_required', 'start-implementation', briefSha256=sha, creatorStatement='')
-        self.assertEqual(self.call('start-implementation', briefSha256=sha, creatorStatement=start)['status'], 'implementation-started')
-        self.assertEqual(self.call('start-implementation', briefSha256=sha, creatorStatement=start)['status'], 'implementation-started')
-        self.assertEqual(len(self.records), 2)
-        self.assertTrue(any(value['payload']['creatorStatement'] == start for value in self.records.values()))
-        # A fresh review call emulates another client, using only durable shared records.
-        self.assertEqual(self.call('review-brief')['status'], 'implementation-started')
-        self.file.write_text(DESIGN + '\n新决定。\n', encoding='utf-8')
-        self.error('brief_revision_changed', 'start-implementation', briefSha256=sha, creatorStatement=start)
-        changed = self.call('review-brief')
-        self.assertNotEqual(changed['briefSha256'], sha)
-        self.assertEqual(changed['status'], 'awaiting-confirmation')
-        self.error('brief_confirmation_required', 'start-implementation', briefSha256=changed['briefSha256'], creatorStatement=start)
+        before = self.file.read_bytes()
+        for action in ('start-implementation', 'confirm-brief'):
+            result = self.call(action, briefSha256='0'*64, creatorStatement='fixture text')
+            self.assertEqual(result['aliasFor'], 'review-brief')
+            self.assertEqual(result['status'], 'available')
+            self.assertEqual(result['briefSha256'], review['briefSha256'])
+            self.assertIn('changed', result['reminder'])
+            self.assertNotIn('fixture text', json.dumps(result))
+            self.assertFalse((self.root / 'memory-bank').exists())
+            self.assertEqual(self.file.read_bytes(), before)
+        self.error('invalid_request', 'review-brief', extra=True)
 
-    def test_memory_failure_does_not_approve(self):
-        @asynccontextmanager
-        async def broken(_project):
-            raise OSError('fixture Memory unavailable')
-            yield
-        with patch.object(brief, 'connect', broken):
-            with self.assertRaisesRegex(OSError, 'Memory unavailable'):
-                self.call('review-brief')
-        self.assertEqual(self.records, {})
+    def test_guidance_matches_runtime(self):
+        for name in ('AGENTS.md', 'seed/AGENTS.md', 'skills/playablerelay-init/SKILL.md',
+                     'skills/unreal-gameplay/references/first-game.md', 'skills/unreal-sdd/SKILL.md',
+                     'clients/playablerelay-start/SKILL.md', 'clients/workbuddy-expert/agents/playablerelay-creator.md'):
+            text = (ROOT / name).read_text('utf-8')
+            for old in ('awaiting-confirmation', 'approval of its exact SHA-256', 'separate permission to begin',
+                        'confirmation of its exact', 'Wait for a separate instruction', 'confirmed one-page brief'):
+                self.assertNotIn(old, text, name)
+        expert = (ROOT / 'clients/workbuddy-expert/agents/playablerelay-creator.md').read_text('utf-8')
+        review = (ROOT / 'clients/workbuddy-expert-review.md').read_text('utf-8')
+        self.assertIn(review[review.index('### Role and scope'):review.index('## P111 ')].strip(), expert)
+        self.assertIn('Apply mid-task changes without reconfirmation', expert)
+        self.assertIn('Respect explicit wait or stop requests', expert)
 
 
 if __name__ == '__main__':

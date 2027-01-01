@@ -5,7 +5,7 @@ description: Set up or verify Unreal projects on Windows. Recognize UE, UE5, Unr
 
 # Prepare an Unreal workspace
 
-Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev50. For another version follow its matching guide. Reuse the selected project and SDD space.
+Reply in the creator's language and keep their selected model. Confirm the active installation pins 0.2.0.dev51. For another version follow its matching guide. Reuse the selected project and SDD space.
 
 ## Existing workspace
 
@@ -35,8 +35,8 @@ In a chat without access to the creator's Windows machine, give an authorized Wi
 {"schema":1,"action":"plan-project"}
 ```
 
-When `verify-project` returns `ready` and `nextAction: null`, setup is complete. Respond in the creator's language with the returned `projectDirectory` and `projectFile` and the successful Git/LFS, Memory, editor, build and PIE checks. Guide the creator to open the folder containing the .uproject in a fresh local chat. The client handles any prompts for the project's Memory and UEEditor MCP servers. End the setup conversation here. An empty brief is valid for a ready workspace.
+When `verify-project` returns `ready` and `nextAction: null`, setup is complete. Respond in the creator's language with the returned `projectDirectory` and `projectFile` and the successful Git/LFS, Memory, editor, build and PIE checks. Guide the creator to open the folder containing the .uproject in a fresh local chat. The client handles any prompts for the project's Memory and UEEditor MCP servers. End setup-only requests here. An empty brief is valid for a ready workspace.
 
-For later development require the creator's one-page brief, approval of its exact SHA-256 and explicit instruction to begin. Follow the deployed project's rules. Package games only by explicit request.
+For requested development follow the project's task rules. Treat design notes as reminders only. Continue through implementation and changes without requesting a design confirmation or a start signal. Package games only by explicit request.
 
-After setup, use the project-local `.playablerelay/runtime/relay.cmd` and its `docs/project-api.md` for creator decisions and digest-bound removal. For environment-only setup before a project exists, use this skill's `scripts/acquire.ps1 -Archive <bundled assets ZIP> -Destination <new dedicated directory>`. Read the returned `skillPath` and run that skill's `scripts/initialize.ps1 -Action agent-setup`.
+After setup, use the project-local `.playablerelay/runtime/relay.cmd` and its `docs/project-api.md` for task continuity and digest-bound removal. For environment-only setup before a project exists, use this skill's `scripts/acquire.ps1 -Archive <bundled assets ZIP> -Destination <new dedicated directory>`. Read the returned `skillPath` and run that skill's `scripts/initialize.ps1 -Action agent-setup`.

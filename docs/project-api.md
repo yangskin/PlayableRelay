@@ -2,7 +2,7 @@
 
 ## 进入已验证的工程
 
-开发用 `task-begin` 和 `task-resume` 返回 `workspace` 导航。只有本机、工程、描述文件、独立验收回执及已记录的安装绑定匹配时，`setup` 才为 `verified`。编辑器状态 `unchecked` 表示尚未探测实时连接，不影响首装状态。首次开发仍需按简报原文和版本确认授权。只读历史查询保留原格式。
+开发用 `task-begin` 和 `task-resume` 返回 `workspace` 导航。只有本机、工程、描述文件、独立验收回执及已记录的安装绑定匹配时，`setup` 才为 `verified`。编辑器状态 `unchecked` 表示尚未探测实时连接，不影响首装状态。设计简报只提供提醒。开发、续做和中途调整均以当前请求为准，无需额外确认或开工指令。只读历史查询保留原格式。
 
 已登记工程的计划、续装和复验可省略 `-SddSpace`。显式参数指向 SDD 根目录，子目录 `game-…` 用于本工程规格。绑定冲突时不会改写原绑定。独立验证的 `setupTasks` 记录中性工程的初装完成情况，开发计划中无需重复勾选空地图检查。
 
@@ -30,23 +30,15 @@
 
 A successful provision returns `ready` and `nextAction: verify-project`. Independent verification returns `ready` and `nextAction: null`. Use `projectDirectory`, `projectFile` and the successful checks to hand the workspace to the creator. The receipt includes `release` and `runtimeManifestSha256` for comparison with the installed client package. A setup-only request ends here; the following actions are available for a later development request.
 
-### Creator decisions after environment readiness
+### Optional design reminders
 
-Use `-ProjectDirectory DIR` with each action and optionally `-ReportPath FILE`. The checks in the local readiness receipt must match this checkout and machine. Confirm and start use the shared project Memory MCP with LLM disabled by default. Each decision refers to the SHA-256 of the exact UTF-8 file bytes in `Design/GameBrief.md`. Changing the file requires review and confirmation of its new digest.
+For a development request, summarize important assumptions or changes once and proceed immediately. Respect explicit requests to discuss, wait or stop. Setup-only tasks still end at independent verification. A reminder never starts work on its own.
 
-| Action | Input | Result |
-| --- | --- | --- |
-| `review-brief` | The creator's one-page design with player goal, actions and feedback, first iteration scope and observable acceptance. Preserve the four HTML section markers when localizing headings. | Returns the text, digest and missing sections. A complete design is `awaiting-confirmation` until the creator approves it. |
-| `confirm-brief` | `-BriefSha256 SHA -CreatorStatement TEXT` quoting the creator's approval of the reviewed revision. | Returns `confirmed`, or the already-started status on replay. |
-| `start-implementation` | The confirmed digest and a separate explicit instruction from the creator to begin. | Returns `implementation-started` and the project Memory task. The agent may now implement the approved scope. |
+`task-begin` and `task-resume` in develop mode report `workspace.design`, `reminder`, `nextAction=continue-request` and a project plan on verified workspaces. A draft, missing file or changed design does not require user input. An environment or project mismatch still needs diagnosis. Recall stays read-only.
 
-A conversation-only agent can prepare a scoped UTF-8 JSON request and give it to a Windows executor authorized by the creator. The executor chooses the local workspace and invokes the matching named action with `-ArgsFile FILE`. The action, schema and fields must match. The executor returns the resulting JSON to the conversation. Obtain each human decision in the creator's own language. The digest comes from review and the statement comes from the creator.
+`review-brief -ProjectDirectory DIR` is optional. It reports `available`, `draft`, `missing` or `unreadable`. When readable it includes the text, missing sections and a SHA-256 for comparison. It accepts `-ReportPath FILE` and a UTF-8 `-ArgsFile FILE` containing `{"schema":1,"action":"review-brief"}`. Project and host checks still apply.
 
-```json
-{"schema":1,"action":"review-brief"}
-```
-
-Confirmation and start requests additionally include `briefSha256` and `creatorStatement`. A mismatch returns `brief_revision_changed`. Missing local readiness returns `environment_required`. Repeating a decision on the same revision reuses its Memory record. Native MCP clients use the project-bound server for subsequent editor operations. Routine environment, review and removal commands need no model API key.
+Legacy `confirm-brief` and `start-implementation` are read-only aliases. They accept old arguments, including an optional digest and statement, return `aliasFor=review-brief` and never create or consult approval records. Previous Memory records remain intact. A different digest gives an informational reminder. Package installation, account access, spending and destructive operations retain their own safeguards.
 
 已初始化工程的 `sop-validate`、`sop-run` 和 `sop-status` 让客户端按定义运行同一组脚本并从 Memory MCP 续接。原生调用入口为 `task-memory -Project "<描述文件>" -MemoryTool memory_read -ArgsFile "<请求.json>"`。后端返回的错误码和任务权威状态保留给调用方。[Lisp SOP](lisp-sop.md)
 
@@ -146,7 +138,7 @@ Resume a verified project from its task and readiness receipts. Track the origin
 Use the project relay with `-Project` and `-ArgsFile`. These options are additive. Existing clients retain full task results.
 
 - Use `mode: develop` for task-begin or task-resume. Quote the creator's project-safe reason in user_goal and creator_reason when supplied. Use `mode: recall` for read-only task-resume. Omitting mode preserves legacy semantics. Long decision previews surface remaining work and verified evidence first.
-- For an approved first game, workspace.plan links handles by project and brief revision. The [SDD format](../skills/unreal-sdd/SKILL.md) exposes the first open item, count and optional blocker. An unmatched or external online board needs direct review. A compact checkpoint omits internal context. Checkpoint and finish receipts refresh a bound plan. recorded describes the write. verified on a finish means decision readback only. Review the user's outcome independently.
+- workspace.plan follows the project SDD across brief revisions. The [SDD format](../skills/unreal-sdd/SKILL.md) exposes the first open item, count and optional blocker. An untracked board is optional. Reconcile a conflicting or online board directly. A compact checkpoint omits internal context. Checkpoint and finish receipts refresh a bound plan. verified on a finish means decision readback only. Review the user’s outcome independently.
 - Input captures include inputSummary and worldTransition. Controller handling can differ from later game logic. Use reloadKey only for an expected replacement world. A sampled world_changed alone has no causal attribution. reload_not_tracked and reload_unconfirmed do not establish failure. Verify state and the next interaction, including in-place resets. Aligned motion.lastSample reports xyz in cm, target and camera yaw in degrees, and world seconds.
 
 - Add `"view":"compact"` to task-begin or task-resume to receive up to five history previews of at most 240 characters each, with truncation flags and no brief. Only the local handle stores the allowed record locations and hashes. Use task-read with handle and id to retrieve one complete unchanged record through project Memory. Refresh a changed record with task-resume. A preview does not establish the original reason.

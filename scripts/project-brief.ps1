@@ -1,4 +1,4 @@
-# Serialize creative decisions with provisioning for the same workspace.
+# Read design reminders without racing project provisioning.
 [CmdletBinding()]
 param([string]$Action, [string]$ProjectDirectory, [string]$BriefSha256,
     [string]$CreatorStatement, [string]$ArgsFile, [string]$ReportPath)
@@ -34,7 +34,7 @@ try {
     $errorCode='invalid_request'
     $recovery='Supply either a UTF-8 request file or named fields matching the selected action.'
     if ($ArgsFile) {
-        if ($BriefSha256 -or $CreatorStatement) { throw 'An args file cannot be combined with inline approval fields.' }
+        if ($BriefSha256 -or $CreatorStatement) { throw 'An args file cannot be combined with legacy arguments.' }
         $request=(Get-Item -LiteralPath $ArgsFile).FullName
     } else {
         $temporary=[IO.Path]::GetTempFileName()

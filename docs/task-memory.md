@@ -6,11 +6,11 @@ PlayableRelay 使用工程配置的 Memory MCP 保存本地记录；未连接远
 
 dev46 在 task-begin 和 task-resume 支持显式 mode。开发用 develop，回顾用 task-resume 的 recall。开发时如有用户提供的项目理由，在 user_goal 和 creator_reason 中保留原话，无理由可用 null。旧请求省略 mode 时仍按原协议处理，task-begin 必须声明 creator_reason，task-resume 省略理由字段保持只读。独立读回决定后才可确认记录和所附理由。历史原文不变。
 
-首次获准制作多步骤游戏后，遵循 [SDD](../skills/unreal-sdd/SKILL.md) 在绑定的 tasks.md 记录本版简报下的可玩目标，保留用户自己的计划。CLI 只读当前简报完整摘要对应的清单。切换会话或换一种说法不影响该清单。缺失、过大、在线或自定义格式的计划由助手按需查看原件。勾选完毕后仍须核对实际交付证据。小修无需新增清单。
+多步骤开发用 [SDD](../skills/unreal-sdd/SKILL.md) 在绑定的 tasks.md 中记录可玩目标。新清单用 `<!-- relay:plan -->` 开头，用 `<!-- /relay:plan -->` 结束。单个旧版带简报摘要的区块仍可接续。任务从一开始就绑定工程，缺少简报、变更简报或换会话不影响接续。设计只提醒，收到开发或变更请求后直接执行。旧运行时没有绑定工程的句柄，用 develop 模式的 task-resume 重新取得。手工计划、在线任务和异常格式按需查看原件。小修无需创建清单。
 
 dev48 将用户原话、阶段证据和交付分开。开发时以简短 user_goal 描述任务，把本轮尚未记录的安全原话放入 user_prompts 字符串数组。用户消息单独保存在当前工程忽略同步的 `.playablerelay/mcp/request-log/`。只保留客户端实际传入的内容，敏感信息应在提交前省略。默认不回灌原话。task-resume 开发精简视图默认带一条最近记录，查询或回顾时再展开。
 
-用 task-record 记录阶段成果，参数为 handle、paths、reason、evidence、remaining，确认 recordVerified、id 和所需的 creator_reason_verified。一个 handle 可以继续记录多次，内容相同的重试复用原决定。目标确实达成才带当前 plan.outcomeId。CLI 验证简报、任务表和记录，勾选一个目标并附证据 ID，返回下一项。遇到 check-plan 时读取实际任务表再核对，不重复提交成功的决定。自定义表和在线任务需按工程自身流程维护。旧版 task-finish 的 verified 只说明记录已读回。task-checkpoint 仅用于真实中断。
+用 task-record 记录阶段成果，参数为 handle、paths、reason、evidence、remaining，确认 recordVerified、id 和所需的 creator_reason_verified。一个 handle 可以继续记录多次，内容相同的重试复用原决定。目标确实达成才带当前 plan.outcomeId。CLI 验证工程绑定、任务表和记录，勾选一个目标并附证据 ID，返回下一项。遇到 check-plan 时读取实际任务表再核对，不重复提交成功的决定。自定义表和在线任务需按工程自身流程维护。旧版 task-finish 的 verified 只说明记录已读回。task-checkpoint 仅用于真实中断。task_phase 使用内置阶段名，如 `implementation`。不要把自由文本写入该字段。
 
 从 Memory MCP 0.5.13 起，按写入或检索回执的路径和 ID 调用 `memory_read(operation="get", path=..., record_id=...)`。按 `next_line` 和 `next_column` 续读，最后一页的 `next_line` 为 null。任务工具校验每页 ID、完整正文的 UTF-8 SHA-256 和原始决定。新会话只忽略已由工程初始化独立验证过的自检 ID 和正文，普通任务中引用或复制自检文字的记录仍可恢复。
 

@@ -31,7 +31,7 @@ For setup follow playablerelay-start. Keep new projects empty through verificati
 
 For a deployed project, open the folder containing the exact .uproject. Read the agent instructions in that project root. Resolve task links and scripts relative to the project. Preserve project rules, levels, plugin choices and manual changes.
 
-Before first implementation, follow the project's task links for gameplay and the design brief. Use the brief location specified by the project. Require a creator-authored or coauthored one-page brief, confirmation of its exact SHA-256 and separate permission to begin. Recheck the revision after edits. Plan multi-step work in the bound SDD before coding. Keep going across records until delivery or a real blocker. Verify player behavior in actual PIE. Before asset operations, follow the project's asset naming and management guidance.
+For development follow the project's task links for gameplay and the design brief. Treat design notes as reminders only. Briefly state assumptions, then implement the request immediately. Never wait for design approval, a digest or a separate start signal. Apply mid-task changes without reconfirmation. Keep compatible progress and choose reversible defaults. Respect explicit wait or stop requests. Plan multi-step work in the bound SDD. Continue independent work if one task is blocked. Verify player behavior in actual PIE. Before asset operations, follow the project's asset naming and management guidance.
 
 ### Recover decisions and protect creative control
 

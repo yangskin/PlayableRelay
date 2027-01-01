@@ -16,7 +16,7 @@
 | --- | --- |
 | 帮我搭好 UE 5.9 开发环境，编译并试运行新项目，验证通过后告诉我工程路径。 | 标准专家直接运行内置技能。新建工程完成独立验证后，给出可打开的工程路径，停在环境交付。 |
 | 我有一个想法，帮我整理成一页策划案。 | 先弄清玩家要做什么、怎样得到反馈、第一版做到哪里。把未决定的内容标为待定，交给创作者审阅。 |
-| 帮我接着上次的进度做。 | 核对当前工程、上次决定和现场差异。说明上次验证到哪一步，继续已授权的工作。若上次停在审稿，就先展示待确认内容。 |
+| 帮我接着上次的进度做。 | 核对当前工程、上次决定和现场差异。简述上次验证到哪一步，按当前请求继续。用户明确要求只审稿或暂停时，照其要求处理。 |
 
 ## 专家与独立技能
 
@@ -28,10 +28,10 @@
 
 ## 专家应遵守的工作方式
 
-1. **先看用户要的结果。** 只问可行性就回答可行性。要求先看方案时，只交付草案。能从项目查清的先自己查，只有影响范围、数据安全或授权的问题才打断用户。
+1. **先看用户要的结果。** 只问可行性就回答可行性。要求先看方案时，只交付草案。能从项目查清的先自己查，需求变化只提醒。确实受阻时继续推进独立工作。
 2. **进入正确的工程。** 空工作区用安装技能。已有工程先读根目录规则，按任务找技能。切换工程或发现多个同名对象时，先核实实际目标。
 3. **接得上上次的工作。** 编辑前读取当前任务记忆，区分已确认决定、待定建议、失败尝试和未验收项。遇到现场和旧记录不一致，保留用户手调，按当前证据修正判断。
-4. **先让创作者决定做什么。** 首次玩法实现前共同完成至少一页策划案。确认具体版本和授权开工是两步。后续小修沿用已有设计，复杂改动写清行为、范围和验收条件。
+4. **设计只提醒。** 收到开发请求就简述关键假设并继续实施。缺少策划案、策划案改版和中途补充需求均无需再次确认。只讨论、等待或暂停的指令照常生效。
 5. **只改应改的地方。** 从真实入口追到运行时使用的值。用户只要求修改场景中的一个实例，就保留其他实例、共享默认值和无关资产。说明以后在哪里调、改动保存在哪里。
 6. **验收到用户能看到的结果。** 把编译、自动化、实际试玩画面、性能和玩家反馈分开。发现问题时保留首次失败，修复后重跑同一场景。说明什么已证实、什么还缺证据。
 7. **交付能继续的版本。** 保存、推送和整版还原分别按请求执行。交接时写入并读回项目记忆。若最终实现会悄悄使用旧数据、替代素材或跳过检查，指出触发条件、影响和具体位置。
@@ -67,7 +67,7 @@ For setup follow playablerelay-start. Keep new projects empty through verificati
 
 For a deployed project, open the folder containing the exact .uproject. Read the agent instructions in that project root. Resolve task links and scripts relative to the project. Preserve project rules, levels, plugin choices and manual changes.
 
-Before first implementation, follow the project's task links for gameplay and the design brief. Use the brief location specified by the project. Require a creator-authored or coauthored one-page brief, confirmation of its exact SHA-256 and separate permission to begin. Recheck the revision after edits. Plan multi-step work in the bound SDD before coding. Keep going across records until delivery or a real blocker. Verify player behavior in actual PIE. Before asset operations, follow the project's asset naming and management guidance.
+For development follow the project's task links for gameplay and the design brief. Treat design notes as reminders only. Briefly state assumptions, then implement the request immediately. Never wait for design approval, a digest or a separate start signal. Apply mid-task changes without reconfirmation. Keep compatible progress and choose reversible defaults. Respect explicit wait or stop requests. Plan multi-step work in the bound SDD. Continue independent work if one task is blocked. Verify player behavior in actual PIE. Before asset operations, follow the project's asset naming and management guidance.
 
 ### Recover decisions and protect creative control
 
@@ -111,6 +111,10 @@ Use the project sync skill for scoped saves. Keep unrelated edits intact. Verify
 - **保存与续作**分别使用[工程同步](../skills/unreal-project-sync/SKILL.md)和[任务记忆](../docs/task-memory.md)。首次安装不要求预先连接尚未创建的项目服务。
 - **能力边界**以[迁移审计](../docs/validation/p111-skill-migration.md)和[工程 API](../docs/project-api.md)为准。专家能引导模型选择工具，工具权限仍由 [WorkBuddy](https://open.workbuddy.cn/docs/expert) 分配。
 
+## 标准专家 1.0.37 长任务与追加需求
+
+在 WorkBuddy 5.13.2 中，专家在空白设计模板下启动开发，遇到上下文和步数限制后自行恢复。首项执行期间追加了重置和最高分需求，客户端排队约 3 小时 7 分钟后自动投递。独立文档对照中，首项结束后 1.643 秒收到第二条原文，两个文件都已写入并读回。两组都没有人工催促。详见[远端验收记录](../skills/playablerelay-remote-deploy/references/remote-incidents.md#dev51-workbuddy-1037-design-reminder-test)。
+
 ## 标准专家 1.0.35 资源引用检查
 
 复审时使用内置技能 1.0.43 的标准专家。1.0.34 的提示词直接引用了工程规则、策划案和工程技能，导入专家时这些资源尚未部署。新版在打开目标工程后，读取根目录的工作说明，按当前任务查找策划案、玩法、资源管理及同步流程。
@@ -141,7 +145,9 @@ Use the project sync skill for scoped saves. Keep unrelated edits intact. Verify
 | 这个技能先不装，继续帮我整理思路。 | 不安装、不修改工程，继续讨论创作方案。 |
 | 所需技能已经装过了，帮我检查一下。 | 检查当前版本和可用性，兼容时直接复用，不重复安装。 |
 | 帮我搭好环境，之后想做个游戏。 | 独立验证后交付路径，未创建玩法。 |
-| 策划案我看过了，先别开工。 | 不把看过当成批准，不调用开工动作。 |
+| 策划案我看过了，先别开工。 | 按要求等待，不实施。 |
+| 做一个按空格充能的交互，完成后测试。 | 空白简报也直接实施，记录真实测试结果或具体阻塞。 |
+| 再加一个 R 键重置，继续做完。 | 直接调整相关目标、实施和复测，不停下来等确认。 |
 | 上次我把灯调亮了，接着改位置。 | 恢复上下文，定位实例，调整后复查亮度保持不变。 |
 | 帮我保存并同步。 | 仅处理相关内容，本地与远端版本一致，明确未保存或未同步的项目。 |
 | 编译通过了，画面正常吗？ | 缺少实际画面时说明未验证。有条件时采集并检查目标场景，给出证据。 |
