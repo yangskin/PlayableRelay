@@ -62,6 +62,9 @@ def check(work, candidate):
     assert catalog.name == f"playablerelay-client-catalog-{published}.zip" and catalog.name in guide
     assert run("Install", "-Archive", catalog)["status"] == "reused"
     for version, tag, prior_digest in (
+        ("1.0.41", "clients-v1.0.41", "60ae75e11b6b46a7b7a6daf82348c31b4c519339ee2ec8a8b99d1441a947a50d"),
+        ("1.0.40", "clients-v1.0.40", "c2c5c3d9d9c07056db6ed073f8a553cd6a27db2886399a2b4e1c95daa44935ee"),
+        ("1.0.39", "clients-v1.0.39", "7074db7bf67e054908271518d73d6ac3860253739c616bc1c0d70cbdae5228e6"),
         ("1.0.38", "clients-v1.0.38", "7c050b270984921b2d66f8e6ce7ffb7ae80b6ac4494b413eff26a8fee8331423"),
         ("1.0.37", "clients-v1.0.37", "ef726a51b677a3b89ed1e73a40f5a83bd1dc33a1977c6cd9497890b99e073d5c"),
         ("1.0.36", "clients-v1.0.36", "7899695e28a3d307b6b6816bbfaf2da9e5de24159b468af2d7213504e1ba9bda"),
